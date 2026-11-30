@@ -26,6 +26,25 @@ export const getStackedVerticalBarThickness = ({
   barThickness: number
 }) => (isDateAxisType ? dateScaleWidth : barThickness * (xMax / barCount))
 
+export const getStackedVerticalBarX = ({
+  isDateAxisType,
+  isDateTimeScaleAxisType,
+  scalePosition,
+  scaleBandwidth,
+  barThickness
+}: {
+  isDateAxisType: boolean
+  isDateTimeScaleAxisType: boolean
+  scalePosition: number
+  scaleBandwidth: number
+  barThickness: number
+}) => {
+  if (isDateTimeScaleAxisType) return scalePosition - barThickness / 2
+  if (isDateAxisType) return scalePosition
+
+  return scalePosition + (scaleBandwidth - barThickness) / 2
+}
+
 const BarChartStackedVertical = () => {
   const { xScale, yScale, seriesScale, xMax, yMax, barChart } = useContext(BarChartContext)
   const {
@@ -155,9 +174,13 @@ const BarChartStackedVertical = () => {
                   const yAxisValue = formatNumber(bar.bar ? bar.bar.data[bar.key] : 0, 'left')
                   if (!yAxisValue) return
                   const tooltipValue = formatTooltipValue(bar.key, rawXValue, yAxisValue, bar.index)
-                  const barX =
-                    xScale(isDateAxisType ? parseDate(rawXValue) : rawXValue) -
-                    (isDateTimeScaleAxisType ? barThickness / 2 : 0)
+                  const barX = getStackedVerticalBarX({
+                    isDateAxisType,
+                    isDateTimeScaleAxisType,
+                    scalePosition: xScale(isDateAxisType ? parseDate(rawXValue) : rawXValue),
+                    scaleBandwidth: isDateTimeScaleAxisType ? 0 : xScale.bandwidth(),
+                    barThickness
+                  })
                   const xAxisTooltip = config.runtime.xAxis.label
                     ? `${config.runtime.xAxis.label}: ${xAxisValue}`
                     : xAxisValue
