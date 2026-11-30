@@ -44,6 +44,17 @@ effective data =
 
 The important contract is therefore the transformed **shape**, not the continued presence of the `formattedData` property. The raw `data` and the shaping instructions in `dataDescription` remain the reproducible source for that shape.
 
+### Developer data comparison
+
+When the editor URL enables COVE developer mode with `isCoveDeveloper=true`, the right-hand data pane adds two tabs:
+
+- **Data Preview** remains the default and shows the existing preview table.
+- **Data Comparison** replaces that table with original and formatted JSON samples.
+
+Each JSON sample shows up to the first five records and reports the total number available. The formatted sample updates as Describe Data selections change. If the required selections are incomplete, the original sample remains visible and the formatted side explains that the transformation is not ready.
+
+The comparison is available only for standalone visualizations that use the standard Describe Data flow. It is not shown for dashboards, Forest Plot, or visualization types that bypass Describe Data. The selected tab is local UI state, is not saved in configuration, and does not change the transformation.
+
 ## The choices at a glance
 
 | Data orientation | Multiple series? | Follow-up choice         | What COVE does                                                                                     |
@@ -65,7 +76,7 @@ The Describe Data controls are saved as fields in `config.dataDescription`. For 
 - Series values: **Multiple Rows**
 - Series property: `Measure`
 - Category/date/geography property: `Year`
-- Numeric value property: `Value`
+- Numeric value properties: `Value`, then `Rate`
 - Ignored property: `Notes`
 
 produce:
@@ -78,7 +89,7 @@ produce:
     "singleRow": false,
     "seriesKey": "Measure",
     "xKey": "Year",
-    "valueKeysTallSupport": ["Value"],
+    "valueKeysTallSupport": ["Value", "Rate"],
     "ignoredKeys": ["Notes"]
   }
 }
@@ -203,23 +214,23 @@ The following dropdowns supply those roles. Together, they turn the long source 
 
 All dropdown options come from the property names on the first imported row. They show column headings such as `Year` and `Measure`, not individual cell values such as `2023` and `Cases`.
 
-Use this source data as a complete example:
+Use this source data as a complete example. In developer mode, select **Describe Data: Multiple Rows Example** under **Load Sample Data**, or upload [`describe-data-multiple-rows.csv`](../packages/editor/src/components/DataImport/components/samples/describe-data-multiple-rows.csv).
 
 ```csv
-Year,Measure,Value,Region,Notes
-2023,Cases,10,North,Provisional
-2023,Deaths,1,North,Reviewed
-2024,Cases,12,North,Final
-2024,Deaths,2,North,Final
+Year,Measure,Value,Rate,Region,Notes
+2023,Cases,10,4.2,North,Provisional
+2023,Deaths,1,0.4,North,Reviewed
+2024,Cases,12,4.8,North,Final
+2024,Deaths,2,0.8,North,Final
 ```
 
-The dropdowns offer `Year`, `Measure`, `Value`, `Region`, and `Notes`. A useful set of selections is:
+The dropdowns offer `Year`, `Measure`, `Value`, `Rate`, `Region`, and `Notes`. A useful set of selections is:
 
 | Dropdown purpose          | Select                 | Why                                                                               |
 | ------------------------- | ---------------------- | --------------------------------------------------------------------------------- |
 | Identify the series       | `Measure`              | Its values—Cases and Deaths—name the series.                                      |
 | Identify the category     | `Year`                 | Its values—2023 and 2024—identify the observations that should become rows.       |
-| Identify numeric values   | `Value`                | It contains the number associated with each Year and Measure combination.         |
+| Identify numeric values   | `Value`, then `Rate`   | They contain two measurements for each Year and Measure combination.              |
 | Ignore unused properties  | `Notes`                | Notes are source metadata and should not create separate observations or filters. |
 | Preserve other dimensions | Do not select `Region` | Unselected dimensions remain available for grouping and filtering.                |
 
@@ -227,7 +238,7 @@ These dropdowns do not perform separate transformations. They provide different 
 
 1. `Measure` supplies the names of the output series columns.
 2. `Year` supplies the identity of each output row.
-3. `Value` supplies the cells placed into the series columns.
+3. `Value` supplies the plain series cells; `Rate` supplies generated `-Rate` cells.
 4. `Notes` is removed, while `Region` is preserved.
 
 COVE needs all required selections before it can produce the completed transformed rows. The examples below build that result in the same order.
@@ -368,6 +379,8 @@ Do not ignore a property that should remain available as a filter. For example, 
 
 ### One series: columns become `key` and `value` rows
 
+In developer mode, load **Describe Data: Horizontal Example**, or upload [`describe-data-horizontal.csv`](../packages/editor/src/components/DataImport/components/samples/describe-data-horizontal.csv).
+
 Selections:
 
 - Data Orientation: **Horizontal**
@@ -376,16 +389,17 @@ Selections:
 Source CSV:
 
 ```csv
-Measure,Region,2023,2024
-Cases,North,10,12
+Region,2022,2023,2024
+North,8,10,12
 ```
 
 Resulting `formattedData`:
 
 ```json
 [
-  { "key": "2023", "value": "10", "Measure": "Cases", "Region": "North" },
-  { "key": "2024", "value": "12", "Measure": "Cases", "Region": "North" }
+  { "key": "2022", "value": "8", "Region": "North" },
+  { "key": "2023", "value": "10", "Region": "North" },
+  { "key": "2024", "value": "12", "Region": "North" }
 ]
 ```
 
@@ -393,11 +407,13 @@ COVE generates:
 
 - `key` from the numeric property’s name, such as `2023`;
 - `value` from that property’s value, such as `10`; and
-- copies nonnumeric properties, such as `Measure` and `Region`, onto each generated row.
+- copies nonnumeric properties, such as `Region`, onto each generated row.
 
 The later configuration can use `key` as the category/date axis and `value` as the numeric series.
 
 ### Multiple series: columns become rows and series become properties
+
+In developer mode, load **Describe Data: Horizontal Multiple Series Example**, or upload [`describe-data-horizontal-multiple-series.csv`](../packages/editor/src/components/DataImport/components/samples/describe-data-horizontal-multiple-series.csv).
 
 Selections:
 
@@ -408,9 +424,9 @@ Selections:
 Source CSV:
 
 ```csv
-Measure,Region,2023,2024
-Cases,North,10,12
-Deaths,North,1,2
+Measure,Region,2022,2023,2024
+Cases,North,8,10,12
+Deaths,North,1,1,2
 ```
 
 Saved description:
@@ -427,6 +443,7 @@ Resulting `formattedData`:
 
 ```json
 [
+  { "key": "2022", "Region": "North", "Cases": "8", "Deaths": "1" },
   { "key": "2023", "Region": "North", "Cases": "10", "Deaths": "1" },
   { "key": "2024", "Region": "North", "Cases": "12", "Deaths": "2" }
 ]
@@ -451,7 +468,7 @@ This means the decision is value-based, not based on the property name or a sche
 - Different rows can classify the same property differently when their values have different formats.
 - The generated names `key` and `value` are fixed and may collide with source properties that already use those names.
 
-These behaviors are important when evaluating improvements to the Horizontal workflow. Explicit category/value selection or previewing the transformed result could reduce ambiguity.
+These behaviors are important when evaluating improvements to the Horizontal workflow. The developer Data Comparison tab can expose the inferred result, while explicit category/value selection could further reduce ambiguity.
 
 ## When the transformation is considered complete
 
@@ -496,7 +513,7 @@ The current behavior suggests several areas to consider in future design work:
 
 1. **“Horizontal” and “Vertical” can sound like chart orientation.** Copy such as “categories are in columns” and “categories are in a header row” may describe the data shape more directly.
 2. **“Single Row” is easy to misread.** The option actually means that all series for one observation are stored in the same row, not that the entire file contains one row. “Series in separate columns (wide)” may be clearer.
-3. **“Multiple Rows” requires data-model knowledge.** A transformed preview could show users that series-name values will become columns.
+3. **“Multiple Rows” requires data-model knowledge.** The developer Data Comparison tab shows that series-name values become columns, but the standard user workflow still relies on explanatory copy and examples.
 4. **Horizontal inference is invisible.** Users cannot explicitly identify the category and value properties, and irregular numeric data can change the inferred result.
 5. **The numeric-value control behaves like a multi-select but looks like a dropdown.** Making the multi-select behavior and selection order visible would clarify the generated naming scheme.
 6. **Remaining properties silently become dimensions/filter candidates.** A summary such as “Preserved for filtering: Region” could make the result more predictable.

@@ -1,9 +1,13 @@
 import React, { useContext } from 'react'
 import SampleDataContext from './samples/SampleDataContext'
 import { cityTemperature } from '@visx/mock-data'
+import { isCoveDeveloperMode } from '@cdc/core/helpers/queryStringUtils'
 
 // Data Samples
 import pivotData from './samples/pivotData.json?raw'
+import describeDataHorizontal from './samples/describe-data-horizontal.csv?raw'
+import describeDataHorizontalMultipleSeries from './samples/describe-data-horizontal-multiple-series.csv?raw'
+import describeDataMultipleRows from './samples/describe-data-multiple-rows.csv?raw'
 import vaidWorldData from './samples/valid-world-data.json?raw'
 import validAreaChart from './samples/valid-area-chart.json?raw'
 import validBarRaceData from './samples/valid-bar-race.csv?raw'
@@ -35,6 +39,27 @@ const visxTemperatureData = (() => {
 // Add additional data to samples
 const sampleData = {
   charts: [
+    {
+      text: 'Describe Data: Multiple Rows Example',
+      fileName: 'describe-data-multiple-rows.csv',
+      data: describeDataMultipleRows,
+      developerOnly: true,
+      standardDescribeDataOnly: true
+    },
+    {
+      text: 'Describe Data: Horizontal Example',
+      fileName: 'describe-data-horizontal.csv',
+      data: describeDataHorizontal,
+      developerOnly: true,
+      standardDescribeDataOnly: true
+    },
+    {
+      text: 'Describe Data: Horizontal Multiple Series Example',
+      fileName: 'describe-data-horizontal-multiple-series.csv',
+      data: describeDataHorizontalMultipleSeries,
+      developerOnly: true,
+      standardDescribeDataOnly: true
+    },
     {
       text: 'Chart Sample Data',
       fileName: 'valid-data-chart.csv',
@@ -179,10 +204,11 @@ const MapSampleDataButtons = () => {
 }
 
 // Chart Buttons
-const ChartSampleDataButtons = () => {
-  return sampleData.charts.map(sample => (
-    <Button key={sample.fileName} text={sample.text} fileName={sample.fileName} data={sample.data} />
-  ))
+const ChartSampleDataButtons = ({ showDeveloperSamples, supportsStandardDescribeData }) => {
+  return sampleData.charts
+    .filter(sample => showDeveloperSamples || !sample.developerOnly)
+    .filter(sample => supportsStandardDescribeData || !sample.standardDescribeDataOnly)
+    .map(sample => <Button key={sample.fileName} text={sample.text} fileName={sample.fileName} data={sample.data} />)
 }
 
 const NetworkSampleDataButtons = () => {
@@ -200,6 +226,11 @@ const DendrogramSampleDataButtons = () => {
 // All Buttons
 const Buttons = () => {
   const { config } = useContext(SampleDataContext)
+  const showDeveloperSamples = isCoveDeveloperMode()
+  const supportsStandardDescribeData =
+    config.type !== 'dashboard' &&
+    !config.vegaType &&
+    !['Box Plot', 'Scatter Plot', 'Sankey', 'Forest Plot'].includes(config.visualizationType)
 
   return (
     <>
@@ -211,7 +242,12 @@ const Buttons = () => {
           <DendrogramSampleDataButtons />
         ) : (
           <>
-            {config.type !== 'map' && <ChartSampleDataButtons />}
+            {config.type !== 'map' && (
+              <ChartSampleDataButtons
+                showDeveloperSamples={showDeveloperSamples}
+                supportsStandardDescribeData={supportsStandardDescribeData}
+              />
+            )}
             {config.type !== 'chart' && <MapSampleDataButtons />}
           </>
         )}
