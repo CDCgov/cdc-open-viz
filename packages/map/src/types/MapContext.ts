@@ -6,6 +6,7 @@ import { MapRefInterface } from '../hooks/useProgrammaticMapTooltip'
 import { MutableRefObject } from 'react'
 
 export type MapContext = {
+  container: HTMLElement | null
   selectedLocationId?: string
   currentViewport: ViewPort
   customNavigationHandler?: Function

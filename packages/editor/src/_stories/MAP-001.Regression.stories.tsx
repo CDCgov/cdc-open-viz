@@ -66,6 +66,17 @@ const getGeographyGroup = (canvasElement: HTMLElement, name: string) => {
 const getAnnotationElements = (canvasElement: HTMLElement) =>
   Array.from(canvasElement.querySelectorAll<HTMLElement>('.map-container [aria-label^="Annotation text that reads:"]'))
 
+const getAnnotationConnectors = (canvasElement: HTMLElement) =>
+  Array.from(
+    canvasElement.querySelectorAll<SVGPathElement>('.map-container > section > svg .visx-annotation-connector')
+  )
+
+const getSvgPathNumbers = (path: SVGPathElement) =>
+  path
+    .getAttribute('d')
+    ?.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)
+    ?.map(Number) ?? []
+
 const getVisibleTooltipText = (canvasElement: HTMLElement) => {
   const tooltip = Array.from(canvasElement.querySelectorAll<HTMLElement>('.tooltip-test')).find(element => {
     const style = getComputedStyle(element)
@@ -295,6 +306,31 @@ export const MAP001: Story = {
       const finalAnnotations = getAnnotationElements(canvasElement)
       expect(finalAnnotations).toHaveLength(2)
       for (const annotation of finalAnnotations) expect(annotation).toHaveAttribute('tabindex', '0')
+
+      const mapSvg = canvasElement.querySelector<SVGSVGElement>('.map-container > section > svg')
+      expect(mapSvg).toBeTruthy()
+      const { x: viewBoxX, y: viewBoxY, width: viewBoxWidth, height: viewBoxHeight } = mapSvg!.viewBox.baseVal
+      const connectors = getAnnotationConnectors(canvasElement)
+      expect(connectors).toHaveLength(2)
+
+      const markerIds = connectors.map(connector => {
+        const coordinates = getSvgPathNumbers(connector)
+        expect(coordinates.length).toBeGreaterThanOrEqual(4)
+
+        const [subjectX, subjectY] = coordinates
+        const [labelX, labelY] = coordinates.slice(-2)
+        expect(subjectX + viewBoxX).toBeCloseTo(viewBoxX + viewBoxWidth / 2)
+        expect(subjectY + viewBoxY).toBeCloseTo(viewBoxY + viewBoxHeight / 2)
+        expect([labelX, labelY]).not.toEqual([subjectX, subjectY])
+
+        const markerStart = connector.getAttribute('marker-start')
+        const markerId = markerStart?.match(/^url\(#(.+)\)$/)?.[1]
+        expect(markerId).toBeTruthy()
+        expect(mapSvg!.querySelector(`marker[id="${markerId}"]`)).toBeInTheDocument()
+        return markerId
+      })
+
+      expect(new Set(markerIds).size).toBe(2)
       expect(
         consoleErrors.map(args => args.map(value => String(value)).join(' ')),
         'Expected the editor workflow to emit no console errors'

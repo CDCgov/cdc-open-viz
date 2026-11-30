@@ -20,28 +20,31 @@ import {
 // styles
 
 const TextAnnotationsPanel: React.FC = props => {
-  const { config, setConfig, dimensions } = useContext<MapContext>(ConfigContext)
+  const { config, setConfig, dimensions, container } = useContext<MapContext>(ConfigContext)
 
-  /**
-   * Get the current SVG/canvas dimensions for saving with annotations.
-   * Uses getBoundingClientRect for consistency with how annotations are rendered.
-   * Falls back to context dimensions if DOM query fails.
-   */
-  const getMapDimensions = (): [number, number] => {
-    const container = document
-      .querySelector('.map-container > section > svg, .map-container > section > canvas')
-      ?.getBoundingClientRect()
-    if (container && container.width > 0 && container.height > 0) {
-      return [container.width, container.height]
+  const getMapCoordinateSpace = () => {
+    const mapSurface = container?.querySelector<SVGSVGElement | HTMLCanvasElement>(
+      '.map-container > section > svg, .map-container > section > canvas'
+    )
+
+    if (mapSurface instanceof SVGSVGElement) {
+      const { x, y, width, height } = mapSurface.viewBox.baseVal
+      if (width > 0 && height > 0) return { x, y, width, height }
     }
-    // Fallback to context dimensions
-    return dimensions as [number, number]
+
+    if (mapSurface instanceof HTMLCanvasElement) {
+      const { width, height } = mapSurface.getBoundingClientRect()
+      if (width > 0 && height > 0) return { x: 0, y: 0, width, height }
+    }
+
+    return { x: 0, y: 0, width: dimensions[0], height: dimensions[1] }
   }
 
   const handleAnnotationUpdate = (value, property, index) => {
     const annotations = [...config?.annotations]
     annotations[index][property] = value
-    annotations[index].savedDimensions = getMapDimensions()
+    const { width, height } = getMapCoordinateSpace()
+    annotations[index].savedDimensions = [width, height]
 
     setConfig({
       ...config,
@@ -50,7 +53,7 @@ const TextAnnotationsPanel: React.FC = props => {
   }
 
   const handleAddAnnotation = () => {
-    const newSvgDims = getMapDimensions()
+    const { x, y, width, height } = getMapCoordinateSpace()
 
     const newAnnotation = {
       text: 'New annotation',
@@ -75,12 +78,12 @@ const TextAnnotationsPanel: React.FC = props => {
         label: true
       },
       seriesKey: '',
-      x: Number(newSvgDims?.[0]) / 2,
-      y: Number(newSvgDims?.[1] / 2),
-      dx: 0,
-      dy: 0,
+      x: x + width / 2,
+      y: y + height / 2,
+      dx: 20,
+      dy: -20,
       opacity: '100',
-      savedDimensions: newSvgDims as [number, number]
+      savedDimensions: [width, height] as [number, number]
     }
 
     const annotations = Array.isArray(config.annotations) ? config.annotations : []
