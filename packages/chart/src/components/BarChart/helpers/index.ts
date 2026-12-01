@@ -115,34 +115,57 @@ export const testZeroValue = value => {
 
 export const addMinimumBarHeights = barStacks => {
   const MIN_BAR_HEIGHT = 3
+  const MAX_BORROW_FRACTION = 0.05
 
-  barStacks[0].bars.forEach((_, i) => {
-    let segments = barStacks
-      .map(bs => bs.bars[i])
-      .filter(s => s.bar.data[s.key])
-      .reverse()
+  barStacks[0]?.bars.forEach((_, i) => {
+    let segments = barStacks.map(bs => bs.bars[i])
+    // Only adjust positive stacks with usable geometry; leave negative stacks alone.
+    if (
+      segments.some(segment => !Number.isFinite(segment.height) || !Number.isFinite(segment.y) || segment.height < 0)
+    ) {
+      return
+    }
+
+    segments = segments.filter(segment => segment.height > 0).reverse()
+    const totalHeight = segments.reduce((total, segment) => total + segment.height, 0)
+    if (totalHeight === 0) return
+
+    if (totalHeight < MIN_BAR_HEIGHT) {
+      const bottom = segments[segments.length - 1].y + segments[segments.length - 1].height
+      const scale = MIN_BAR_HEIGHT / totalHeight
+
+      // Enlarge the whole stack around its baseline, preserving each segment's proportion.
+      segments.forEach(segment => {
+        segment.y = bottom - (bottom - segment.y) * scale
+        segment.height *= scale
+      })
+      return
+    }
 
     const segmentsNeedingAdjustment = segments.filter(segment => segment.height > 0 && segment.height < MIN_BAR_HEIGHT)
     const segmentsToShrink = segments.filter(segment => segment.height > MIN_BAR_HEIGHT)
 
-    if (segments.length === 1 && segmentsNeedingAdjustment.length === 1) {
-      const segment = segmentsNeedingAdjustment[0]
-      const bottom = segment.y + segment.height
-      segment.height = MIN_BAR_HEIGHT
-      segment.y = bottom - MIN_BAR_HEIGHT
-      return
-    }
-
     if (segmentsNeedingAdjustment.length > 0 && segmentsToShrink.length > 0) {
+      const heightToAdd = segmentsNeedingAdjustment.reduce(
+        (total, segment) => total + MIN_BAR_HEIGHT - segment.height,
+        0
+      )
+      const heightToBorrowFrom = segmentsToShrink.reduce((total, segment) => total + segment.height, 0)
+      const borrowFraction = heightToAdd / heightToBorrowFrom
+
+      // Check the complete adjustment before changing any segment.
+      if (
+        borrowFraction > MAX_BORROW_FRACTION ||
+        segmentsToShrink.some(segment => segment.height - segment.height * borrowFraction < MIN_BAR_HEIGHT)
+      ) {
+        return
+      }
+
       segmentsNeedingAdjustment.forEach(smallSegment => {
-        const heightToAdd = MIN_BAR_HEIGHT - smallSegment.height
-        const heightToTakePerSegment = heightToAdd / segmentsToShrink.length
-
-        segmentsToShrink.forEach(largeSegment => {
-          largeSegment.height -= heightToTakePerSegment
-        })
-
         smallSegment.height = MIN_BAR_HEIGHT
+      })
+      segmentsToShrink.forEach(largeSegment => {
+        largeSegment.height -= largeSegment.height * borrowFraction
       })
 
       let cumulativeY = segments[0].y
