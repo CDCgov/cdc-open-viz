@@ -4,6 +4,11 @@ import Modal from '@cdc/core/components/ui/Modal'
 import { useGlobalContext } from '@cdc/core/components/GlobalContext'
 import Button from '@cdc/core/components/elements/Button'
 import './multiconfigtabs.styles.css'
+import {
+  DashboardTabAnnouncement,
+  DashboardTabDescription,
+  getDashboardTabDescriptionId
+} from './multiDashboardAccessibility'
 
 const AreYouSure = (deleteCallback, isLastMultiDashboardTab: boolean) => {
   const message = isLastMultiDashboardTab
@@ -95,8 +100,19 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
     <li className='nav-item d-flex mt-0'>
       <div
         className={`edit nav-link${active ? ' active' : ''}${editing ? ' is-editing' : ''}`}
-        aria-current={active ? 'page' : null}
+        role='tab'
+        aria-selected={active}
+        aria-describedby={getDashboardTabDescriptionId(index)}
+        aria-posinset={index + 1}
+        aria-setsize={tabs.length}
+        tabIndex={0}
         onClick={onClick}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onClick(e)
+          }
+        }}
       >
         {editing ? (
           <div className='multi-config-tabs__edit' ref={editRef}>
@@ -161,23 +177,36 @@ const MultiConfigTabs = () => {
 
   if (!config.multiDashboards) return null
   return (
-    <ul className='nav nav-tabs multi-config-tabs multi-config-tabs--editor'>
-      {tabs.map((tab, index) => (
-        <Tab
-          key={tab + index}
-          name={tab}
-          tabs={tabs}
-          index={index}
-          handleClick={() => saveAndLoad(index)}
-          active={index === activeTab}
-        />
+    <>
+      <ul className='nav nav-tabs multi-config-tabs multi-config-tabs--editor' role='tablist' aria-label='Dashboards'>
+        {tabs.map((tab, index) => (
+          <Tab
+            key={tab + index}
+            name={tab}
+            tabs={tabs}
+            index={index}
+            handleClick={() => saveAndLoad(index)}
+            active={index === activeTab}
+          />
+        ))}
+        <li className='nav-item'>
+          <button
+            className='nav-link add'
+            type='button'
+            aria-label='Add dashboard'
+            onClick={() => dispatch({ type: 'ADD_NEW_DASHBOARD' })}
+          >
+            +
+          </button>
+        </li>
+      </ul>
+      {config.multiDashboards.map((dashboard, index) => (
+        <DashboardTabDescription key={dashboard.label + index} dashboard={dashboard} index={index} />
       ))}
-      <li className='nav-item'>
-        <button className='nav-link add' onClick={() => dispatch({ type: 'ADD_NEW_DASHBOARD' })}>
-          +
-        </button>
-      </li>
-    </ul>
+      {config.multiDashboards[activeTab] && (
+        <DashboardTabAnnouncement dashboard={config.multiDashboards[activeTab]} index={activeTab} total={tabs.length} />
+      )}
+    </>
   )
 }
 
