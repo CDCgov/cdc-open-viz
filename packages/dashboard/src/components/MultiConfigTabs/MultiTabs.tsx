@@ -3,6 +3,11 @@ import { DashboardContext, DashboardDispatchContext } from '../../DashboardConte
 
 import './multiconfigtabs.styles.css'
 import { updateQueryParam } from '@cdc/core/helpers/queryStringUtils'
+import {
+  DashboardTabAnnouncement,
+  DashboardTabDescription,
+  getDashboardTabDescriptionId
+} from './multiDashboardAccessibility'
 
 const MultiTabs = () => {
   const { config } = useContext(DashboardContext)
@@ -21,20 +26,33 @@ const MultiTabs = () => {
 
   if (!config.multiDashboards) return null
   return (
-    <ul className='nav nav-tabs multi-config-tabs mb-4'>
-      {tabs.map((tab, index) => (
-        <li key={tab + index} className='nav-item'>
-          <a
-            className={`nav-link${activeTab === index ? ' active' : ''}`}
-            aria-current={activeTab === index ? 'page' : null}
-            href='#'
-            onClick={e => load(index, e)}
-          >
-            {tab}
-          </a>
-        </li>
+    <>
+      <ul className='nav nav-tabs multi-config-tabs mb-4' role='tablist' aria-label='Dashboards'>
+        {tabs.map((tab, index) => (
+          <li key={tab + index} className='nav-item'>
+            <a
+              className={`nav-link${activeTab === index ? ' active' : ''}`}
+              role='tab'
+              aria-selected={activeTab === index}
+              aria-describedby={getDashboardTabDescriptionId(index)}
+              aria-posinset={index + 1}
+              aria-setsize={tabs.length}
+              tabIndex={0}
+              href='#'
+              onClick={e => load(index, e)}
+            >
+              {tab}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {config.multiDashboards.map((dashboard, index) => (
+        <DashboardTabDescription key={dashboard.label + index} dashboard={dashboard} index={index} />
       ))}
-    </ul>
+      {config.multiDashboards[activeTab] && (
+        <DashboardTabAnnouncement dashboard={config.multiDashboards[activeTab]} index={activeTab} total={tabs.length} />
+      )}
+    </>
   )
 }
 
