@@ -1,6 +1,8 @@
 import type { LocationHighlighter, MapConfig } from '../types/MapConfig'
 import { stateKeys, territoryKeys, countryKeys, cityKeys } from '../data/supported-geos'
 import { displayGeoName } from './displayGeoName'
+import { getCountriesPicked } from './getCountriesPicked'
+import { hasWorldBoundary } from './worldGeography'
 
 /** Read settings after config defaults have been applied. */
 export const getLocationHighlighter = (config: Pick<MapConfig, 'locationHighlighter'>): Required<LocationHighlighter> =>
@@ -21,10 +23,10 @@ export const buildLocationOptions = (config: MapConfig, runtimeData: Record<stri
   if (!isLocationHighlighterEligible(config)) return []
   const world = config.general.geoType === 'world'
   const recognized = world ? [...countryKeys, ...cityKeys] : [...stateKeys, ...territoryKeys, ...cityKeys]
-  const picked = config.general.countriesPicked ?? []
+  const picked = getCountriesPicked(config)
   const column = getLocationHighlighter(config).filterColumn
   return Object.keys(runtimeData ?? {})
-    .filter(id => recognized.includes(id))
+    .filter(id => recognized.includes(id) || (world && hasWorldBoundary(id)))
     .filter(
       id =>
         !world ||

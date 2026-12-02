@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import {
   Accordion,
   AccordionItem,
@@ -15,12 +15,16 @@ import PanelSection from '@cdc/core/components/panels/PanelSection'
 import Icon from '@cdc/core/components/ui/Icon'
 import Tooltip from '@cdc/core/components/ui/Tooltip'
 import { cloneConfig } from '@cdc/core/helpers/cloneConfig'
+import { isCoveDeveloperMode } from '@cdc/core/helpers/queryStringUtils'
 import { updateFieldFactory } from '@cdc/core/helpers/updateFieldFactory'
 
 import ConfigContext from '../../../../../context'
 import { addUIDs } from '../../../../../helpers/addUIDs'
+import { getConfiguredBubbleLayers } from '../../../../../helpers/bubbleLayers'
+import { validateWorldGeography } from '../../../../../helpers/worldGeography'
 import useColumnsRequiredChecker from '../../../../../hooks/useColumnsRequiredChecker'
 import type { MapContext } from '../../../../../types/MapContext'
+import WorldGeographyValidation from './WorldGeographyValidation'
 
 type ColumnsPanelProps = {
   columnNames: string[]
@@ -75,7 +79,20 @@ const ColumnSection = ({ fieldKey, fieldName, show, setShow, children, requiredF
 const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
   const { config, setConfig } = useContext<MapContext>(ConfigContext)
   const { columnsRequiredChecker } = useColumnsRequiredChecker()
-  const { columns, legend } = config
+  const { columns, data, legend } = config
+  const geographyColumn = columnNames.includes(columns.geo?.name) ? columns.geo.name : ''
+  const showWorldGeographyValidation =
+    isCoveDeveloperMode() &&
+    config.general.geoType === 'world' &&
+    ['data', 'map'].includes(config.general.type) &&
+    (Boolean(columns.primary?.name) || getConfiguredBubbleLayers(config).length === 0)
+  const geographyReport = useMemo(
+    () =>
+      showWorldGeographyValidation && data?.length && geographyColumn
+        ? validateWorldGeography(data, geographyColumn)
+        : null,
+    [data, geographyColumn, showWorldGeographyValidation]
+  )
   const [columnSectionsOpen, setColumnSectionsOpen] = useState({ geo: true, primary: true })
 
   const setColumnSectionOpen = (fieldKey: 'geo' | 'primary', value: boolean) => {
@@ -273,9 +290,16 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
         setShow={setColumnSectionOpen}
         requiredFieldTarget='map-geography-section'
       >
-        <label>
-          <span className='edit-label column-heading'>
-            Geography
+        {geographyReport?.matches.some(({ rows }) => rows > 1) && (
+          <div className='world-geography-validation__guidance' role='note' aria-label='Geography matching guidance'>
+            When multiple rows match a location, the map uses the first matching row it finds. You can use a country
+            code in the Geography column, such as <code>USA</code> for United States of America.
+          </div>
+        )}
+        <Select
+          label='Geography'
+          fieldName='geography'
+          tooltip={
             <Tooltip style={{ textTransform: 'none' }}>
               <Tooltip.Target>
                 <Icon display='question' style={{ marginLeft: '0.5rem' }} />
@@ -286,16 +310,16 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
                 </p>
               </Tooltip.Content>
             </Tooltip>
-          </span>
-          <Select
-            data-required-field-control='map-geography'
-            value={config.columns.geo ? config.columns.geo.name : columnsOptions[0]}
-            options={columnsOptions.map(c => c.key)}
-            onChange={event => {
-              editColumn('geo', 'name', event.target.value)
-            }}
-          />
-        </label>
+          }
+          data-required-field-control='map-geography'
+          value={geographyColumn}
+          initial='- Select Option -'
+          options={columnNames}
+          onChange={event => {
+            editColumn('geo', 'name', event.target.value)
+          }}
+        />
+        {showWorldGeographyValidation && <WorldGeographyValidation report={geographyReport} />}
         {config.general.type === 'us-geocode' && (
           <CheckBox
             value={config.general.convertFipsCodes}
