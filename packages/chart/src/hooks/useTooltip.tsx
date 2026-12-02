@@ -448,7 +448,6 @@ export const useTooltip = props => {
       return str.replace(/<a [^>]*>(.*?)<\/a>/gi, '$1')
     }
 
-    // Strip link tags from all tooltip values
     const tooltipRows = [
       ...tooltipItems.filter(item => item.kind === 'heading'),
       ...combineTooltipBodyRows(
@@ -456,9 +455,17 @@ export const useTooltip = props => {
         additionalTooltipItems
       )
     ]
-    const cleanTooltipItems = orderTooltipRows(tooltipRows, config).map(item => ({
+    const orderedRows = orderTooltipRows(tooltipRows, config)
+    // Keep the original formatting target when additional columns appear above the chart values.
+    const inlineLabelRow = config.yAxis?.inlineLabel
+      ? orderedRows.filter(
+          item => item.tooltipPosition !== 'top' && (visualizationType === 'Pie' || item.value !== undefined)
+        )[1]
+      : undefined
+    const cleanTooltipItems = orderedRows.map(item => ({
       ...item,
-      value: stripLinkTags(item.value)
+      value: stripLinkTags(item.value),
+      ...(config.yAxis?.inlineLabel && { useInlineLabelAffixes: item === inlineLabelRow })
     }))
     const useMarkerColumn = tooltipHasMarkerColumn(cleanTooltipItems)
 
@@ -872,7 +879,7 @@ export const useTooltip = props => {
     let newValue = label || value
     const style = displayGray ? { color: '#8b8b8a' } : {}
 
-    if (index === 1 && config.yAxis?.inlineLabel) {
+    if (config.yAxis?.inlineLabel && (row.useInlineLabelAffixes ?? index === 1)) {
       newValue = `${config.dataFormat.prefix}${newValue}${config.dataFormat.suffix}`
     }
     const displayText = activeLabel ? `${activeLabel}: ${newValue}` : newValue

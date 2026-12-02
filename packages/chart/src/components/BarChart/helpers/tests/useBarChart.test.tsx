@@ -85,6 +85,21 @@ const makeConfigContext = (countColumnOverrides: Record<string, unknown> = {}) =
 }
 
 describe('useBarChart', () => {
+  it('keeps axis-aligned stacks in series order when the legend selects bars in reverse order', () => {
+    const context = makeConfigContext()
+    context.config.visualizationSubType = 'stacked'
+    context.config.legend = { ...context.config.legend, behavior: 'isolate', axisAlign: true }
+    context.config.runtime.seriesKeys = ['A', 'B', 'C']
+    context.seriesHighlight = ['C', 'A']
+    const { result, rerender } = renderHook(() => useBarChart(vi.fn(), vi.fn(), context))
+
+    expect(result.current.barStackedSeriesKeys).toEqual(['A', 'C'])
+
+    context.seriesHighlight = []
+    rerender()
+    expect(result.current.barStackedSeriesKeys).toEqual(['A', 'B', 'C'])
+  })
+
   it('adds raw percent decoration without replacing the formatted tooltip value', () => {
     const configContext = makeConfigContext()
     configContext.tableData[0].Percentage = '22.500%'

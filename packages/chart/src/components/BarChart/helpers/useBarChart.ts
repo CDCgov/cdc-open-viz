@@ -50,10 +50,11 @@ export const useBarChart = (handleTooltipMouseOver, handleTooltipMouseOff, confi
   const hasMultipleSeries = Object.keys(config.runtime.seriesLabels).length > 1
   const isBarAndLegendIsolate =
     config.visualizationType === 'Bar' && config.legend.behavior === 'isolate' && config.legend.axisAlign
+  const barSeriesKeys = config.runtime.barSeriesKeys || config.runtime.seriesKeys
   const barStackedSeriesKeys =
     isBarAndLegendIsolate && seriesHighlight?.length
-      ? seriesHighlight
-      : config.runtime.barSeriesKeys || config.runtime.seriesKeys
+      ? barSeriesKeys.filter(key => seriesHighlight.includes(key))
+      : barSeriesKeys
   const seriesOwnedColumnNames = getSeriesOwnedColumnNames(config.series)
   const dynamicSeries = config.series.find(series => series.dynamicCategory)
   const originalXAxisDataKey = config.runtime.originalXAxis.dataKey

@@ -14,6 +14,7 @@ export type TooltipRow = {
   markerShape?: 'circle' | 'square'
   seriesKey?: string
   tooltipPosition?: Column['tooltipPosition']
+  useInlineLabelAffixes?: boolean
 }
 
 export type TooltipDisplayData = {

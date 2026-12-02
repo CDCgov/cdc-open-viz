@@ -215,7 +215,7 @@ describe('useTooltip', () => {
   }
 
   it.each([undefined, 'bottom', 'top', null, '', 'unrecognized'])(
-    'places additional columns using %s while keeping the heading first',
+    'places additional columns using %s while preserving the heading and inline units',
     position => {
       const series = [
         { dataKey: 'Percentage', type: 'Bar', axis: 'Left', tooltip: true },
@@ -224,6 +224,7 @@ describe('useTooltip', () => {
       const tooltipConfig = createMockConfig({
         ...config,
         visualizationSubType: 'stacked',
+        yAxis: { ...config.yAxis, inlineLabel: '% of cases' },
         columns: {
           ...config.columns,
           Count: { ...config.columns.Count, tooltipPosition: position },
@@ -245,12 +246,23 @@ describe('useTooltip', () => {
         wrapper: tooltipWrapper
       })
       act(() => result.current.handleTooltipMouseOver({}))
-      expect(showTooltip.mock.calls[0][0].tooltipData.data.map(item => item.key)).toEqual([
+      const rows = showTooltip.mock.calls[0][0].tooltipData.data as TooltipRow[]
+      expect(rows.map(item => item.key)).toEqual([
         config.xAxis.dataKey,
         ...(position === 'top'
           ? ['Count', 'Probable', 'Percentage', 'Notes']
           : ['Probable', 'Percentage', 'Count', 'Notes'])
       ])
+      const TooltipListItem = result.current.TooltipListItem
+      render(
+        <ul>
+          {rows.map((row, index) => (
+            <TooltipListItem key={row.key} row={row} index={index} />
+          ))}
+        </ul>
+      )
+      expect(screen.getByText('Probable: 3.0%')).toBeInTheDocument()
+      expect(screen.getByText('Count: 146')).toBeInTheDocument()
     }
   )
 
