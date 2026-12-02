@@ -492,4 +492,27 @@ describe('prepareScreenshotContainer', () => {
     expect(chartSvg?.getAttribute('width')).toBe('325')
     expect(legendSvg?.getAttribute('width')).toBe('100%')
   })
+
+  it('removes brush sliders from image downloads without changing the source visualization', () => {
+    const container = createDOM(`
+      <div class="cove-visualization" data-download-id="viz1" style="width: 400px;">
+        <div class="chart-wrapper" style="height: 480px;">
+          <div class="parent-size" style="height: 100%;">
+            <svg class="chart-svg" width="300" height="400"></svg>
+            <div class="brush-overlay" style="height: 70px; margin-top: 10px;"><svg width="300" height="70"></svg></div>
+          </div>
+        </div>
+      </div>
+    `)
+    const viz = container.querySelector('[data-download-id="viz1"]') as HTMLElement
+    const sourceWrapper = viz.querySelector('.chart-wrapper') as HTMLElement
+
+    const screenshotContainer = prepareScreenshotContainer(viz, false, 'viz1')
+    const clonedWrapper = screenshotContainer.querySelector('.chart-wrapper') as HTMLElement
+
+    expect(screenshotContainer.querySelector('.brush-overlay')).toBeNull()
+    expect(viz.querySelector('.brush-overlay')).not.toBeNull()
+    expect(clonedWrapper.style.height).toBe('400px')
+    expect(sourceWrapper.style.height).toBe('480px')
+  })
 })
