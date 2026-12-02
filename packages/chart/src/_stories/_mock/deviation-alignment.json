@@ -1,0 +1,221 @@
+{
+  "type": "chart",
+  "visualizationType": "Deviation Bar",
+  "orientation": "horizontal",
+  "animate": false,
+  "barHasBorder": "true",
+  "barStyle": "rounded",
+  "roundingStyle": "shallow",
+  "tipRounding": "top",
+  "barHeight": 25,
+  "barSpace": 15,
+  "heights": {
+    "vertical": 300,
+    "horizontal": 287
+  },
+  "xAxis": {
+    "sortDates": false,
+    "anchors": [],
+    "type": "categorical",
+    "showTargetLabel": true,
+    "targetLabel": "Goal",
+    "hideAxis": true,
+    "hideLabel": false,
+    "hideTicks": true,
+    "size": 75,
+    "tickRotation": 0,
+    "min": "0",
+    "max": "100",
+    "labelColor": "#1c1d1f",
+    "tickLabelColor": "#1c1d1f",
+    "tickColor": "#1c1d1f",
+    "numTicks": 6,
+    "dateDisplayFormat": "%b. %-d %Y",
+    "labelOffset": 0,
+    "axisPadding": 200,
+    "target": "70",
+    "maxTickRotation": 0,
+    "padding": 5,
+    "showYearsOnce": false,
+    "sortByRecentDate": false,
+    "categoryOrder": [],
+    "categoryOrderType": "data",
+    "brushActive": false,
+    "brushDynamicYAxis": false,
+    "brushHideHatching": false,
+    "viewportNumTicks": {
+      "xs": 4,
+      "xxs": 4
+    },
+    "dataKey": "Age Group",
+    "axisBBox": 54.41999816894531,
+    "tickWidthMax": 29,
+    "label": "Age Group"
+  },
+  "yAxis": {
+    "hideAxis": false,
+    "displayNumbersOnBar": true,
+    "hideLabel": false,
+    "hideTicks": false,
+    "labelPlacement": "On Date/Category Axis",
+    "size": 50,
+    "gridLines": true,
+    "enablePadding": false,
+    "min": "",
+    "max": "",
+    "labelColor": "#1c1d1f",
+    "tickLabelColor": "#1c1d1f",
+    "tickColor": "#1c1d1f",
+    "rightHideAxis": false,
+    "rightAxisSize": 0,
+    "rightLabel": "",
+    "rightLabelOffsetSize": 0,
+    "rightTitlePlacement": "top",
+    "rightAxisLabelColor": "#1c1d1f",
+    "rightAxisTickLabelColor": "#1c1d1f",
+    "rightAxisTickColor": "#1c1d1f",
+    "numTicks": "9",
+    "axisPadding": 0,
+    "titlePlacement": "top",
+    "scalePadding": 10,
+    "tickRotation": 0,
+    "autoMaxStrategy": "clean-top-tick",
+    "anchors": [],
+    "rightAnchors": [],
+    "shoMissingDataLabel": true,
+    "showMissingDataLine": true,
+    "categories": [],
+    "type": "linear",
+    "label": "Score (out of 100)",
+    "labelsAboveGridlines": false
+  },
+  "series": [
+    {
+      "dataKey": "Demographic A",
+      "type": "Deviation Bar",
+      "axis": "Left",
+      "tooltip": true
+    }
+  ],
+  "filters": [
+    {
+      "values": ["Year 1", "Year 2"],
+      "id": 1792090219311,
+      "filterStyle": "dropdown",
+      "showDropdown": true,
+      "active": "Year 2",
+      "columnName": "Year",
+      "orderedValues": ["Year 1", "Year 2"]
+    }
+  ],
+  "data": [
+    {
+      "Age Group": "<15",
+      "Year": "Year 1",
+      "Demographic A": "84",
+      "Demographic B": "66",
+      "Demographic C": "62"
+    },
+    {
+      "Age Group": "15-24",
+      "Year": "Year 1",
+      "Demographic A": "74",
+      "Demographic B": "42",
+      "Demographic C": "77"
+    },
+    {
+      "Age Group": "25-34",
+      "Year": "Year 1",
+      "Demographic A": "58",
+      "Demographic B": "58",
+      "Demographic C": "68"
+    },
+    {
+      "Age Group": "35-44",
+      "Year": "Year 1",
+      "Demographic A": "52",
+      "Demographic B": "56",
+      "Demographic C": "53"
+    },
+    {
+      "Age Group": "45-54",
+      "Year": "Year 1",
+      "Demographic A": "60",
+      "Demographic B": "66",
+      "Demographic C": "65"
+    },
+    {
+      "Age Group": "55-64",
+      "Year": "Year 1",
+      "Demographic A": "90",
+      "Demographic B": "76",
+      "Demographic C": "65"
+    },
+    {
+      "Age Group": "65+",
+      "Year": "Year 1",
+      "Demographic A": "72",
+      "Demographic B": "40",
+      "Demographic C": "60"
+    },
+    {
+      "Age Group": "<15",
+      "Year": "Year 2",
+      "Demographic A": "96",
+      "Demographic B": "78",
+      "Demographic C": "74"
+    },
+    {
+      "Age Group": "15-24",
+      "Year": "Year 2",
+      "Demographic A": "82",
+      "Demographic B": "54",
+      "Demographic C": "89"
+    },
+    {
+      "Age Group": "25-34",
+      "Year": "Year 2",
+      "Demographic A": "78",
+      "Demographic B": "70",
+      "Demographic C": "80"
+    },
+    {
+      "Age Group": "35-44",
+      "Year": "Year 2",
+      "Demographic A": "60",
+      "Demographic B": "68",
+      "Demographic C": "65"
+    },
+    {
+      "Age Group": "45-54",
+      "Year": "Year 2",
+      "Demographic A": "72",
+      "Demographic B": "78",
+      "Demographic C": "77"
+    },
+    {
+      "Age Group": "55-64",
+      "Year": "Year 2",
+      "Demographic A": "82",
+      "Demographic B": "88",
+      "Demographic C": "77"
+    },
+    {
+      "Age Group": "65+",
+      "Year": "Year 2",
+      "Demographic A": "57",
+      "Demographic B": "52",
+      "Demographic C": "72"
+    }
+  ],
+  "dataFormat": {
+    "commas": true,
+    "prefix": "",
+    "suffix": "",
+    "abbreviated": true,
+    "bottomSuffix": "",
+    "bottomPrefix": "",
+    "bottomAbbreviated": false,
+    "roundTo": "1"
+  }
+}
