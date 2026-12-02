@@ -74,7 +74,7 @@ Story tests should use shared primitives from `@cdc/core/helpers/testing` (`pack
 ### VS Code integrations
 
 - **Tasks** (`.vscode/tasks.json`): `Storybook: Start`, `Test: Storybook (quick)`, `Test: Storybook (target file)`, `Test: Storybook (full)`, `Test: Unit (quick)`, `Test: Unit (full)`. Prefer tasks for execution instead of parsing `package.json`.
-- **MCP servers** (`.vscode/mcp.json`): Storybook MCP (`http://localhost:6006/mcp`) and optional Playwright MCP (`stdio`).
+- **MCP servers** (workspace-root `.mcp.json`): Storybook MCP (`http://localhost:6006/mcp`) and optional Playwright MCP (`stdio`). This is the native Copilot workspace configuration; do not use the deprecated `.vscode/mcp.json` format for Copilot.
 
 ### Using the Storybook MCP server
 
@@ -84,7 +84,7 @@ The Storybook MCP server is reachable only while Storybook is running. Run `Stor
 
 Playwright MCP is optional and useful for browser-driven debugging/verification from chat. Skip it for code-only changes or routine test execution.
 
-The Playwright MCP package in `.vscode/mcp.json` is pinned for reproducibility. Check for updates frequently with `npm view @playwright/mcp version` (or the `MCP: Check Playwright Latest` task). When a newer stable release is used, update the pin in `.vscode/mcp.json` in the same commit.
+The Playwright MCP package in `.mcp.json` is pinned for reproducibility and uses `npx -y` to avoid an interactive install prompt. Check for updates with `npm view @playwright/mcp version` (or the `MCP: Check Playwright Latest` task). When adopting a newer stable release, update the pin in `.mcp.json` in the same change.
 
 ## Context Documents
 

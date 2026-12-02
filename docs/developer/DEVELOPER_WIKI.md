@@ -128,7 +128,7 @@ Default to targeted tests for the files or components you changed. Use quick sui
 - Browser debugging
   - Start Storybook when you need to inspect behavior in the browser.
   - The Storybook MCP server is available at `http://localhost:6006/mcp` only while Storybook is running.
-  - The optional Playwright MCP server is configured in `.vscode/mcp.json` for browser-driven debugging from chat.
+  - The optional Playwright MCP server is configured in the workspace-root `.mcp.json` for browser-driven debugging from chat.
 
   ```bash
   yarn storybook # Start Storybook on http://localhost:6006
