@@ -1,0 +1,19 @@
+{
+	"mcpServers": {
+		"playwright": {
+			"type": "stdio",
+			"command": "npx",
+			"args": [
+				"-y",
+				"@playwright/mcp@0.0.86"
+			]
+		},
+		"storybook": {
+			"type": "http",
+			"url": "http://localhost:6006/mcp",
+			"tools": [
+				"*"
+			]
+		}
+	}
+}

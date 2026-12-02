@@ -53,7 +53,8 @@ Core repo areas:
 | `docs/` | Contributor context docs for testing, migrations, package dependencies, config docs, and feature-specific behavior. |
 | `scripts/` | Repo utility scripts such as package usage CSV export. |
 | `patches/` | `patch-package` patches applied after install. |
-| `.vscode/` | Discoverable tasks and MCP server definitions for Storybook and Playwright. |
+| `.vscode/` | Discoverable VS Code tasks for Storybook and test workflows. |
+| `.mcp.json` | Workspace-shared MCP server definitions for Copilot, including Storybook and Playwright. |
 | `.agents/` and `_bmad/` | SI/BMad workflow support files for this repo. |
 
 The monorepo is managed by root `package.json` workspaces (`packages/*`) and `lerna.json`
@@ -244,7 +245,7 @@ VS Code task shortcuts are defined in `.vscode/tasks.json`, including Storybook 
 targeted Storybook tests, quick/full Storybook tests, and quick/full unit tests.
 
 The Storybook MCP server is available at `http://localhost:6006/mcp` only while Storybook is
-running. The optional Playwright MCP server is configured in `.vscode/mcp.json`.
+running. The optional Playwright MCP server is configured in the workspace-root `.mcp.json`.
 
 ## 6. Branching And Review Workflow
 
