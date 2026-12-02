@@ -175,10 +175,9 @@ export const useBarChart = (handleTooltipMouseOver, handleTooltipMouseOff, confi
   }
 
   const getAdditionalColumn = (series, xAxisDataValue) => {
-    if (!xAxisDataValue) return ''
+    if (!xAxisDataValue) return []
     const columns = config.columns
     const columnsWithTooltips = []
-    let additionalTooltipItems = ''
     const closestVal = findSourceDataRow(series, xAxisDataValue) || {}
     Object.keys(columns).forEach(colKeys => {
       const colConfig = config.columns[colKeys]
@@ -194,13 +193,13 @@ export const useBarChart = (handleTooltipMouseOver, handleTooltipMouseOff, confi
         formattingParams
       )
       if (config.columns[colKeys].tooltips) {
-        columnsWithTooltips.push([config.columns[colKeys].label, formattedValue])
+        columnsWithTooltips.push({
+          text: `${colConfig.label} : ${formattedValue}`,
+          tooltipPosition: colConfig.tooltipPosition
+        })
       }
     })
-    columnsWithTooltips.forEach(columnData => {
-      additionalTooltipItems += `${columnData[0]} : ${columnData[1]} <br/>`
-    })
-    return additionalTooltipItems
+    return columnsWithTooltips
   }
 
   const formatTooltipValue = (

@@ -11,6 +11,7 @@ export type Column = {
   startingPoint: string
   series?: string
   tooltips: boolean
+  tooltipPosition?: 'top' | 'bottom'
   forestPlot: boolean
   forestPlotAlignRight: boolean
   forestPlotStartingPoint: number

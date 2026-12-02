@@ -24,7 +24,9 @@ import {
 } from '../helpers/seriesColumnSettings'
 import {
   buildTooltipRow,
+  combineTooltipBodyRows,
   getTooltipSeriesMarker,
+  orderTooltipRows,
   shouldShowTooltipSeriesRow,
   tooltipHasMarkerColumn,
   type TooltipRow
@@ -202,19 +204,20 @@ export const useTooltip = props => {
       const formattedValue = formatColNumber(closestValue, 'left', false, config, formattingParams)
 
       if (column.tooltips) {
-        columnsWithTooltips.push([column.label, formattedValue])
+        columnsWithTooltips.push({
+          label: column.label,
+          value: formattedValue,
+          tooltipPosition: column.tooltipPosition
+        })
       }
     }
     const additionalTooltipItems: TooltipRow[] = []
 
     columnsWithTooltips.forEach(columnData => {
-      additionalTooltipItems.push(
-        createTooltipRow({
-          key: columnData[0],
-          value: columnData[1],
-          kind: 'extra'
-        })
-      )
+      additionalTooltipItems.push({
+        ...createTooltipRow({ key: columnData.label, value: columnData.value, kind: 'extra' }),
+        tooltipPosition: columnData.tooltipPosition
+      })
     })
 
     if (visualizationType === 'Pie') {
@@ -446,7 +449,14 @@ export const useTooltip = props => {
     }
 
     // Strip link tags from all tooltip values
-    const cleanTooltipItems = [...tooltipItems, ...additionalTooltipItems].map(item => ({
+    const tooltipRows = [
+      ...tooltipItems.filter(item => item.kind === 'heading'),
+      ...combineTooltipBodyRows(
+        tooltipItems.filter(item => item.kind !== 'heading'),
+        additionalTooltipItems
+      )
+    ]
+    const cleanTooltipItems = orderTooltipRows(tooltipRows, config).map(item => ({
       ...item,
       value: stripLinkTags(item.value)
     }))

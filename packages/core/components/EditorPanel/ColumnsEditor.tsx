@@ -11,6 +11,7 @@ import GroupedList from './GroupedList'
 import { useDataColumns } from '../../hooks/useDataColumns'
 import Alert from '../Alert/components/Alert'
 import Button from '../elements/Button'
+import { getColumnTooltipPosition } from '../../helpers/getColumnTooltipPosition'
 import {
   Accordion,
   AccordionItem,
@@ -222,18 +223,36 @@ const FieldSet: React.FC<ColumnsEditorProps & { colKey: string; index: number }>
                     </li>
                   )}
                   {config.type !== 'table' && config.visualizationType !== 'Network' && (
-                    <li>
-                      <label className='checkbox'>
-                        <input
-                          type='checkbox'
-                          checked={config.columns[colKey].tooltips || false}
-                          onChange={event => {
-                            updateField('columns', colKey, 'tooltips', event.target.checked)
-                          }}
-                        />
-                        <span className='edit-label'>Show in tooltip</span>
-                      </label>
-                    </li>
+                    <>
+                      <li>
+                        <label className='checkbox'>
+                          <input
+                            type='checkbox'
+                            checked={config.columns[colKey].tooltips || false}
+                            onChange={event => {
+                              updateField('columns', colKey, 'tooltips', event.target.checked)
+                            }}
+                          />
+                          <span className='edit-label'>Show in tooltip</span>
+                        </label>
+                      </li>
+                      {config.columns[colKey].tooltips && (
+                        <li className='column-tooltip-placement'>
+                          <Select
+                            label='Tooltip placement'
+                            section='columns'
+                            subsection={colKey}
+                            fieldName='tooltipPosition'
+                            value={getColumnTooltipPosition(config.columns[colKey])}
+                            options={[
+                              { value: 'top', label: 'Above data series' },
+                              { value: 'bottom', label: 'Below data series' }
+                            ]}
+                            updateField={(_section, _subsection, field, value) => editColumn(field, value)}
+                          />
+                        </li>
+                      )}
+                    </>
                   )}
 
                   {config.visualizationType === 'Forest Plot' && (
@@ -319,6 +338,7 @@ const ColumnsEditor: React.FC<ColumnsEditorProps> = ({ config, updateField, dele
       label: 'New Column',
       dataTable: true,
       tooltips: false,
+      tooltipPosition: 'bottom',
       prefix: '',
       suffix: '',
       forestPlot: false,

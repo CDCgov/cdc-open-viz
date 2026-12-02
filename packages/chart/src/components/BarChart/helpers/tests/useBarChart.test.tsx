@@ -189,16 +189,18 @@ describe('useBarChart', () => {
     const configContext = makeConfigContext()
     const { result } = renderHook(() => useBarChart(vi.fn(), vi.fn(), configContext))
 
-    expect(result.current.getAdditionalColumn('Percentage', 'Cardiovascular conditions')).toBe('Count : 146 <br/>')
+    expect(result.current.getAdditionalColumn('Percentage', 'Cardiovascular conditions')).toEqual([
+      { text: 'Count : 146', tooltipPosition: undefined }
+    ])
   })
 
   it('applies an additional column suffix when one is configured', () => {
     const configContext = makeConfigContext({ suffix: ' deaths' })
     const { result } = renderHook(() => useBarChart(vi.fn(), vi.fn(), configContext))
 
-    expect(result.current.getAdditionalColumn('Percentage', 'Cardiovascular conditions')).toBe(
-      'Count : 146 deaths <br/>'
-    )
+    expect(result.current.getAdditionalColumn('Percentage', 'Cardiovascular conditions')).toEqual([
+      { text: 'Count : 146 deaths', tooltipPosition: undefined }
+    ])
   })
 })
 

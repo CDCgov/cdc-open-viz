@@ -28,6 +28,7 @@ export type HeatMapDataGroupRange = {
 }
 
 export type TooltipColumn = {
+  tooltipPosition?: 'top' | 'bottom'
   label: string
   name: string
   options: {

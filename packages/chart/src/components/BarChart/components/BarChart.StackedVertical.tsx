@@ -192,7 +192,7 @@ const BarChartStackedVertical = () => {
                     heading: xAxisTooltip,
                     seriesKey: bar.key,
                     seriesText: tooltipBody,
-                    extraRows: additionalColTooltip ? [additionalColTooltip] : []
+                    extraRows: additionalColTooltip
                   })
 
                   // Check if this bar should use a pattern

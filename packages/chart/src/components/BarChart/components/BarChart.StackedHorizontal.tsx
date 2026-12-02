@@ -177,7 +177,7 @@ const BarChartStackedHorizontal = () => {
                   heading: yAxisTooltip,
                   seriesKey: bar.key,
                   seriesText: tooltipBody,
-                  extraRows: additionalColTooltip ? [additionalColTooltip] : []
+                  extraRows: additionalColTooltip
                 })
 
                 // Check if this bar should use a pattern

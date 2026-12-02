@@ -1,5 +1,7 @@
 import { type ChartConfig } from '../types/ChartConfig'
 import { type ColorScale } from '../types/ChartContext'
+import { getColumnTooltipPosition } from '@cdc/core/helpers/getColumnTooltipPosition'
+import type { Column } from '@cdc/core/types/Column'
 
 export type TooltipRowKind = 'heading' | 'series' | 'extra'
 
@@ -11,6 +13,7 @@ export type TooltipRow = {
   markerColor?: string | null
   markerShape?: 'circle' | 'square'
   seriesKey?: string
+  tooltipPosition?: Column['tooltipPosition']
 }
 
 export type TooltipDisplayData = {
@@ -20,7 +23,12 @@ export type TooltipDisplayData = {
   useMarkerColumn: boolean
 }
 
-type RawTooltipBodyRow = {
+export type AdditionalTooltipRow = {
+  text: string
+  tooltipPosition?: Column['tooltipPosition']
+}
+
+type RawTooltipBodyRow = AdditionalTooltipRow & {
   text: string
   markerColor?: string | null
   markerShape?: 'circle' | 'square'
@@ -83,6 +91,39 @@ export const getTooltipSeriesMarker = (
 }
 
 export const buildTooltipRow = (row: TooltipRow): TooltipRow => row
+
+export const combineTooltipBodyRows = <T, U extends { tooltipPosition?: Column['tooltipPosition'] }>(
+  bodyRows: T[],
+  additionalRows: U[]
+): (T | U)[] => [
+  ...additionalRows.filter(row => getColumnTooltipPosition(row) === 'top'),
+  ...bodyRows,
+  ...additionalRows.filter(row => getColumnTooltipPosition(row) === 'bottom')
+]
+
+/** Reverse each vertical stack's rows within their existing slots, without mutating the input. */
+export const orderTooltipRows = (rows: TooltipRow[], config: ChartConfig): TooltipRow[] => {
+  if (config.orientation === 'horizontal') return rows
+
+  const isCombo = config.visualizationType === 'Combo'
+  const stackGroups: string[][] = []
+  if (config.visualizationType === 'Area Chart' || isCombo) {
+    stackGroups.push(
+      config.runtime.areaSeriesKeys?.map(series => series.dataKey) || (isCombo ? [] : config.runtime.seriesKeys)
+    )
+  }
+  if ((config.visualizationType === 'Bar' || isCombo) && config.visualizationSubType === 'stacked') {
+    stackGroups.push(config.runtime.barSeriesKeys || (isCombo ? [] : config.runtime.seriesKeys))
+  }
+
+  return stackGroups.reduce((orderedRows, keys) => {
+    const stackKeys = new Set(keys)
+    const isStackRow = (row: TooltipRow) => row.kind === 'series' && stackKeys.has(row.seriesKey)
+    const stackRows = orderedRows.filter(isStackRow).reverse()
+    let index = 0
+    return orderedRows.map(row => (isStackRow(row) ? stackRows[index++] : row))
+  }, rows)
+}
 
 export const shouldShowTooltipSeriesRow = ({
   legendBehavior,
@@ -174,19 +215,21 @@ export const buildSeriesTooltipListHtml = ({
   heading: string
   seriesKey?: string
   seriesText: string
-  extraRows?: string[]
+  extraRows?: (string | AdditionalTooltipRow)[]
 }): string => {
   const marker = getTooltipSeriesMarker(config, colorScale, seriesKey)
 
   return buildTooltipListHtml({
     heading,
-    bodyRows: [
-      {
-        text: seriesText,
-        markerColor: marker?.markerColor,
-        markerShape: marker?.markerShape
-      },
-      ...extraRows.filter(Boolean).map(text => ({ text }))
-    ]
+    bodyRows: combineTooltipBodyRows(
+      [
+        {
+          text: seriesText,
+          markerColor: marker?.markerColor,
+          markerShape: marker?.markerShape
+        }
+      ],
+      extraRows.filter(Boolean).map(row => (typeof row === 'string' ? { text: row } : row))
+    )
   })
 }

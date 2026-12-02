@@ -1,5 +1,5 @@
 import { isDateScale } from '@cdc/core/helpers/cove/date'
-import { buildTooltipListHtml, getTooltipSeriesMarker } from './tooltipHelpers'
+import { buildTooltipListHtml, combineTooltipBodyRows, getTooltipSeriesMarker } from './tooltipHelpers'
 import { type ChartConfig } from '../types/ChartConfig'
 import { type ColorScale } from '../types/ChartContext'
 import { getSeriesValueLabel } from '@cdc/core/helpers/getSeriesName'
@@ -38,18 +38,21 @@ export const buildBumpChartTooltipHtml = ({ config, colorScale, dataRow, series,
 
   const seriesName = getSeriesValueLabel(series.dataKey, { ...config, series: [series] })
   const marker = getTooltipSeriesMarker(config, colorScale, series.dataKey)
-  const bodyRows = [
-    {
-      text: `${seriesName}: ${dataRow[series.dataKey]}`,
-      markerColor: marker?.markerColor,
-      markerShape: marker?.markerShape
-    },
-    ...Object.values(config.columns || {})
+  const bodyRows = combineTooltipBodyRows(
+    [
+      {
+        text: `${seriesName}: ${dataRow[series.dataKey]}`,
+        markerColor: marker?.markerColor,
+        markerShape: marker?.markerShape
+      }
+    ],
+    Object.values(config.columns || {})
       .filter(column => column.tooltips && column.name !== config.xAxis.dataKey && column.name !== series.dataKey)
       .map(column => ({
-        text: `${column.label || column.name}: ${dataRow[column.name]}`
+        text: `${column.label || column.name}: ${dataRow[column.name]}`,
+        tooltipPosition: column.tooltipPosition
       }))
-  ]
+  )
 
   return buildTooltipListHtml({ heading, bodyRows })
 }

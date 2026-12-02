@@ -1,6 +1,7 @@
 import React from 'react'
 import { act, render, renderHook, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { scaleOrdinal } from '@visx/scale'
 import ConfigContext from '../../ConfigContext'
 import { createMockChartContext, createMockConfig } from '../../components/LinearChart/tests/mockConfigContext'
 import { type TooltipRow } from '../../helpers/tooltipHelpers'
@@ -110,6 +111,79 @@ describe('useTooltip', () => {
     hideTooltip.mockClear()
   })
 
+  it.each([
+    ['Bar', 'stacked', 'vertical', ['Bar', 'Bar', 'Bar', 'Bar', 'Bar'], ['E', 'D', 'C', 'B', 'A']],
+    ['Bar', 'stacked', 'horizontal', ['Bar', 'Bar', 'Bar', 'Bar', 'Bar'], ['A', 'B', 'C', 'D', 'E']],
+    ['Bar', 'regular', 'vertical', ['Bar', 'Bar', 'Bar', 'Bar', 'Bar'], ['A', 'B', 'C', 'D', 'E']],
+    [
+      'Area Chart',
+      'stacked',
+      'vertical',
+      ['Area Chart', 'Area Chart', 'Area Chart', 'Area Chart', 'Area Chart'],
+      ['E', 'D', 'C', 'B', 'A']
+    ],
+    [
+      'Area Chart',
+      'stacked',
+      'horizontal',
+      ['Area Chart', 'Area Chart', 'Area Chart', 'Area Chart', 'Area Chart'],
+      ['A', 'B', 'C', 'D', 'E']
+    ],
+    ['Combo', 'stacked', 'vertical', ['Bar', 'Area Chart', 'Line', 'Bar', 'Area Chart'], ['D', 'E', 'C', 'A', 'B']],
+    ['Combo', 'regular', 'vertical', ['Bar', 'Area Chart', 'Line', 'Bar', 'Area Chart'], ['A', 'E', 'C', 'D', 'B']],
+    ['Combo', 'stacked', 'horizontal', ['Bar', 'Area Chart', 'Line', 'Bar', 'Area Chart'], ['A', 'B', 'C', 'D', 'E']],
+    ['Line', 'regular', 'vertical', ['Line', 'Line', 'Line', 'Line', 'Line'], ['A', 'B', 'C', 'D', 'E']]
+  ])(
+    'orders %s %s %s tooltip rows while preserving headings and extra columns',
+    (chartType, subtype, orientation, types, expectedKeys) => {
+      const keys = ['A', 'B', 'C', 'D', 'E']
+      const series = keys.map((dataKey, index) => ({ dataKey, type: types[index], axis: 'Left', tooltip: true }))
+      const tooltipConfig = createMockConfig({
+        ...config,
+        visualizationType: chartType,
+        visualizationSubType: subtype,
+        orientation,
+        series,
+        runtime: {
+          ...config.runtime,
+          yAxis: { ...config.runtime.yAxis, dataKey: config.xAxis.dataKey },
+          series,
+          seriesKeys: keys,
+          seriesLabelsAll: keys,
+          barSeriesKeys: series.filter(s => s.type === 'Bar').map(s => s.dataKey),
+          areaSeriesKeys: series.filter(s => s.type === 'Area Chart')
+        }
+      } as Partial<ChartConfig>)
+      const tooltipWrapper = ({ children }: React.PropsWithChildren) => (
+        <ConfigContext.Provider
+          value={createMockChartContext(tooltipConfig, {
+            colorScale: scaleOrdinal({ domain: keys, range: keys.map(key => `color-${key}`) }),
+            tableData: [{ ...row, A: 1, B: 2, C: 3, D: 4, E: 5 }]
+          })}
+        >
+          {children}
+        </ConfigContext.Provider>
+      )
+      const { result } = renderHook(() => useTooltip({ xScale, yScale, showTooltip, hideTooltip, yAxisWidth: 0 }), {
+        wrapper: tooltipWrapper
+      })
+
+      act(() => result.current.handleTooltipMouseOver({}))
+
+      const tooltipRows = showTooltip.mock.calls[0][0].tooltipData.data as TooltipRow[]
+      expect(tooltipRows.map(item => item.key)).toEqual([config.xAxis.dataKey, ...expectedKeys, 'Count'])
+      // Values and markers must travel with their series, without changing the chart's stack order.
+      expect(tooltipRows.filter(item => item.kind === 'series').map(item => item.value)).toEqual(
+        expectedKeys.map(key => `${keys.indexOf(key) + 1}.0%`)
+      )
+      expect(tooltipRows.filter(item => item.kind === 'series').map(item => item.markerColor)).toEqual(
+        expectedKeys.map(key => `color-${key}`)
+      )
+      expect(tooltipConfig.runtime.seriesKeys).toEqual(keys)
+      expect(tooltipConfig.series.map(item => item.dataKey)).toEqual(keys)
+    }
+  )
+
   const renderTooltipListItem = (
     tooltipConfig: ChartConfig,
     tooltipRow: TooltipRow,
@@ -139,6 +213,46 @@ describe('useTooltip', () => {
 
     return render(<TooltipListItem row={tooltipRow} index={index} useMarkerColumn={useMarkerColumn} />)
   }
+
+  it.each([undefined, 'bottom', 'top', null, '', 'unrecognized'])(
+    'places additional columns using %s while keeping the heading first',
+    position => {
+      const series = [
+        { dataKey: 'Percentage', type: 'Bar', axis: 'Left', tooltip: true },
+        { dataKey: 'Probable', type: 'Bar', axis: 'Left', tooltip: true }
+      ]
+      const tooltipConfig = createMockConfig({
+        ...config,
+        visualizationSubType: 'stacked',
+        columns: {
+          ...config.columns,
+          Count: { ...config.columns.Count, tooltipPosition: position },
+          Notes: { ...config.columns.Count, name: 'Notes', label: 'Notes', order: 0 }
+        },
+        series,
+        runtime: { ...config.runtime, series, seriesKeys: ['Percentage', 'Probable'] }
+      } as Partial<ChartConfig>)
+      const tooltipWrapper = ({ children }: React.PropsWithChildren) => (
+        <ConfigContext.Provider
+          value={createMockChartContext(tooltipConfig, {
+            tableData: [{ ...row, Probable: 3, Notes: 'Provisional' }]
+          })}
+        >
+          {children}
+        </ConfigContext.Provider>
+      )
+      const { result } = renderHook(() => useTooltip({ xScale, yScale, showTooltip, hideTooltip, yAxisWidth: 0 }), {
+        wrapper: tooltipWrapper
+      })
+      act(() => result.current.handleTooltipMouseOver({}))
+      expect(showTooltip.mock.calls[0][0].tooltipData.data.map(item => item.key)).toEqual([
+        config.xAxis.dataKey,
+        ...(position === 'top'
+          ? ['Count', 'Probable', 'Percentage', 'Notes']
+          : ['Probable', 'Percentage', 'Count', 'Notes'])
+      ])
+    }
+  )
 
   it('does not apply the left-axis suffix to an additional tooltip column', () => {
     const { result } = renderHook(

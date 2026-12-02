@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildTooltipListHtml,
+  buildSeriesTooltipListHtml,
   getTooltipMarkerColor,
   getTooltipMarkerShape,
   shouldUseTooltipLegendMarkers,
@@ -34,6 +35,24 @@ const buildConfig = overrides => ({
 })
 
 describe('tooltipHelpers', () => {
+  it.each([undefined, 'bottom', 'top', null, '', 'unrecognized'])(
+    'uses %s placement consistently for single-series HTML tooltips',
+    position => {
+      const config = buildConfig()
+      const html = buildSeriesTooltipListHtml({
+        config,
+        heading: '2026',
+        seriesKey: 'cases',
+        seriesText: 'Cases: 10',
+        extraRows: [{ text: 'Total: 12', tooltipPosition: position as any }, { text: 'Notes: provisional' }]
+      })
+      const top = position === 'top'
+      expect(html.indexOf('2026')).toBeLessThan(html.indexOf('Total: 12'))
+      expect(html.indexOf('Total: 12')).toBeLessThan(html.indexOf('Notes: provisional'))
+      expect(html.indexOf(top ? 'Total: 12' : 'Cases: 10')).toBeLessThan(html.indexOf(top ? 'Cases: 10' : 'Total: 12'))
+    }
+  )
+
   it('enables marker rendering for supported multi-series charts with visible legends', () => {
     expect(shouldUseTooltipLegendMarkers(buildConfig())).toBe(true)
   })
