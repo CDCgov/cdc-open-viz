@@ -17,13 +17,14 @@ import usaDefaultConfig from '../../../../../../examples/default-usa.json'
 import worldDefaultConfig from '../../../../../../examples/default-world.json'
 import ConfigContext, { MapDispatchContext } from '../../../../../context'
 import { CONTINENT_OPTIONS, computeAreaPosition } from '../../../../../data/continent-bounding-boxes'
-import { supportedCountries, supportedStatesFipsCodes } from '../../../../../data/supported-geos'
+import { supportedStatesFipsCodes } from '../../../../../data/supported-geos'
 import { addUIDs } from '../../../../../helpers/addUIDs'
 import { getDotDensityConfig, isDotDensitySupported } from '../../../../../helpers/dotDensityConfig'
-import { getSupportedCountryOptions } from '../../../../../helpers/getCountriesPicked'
+import { getCountriesPicked, getSupportedCountryOptions } from '../../../../../helpers/getCountriesPicked'
 import generateRuntimeData from '../../../../../helpers/generateRuntimeData'
 import type { MapConfig } from '../../../../../types/MapConfig'
 import type { MapContext } from '../../../../../types/MapContext'
+import { getWorldGeographyLabel, hasWorldBoundary } from '../../../../../helpers/worldGeography'
 import { TimePlaybackEnableControl } from '../TimePlaybackPanel'
 import HexSetting from './HexShapeSettings'
 
@@ -40,10 +41,7 @@ const stateSelectorOptions = Object.entries(supportedStatesFipsCodes)
     label
   }))
 
-const countrySelectorOptions = getSupportedCountryOptions().map(({ label }) => ({
-  value: label,
-  label
-}))
+const countrySelectorOptions = getSupportedCountryOptions()
 
 const TypePanel = ({ columnNames }: TypePanelProps) => {
   const { config, setConfig, loadConfig, runtimeData } = useContext<MapContext>(ConfigContext)
@@ -51,6 +49,17 @@ const TypePanel = ({ columnNames }: TypePanelProps) => {
   const [loadedDefault, setLoadedDefault] = useState(false)
   const updateField = updateFieldFactory(config, setConfig)
   const general = config.general
+  const pickedCountries = general.geoType === 'world' ? getCountriesPicked(config) : []
+  const savedCountriesWithoutBoundaries = pickedCountries.filter(country => !hasWorldBoundary(country.iso))
+  const countryOptions = savedCountriesWithoutBoundaries.length
+    ? [
+        ...countrySelectorOptions,
+        ...savedCountriesWithoutBoundaries.map(({ iso, name }) => ({
+          value: iso,
+          label: `${name || iso} (no boundary)`
+        }))
+      ]
+    : countrySelectorOptions
   const density = getDotDensityConfig(config)
   const densityAvailable = isCoveDeveloperMode() && general.geoType === 'us-county'
   const densityActive = isDotDensitySupported(config) && density.enabled
@@ -222,9 +231,9 @@ const TypePanel = ({ columnNames }: TypePanelProps) => {
   }
 
   const handleCountrySelection = (selectedCountries: string[]) => {
-    const countriesPicked = selectedCountries.map(countryName => ({
-      iso: Object.keys(supportedCountries).find(key => supportedCountries[key][0] === countryName),
-      name: countryName
+    const countriesPicked = selectedCountries.map(iso => ({
+      iso,
+      name: getWorldGeographyLabel(iso) ?? pickedCountries.find(country => country.iso === iso)?.name ?? iso
     }))
 
     setConfig({
@@ -409,8 +418,8 @@ const TypePanel = ({ columnNames }: TypePanelProps) => {
           <label>
             <span>Countries Selector</span>
             <MultiSelect
-              selected={(general.countriesPicked || []).map(country => country.name)}
-              options={countrySelectorOptions}
+              selected={pickedCountries.map(country => country.iso)}
+              options={countryOptions}
               fieldName='countriesPicked'
               updateField={(_section, _subsection, _fieldName, selectedOptions) =>
                 handleCountrySelection(selectedOptions)

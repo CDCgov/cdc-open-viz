@@ -11,6 +11,7 @@ import {
   cityKeys
 } from '../data/supported-geos'
 import { getCountryGeographyUidAlias, getGeographyUidAlias, getLocalizedGeographyName } from './geographyTranslations'
+import { getWorldGeographyLabel } from './worldGeography'
 
 const countryNames = new Map(
   Object.entries<string[]>(supportedCountries).map(([uid, names]) => [uid.toUpperCase(), names[0]])
@@ -51,8 +52,9 @@ export const displayGeoName = (key: string, displayOverride?: string, locale?: s
     }
   }
 
-  if (countryNames.has(normalizedKey)) {
-    value = titleCase(countryNames.get(normalizedKey))
+  const countryName = countryNames.get(normalizedKey) ?? getWorldGeographyLabel(normalizedKey)
+  if (countryName) {
+    value = titleCase(countryName)
     wasLookedUp = true
   }
 

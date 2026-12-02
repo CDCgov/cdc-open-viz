@@ -16,6 +16,7 @@ import {
 import { SUPPORTED_DC_NAMES, GEO_TYPES, GEOCODE_TYPES } from './constants'
 import { DataRow, MapConfig } from '../types/MapConfig'
 import { getGeographyUidAlias } from './geographyTranslations'
+import { resolveWorldBoundary, resolveWorldCity } from './worldGeography'
 
 // Note: Key arrays are now imported from supported-geos for better performance
 
@@ -81,13 +82,19 @@ const handleUSLocation = (row: DataRow, geoColumn: string, displayAsHex: boolean
 }
 
 export const getWorldLocationUID = (value: DataRow[string], isWorldGeocodeType = false): string | null => {
+  if (value == null || typeof value === 'object') return null
+  if (!isWorldGeocodeType) {
+    const boundary = resolveWorldBoundary(value)
+    if (boundary !== undefined) return boundary
+  }
+
   const geoName = normalizeGeoName(value)
   if (!geoName) return null
 
   // Use case-insensitive matching for world countries to handle various input formats
   let uid = memoizedFindUID(geoName, 'country', true)
   if (!uid && (isWorldGeocodeType || geoName)) {
-    uid = findCityUID(geoName)
+    uid = resolveWorldCity(geoName)
   }
 
   return uid

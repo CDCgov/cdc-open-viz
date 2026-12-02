@@ -64,18 +64,16 @@ const useCountryZoom = (worldData: CountryData[]) => {
       'Crozet Islands'
     ]
 
-    // Filter world data to selected countries, excluding small territories from zoom calculation
-    const selectedCountriesData = worldData.filter(country => {
-      // Match by ISO code OR by name (to handle cases where config uses name instead of ISO)
-      const matchesSelectedCountry = countriesPicked.some(
-        iso => iso === country.properties.iso || iso === country.properties.name
-      )
+    const selectedCountriesData = worldData.filter(country =>
+      countriesPicked.some(iso => iso === country.properties.iso || iso === country.properties.name)
+    )
+    const preferredZoomFeatures = selectedCountriesData.filter(country => {
       const isExcludedByISO = excludedTerritories.includes(country.properties.iso)
       const isExcludedByName = excludedTerritoryNames.some(
         name => country.properties.name && country.properties.name.includes(name)
       )
 
-      return matchesSelectedCountry && !isExcludedByISO && !isExcludedByName
+      return !isExcludedByISO && !isExcludedByName
     })
 
     if (!selectedCountriesData.length) {
@@ -89,7 +87,7 @@ const useCountryZoom = (worldData: CountryData[]) => {
     // Create a feature collection for selected countries
     const combinedData = {
       type: 'FeatureCollection',
-      features: selectedCountriesData
+      features: preferredZoomFeatures.length ? preferredZoomFeatures : selectedCountriesData
     }
 
     // Fit projection to selected countries - this calculates the optimal scale and translate
