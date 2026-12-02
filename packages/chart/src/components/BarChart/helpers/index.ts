@@ -118,7 +118,14 @@ export const addMinimumBarHeights = barStacks => {
   const MAX_BORROW_FRACTION = 0.05
 
   barStacks[0]?.bars.forEach((_, i) => {
-    let segments = barStacks.map(bs => bs.bars[i])
+    // VisX can give missing values finite, positive geometry. Exclude them before
+    // they can affect the stack's height, donors, or baseline.
+    let segments = barStacks
+      .map(bs => bs.bars[i])
+      .filter(segment => {
+        const value = segment.bar.data[segment.key]
+        return value !== undefined && value !== null && value !== ''
+      })
     // Only adjust positive stacks with usable geometry; leave negative stacks alone.
     if (
       segments.some(segment => !Number.isFinite(segment.height) || !Number.isFinite(segment.y) || segment.height < 0)

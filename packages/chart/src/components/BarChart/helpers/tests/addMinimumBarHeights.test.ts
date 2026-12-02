@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { BarStack } from '@visx/shape'
+import type { BarStack as BarStackGeometry } from '@visx/shape/lib/types'
+import { scaleBand, scaleLinear } from '@visx/scale'
 import { addMinimumBarHeights } from '..'
 
 const createSegment = ({ key, height, y, value }: { key: string; height: number; y: number; value: unknown }) => ({
@@ -22,7 +27,88 @@ const createStacks = (heights: number[], values: unknown[] = heights, baseline =
   })
 }
 
+const createRenderedStacks = (keys: string[], values: Record<string, number | string>) => {
+  let barStacks: BarStackGeometry<Record<string, number | string>, string>[] = []
+  renderToStaticMarkup(
+    createElement(BarStack<Record<string, number | string>, string>, {
+      data: [{ category: 'Example', ...values }],
+      keys,
+      x: datum => datum.category,
+      xScale: scaleBand({ domain: ['Example'], range: [0, 10] }),
+      yScale: scaleLinear({ domain: [0, 100], range: [100, 0] }),
+      color: () => '#000',
+      children: stacks => {
+        barStacks = stacks
+        return null
+      }
+    })
+  )
+  return barStacks
+}
+
 describe('addMinimumBarHeights', () => {
+  describe.each([
+    { position: 'before', keys: ['Missing', 'Confirmed', 'Probable'] },
+    { position: 'between', keys: ['Confirmed', 'Missing', 'Probable'] },
+    { position: 'after', keys: ['Confirmed', 'Probable', 'Missing'] }
+  ])('with a missing series $position valid segments', ({ keys }) => {
+    it('enlarges only the real tiny stack while preserving its proportions and baseline', () => {
+      const barStacks = createRenderedStacks(keys, { Confirmed: 0.8, Probable: 0.2 })
+      const missing = barStacks[keys.indexOf('Missing')].bars[0]
+      const originalMissing = structuredClone(missing)
+      // VisX gives an omitted value finite, positive geometry rather than zero height.
+      expect(missing.height).toBeGreaterThan(3)
+
+      addMinimumBarHeights(barStacks)
+
+      const confirmed = barStacks[keys.indexOf('Confirmed')].bars[0]
+      const probable = barStacks[keys.indexOf('Probable')].bars[0]
+      expect(confirmed.height).toBeCloseTo(2.4)
+      expect(probable.height).toBeCloseTo(0.6)
+      expect(confirmed.y + confirmed.height).toBeCloseTo(100)
+      expect(probable.y + probable.height).toBeCloseTo(confirmed.y)
+      expect(probable.y).toBeCloseTo(97)
+      expect(missing).toEqual(originalMissing)
+    })
+
+    it('borrows only from real donors while preserving the stack boundaries', () => {
+      const barStacks = createRenderedStacks(keys, { Confirmed: 60, Probable: 0.5 })
+      const missing = barStacks[keys.indexOf('Missing')].bars[0]
+      const originalMissing = structuredClone(missing)
+
+      addMinimumBarHeights(barStacks)
+
+      const confirmed = barStacks[keys.indexOf('Confirmed')].bars[0]
+      const probable = barStacks[keys.indexOf('Probable')].bars[0]
+      expect(confirmed.height).toBeCloseTo(57.5)
+      expect(probable.height).toBeCloseTo(3)
+      expect(confirmed.y + confirmed.height).toBeCloseTo(100)
+      expect(probable.y + probable.height).toBeCloseTo(confirmed.y)
+      expect(probable.y).toBeCloseTo(39.5)
+      expect(missing).toEqual(originalMissing)
+    })
+  })
+
+  it('anchors an isolated tiny confirmed segment when probable cases are omitted', () => {
+    const barStacks = createRenderedStacks(['Probable', 'Confirmed'], { Confirmed: 0.5 })
+
+    addMinimumBarHeights(barStacks)
+
+    expect(barStacks[1].bars[0].height).toBeCloseTo(3)
+    expect(barStacks[1].bars[0].y).toBeCloseTo(97)
+  })
+
+  it.each([0, '0'])('keeps a rendered zero (%s) invisible alongside a tiny segment', value => {
+    const barStacks = createRenderedStacks(['Zero', 'Confirmed'], { Zero: value, Confirmed: 0.5 })
+    const originalZero = structuredClone(barStacks[0].bars[0])
+
+    addMinimumBarHeights(barStacks)
+
+    expect(barStacks[0].bars[0]).toEqual(originalZero)
+    expect(barStacks[1].bars[0].height).toBeCloseTo(3)
+    expect(barStacks[1].bars[0].y).toBeCloseTo(97)
+  })
+
   it('enlarges an entire tiny stack to three pixels with the measles example proportions', () => {
     const barStacks = createStacks([0.8, 0.2], ['80', '20'])
 
