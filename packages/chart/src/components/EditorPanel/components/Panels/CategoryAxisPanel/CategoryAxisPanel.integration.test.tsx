@@ -9,10 +9,11 @@ vi.mock('@cdc/core/components/ui/Icon', () => ({ default: () => null }))
 vi.mock('../../../../../images/warning.svg', () => ({ default: () => <svg /> }))
 
 describe('CategoryAxisPanel integration', () => {
-  it('renders the real category-axis body for a supported Bar chart', () => {
+  it('shows the duplicate-row note above the Data Key for a Bar chart', () => {
     const config = createMockConfig({
       visualizationType: 'Bar',
       xAxis: { ...createMockConfig().xAxis, dataKey: 'category', type: 'categorical' },
+      series: [{ dataKey: 'value', dynamicCategory: 'group' }],
       exclusions: { active: false, keys: [], dateStart: '', dateEnd: '' },
       forestPlot: { type: '' } as any
     })
@@ -21,6 +22,10 @@ describe('CategoryAxisPanel integration', () => {
       config,
       isBarRace: false,
       excludedData: [],
+      filteredData: [
+        { category: 'A', group: 'North', value: 1 },
+        { category: 'A', group: 'North', value: 2 }
+      ],
       lineOptions: [],
       displayViewportOverrides: false,
       highlightedBarValues: [],
@@ -66,7 +71,13 @@ describe('CategoryAxisPanel integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Date/Category Axis' }))
 
     expect(screen.getByLabelText('Data Scaling Type')).toBeInTheDocument()
-    expect(screen.getByLabelText('Data Key')).toHaveValue('category')
+    const dataKey = screen.getByLabelText('Data Key')
+    const note = screen.getByRole('note', { name: 'Duplicate rows' })
+    expect(dataKey).toHaveValue('category')
+    expect(note).toHaveTextContent(
+      'Multiple rows share the same Date/Category Axis value in category and the same grouping values in group'
+    )
+    expect(note.compareDocumentPosition(dataKey) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('keeps omitted date-format fields controlled without authoring config defaults', () => {
@@ -89,6 +100,7 @@ describe('CategoryAxisPanel integration', () => {
       config,
       isBarRace: false,
       excludedData: [],
+      filteredData: [],
       lineOptions: [],
       displayViewportOverrides: false,
       highlightedBarValues: [],

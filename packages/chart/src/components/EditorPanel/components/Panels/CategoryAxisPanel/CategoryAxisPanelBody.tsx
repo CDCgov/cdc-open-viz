@@ -1,9 +1,12 @@
+import { useMemo } from 'react'
 import { isDateScale } from '@cdc/core/helpers/cove/date'
 import { CheckBox, Select, TextField } from '@cdc/core/components/EditorPanel/Inputs'
 import Button from '@cdc/core/components/elements/Button'
+import Note from '@cdc/core/components/elements/Note'
 import Icon from '@cdc/core/components/ui/Icon'
 import Tooltip from '@cdc/core/components/ui/Tooltip'
 import { viewports } from '@cdc/core/helpers/getViewport'
+import { getDuplicateChartRowColumns } from '../../../../../helpers/getDuplicateChartRowColumns'
 import { HEATMAP_CONFIG_DEFAULTS } from '../../../../HeatMap/heatmap.constants'
 import CategoryOrderControls from './CategoryOrderControls'
 import AxisAnchorEditor from '../ValueAxisPanel/AxisAnchorEditor'
@@ -35,6 +38,7 @@ const CategoryAxisPanelBody = () => {
     config,
     isBarRace,
     excludedData,
+    filteredData,
     lineOptions,
     displayViewportOverrides,
     highlightedBarValues,
@@ -71,6 +75,11 @@ const CategoryAxisPanelBody = () => {
     handleUpdateHighlightedBorderWidth,
     handleUpdateHighlightedBarColor
   } = useCategoryAxisPanelContext()
+  const [duplicateAxisColumn, ...duplicateGroupingColumns] = useMemo(
+    () => getDuplicateChartRowColumns(config, filteredData),
+    [config, filteredData]
+  )
+  const hasDuplicateColumnCombination = duplicateGroupingColumns.length > 0
 
   return (
     <>
@@ -162,6 +171,19 @@ const CategoryAxisPanelBody = () => {
                 />
               )}
             </>
+          )}
+          {duplicateAxisColumn && (
+            <Note aria-label='Duplicate rows'>
+              Multiple rows share the same Date/Category Axis value in <strong>{duplicateAxisColumn}</strong>
+              {hasDuplicateColumnCombination && (
+                <>
+                  {' '}
+                  and the same grouping values in <strong>{duplicateGroupingColumns.join(', ')}</strong>
+                </>
+              )}
+              . Use a filter or update your source data to keep one row per{' '}
+              {hasDuplicateColumnCombination ? 'combination' : 'axis value'}.
+            </Note>
           )}
           <Select
             value={config.xAxis.dataKey || setCategoryAxis() || ''}
