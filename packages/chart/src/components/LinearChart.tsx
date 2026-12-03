@@ -13,6 +13,7 @@ import React, {
 // Libraries
 import { AxisTop } from '@visx/axis'
 import { Group } from '@visx/group'
+import { getTicks } from '@visx/scale'
 import { Line, Bar } from '@visx/shape'
 import { Tooltip as ReactTooltip } from 'react-tooltip'
 import 'react-tooltip/dist/react-tooltip.css'
@@ -714,7 +715,7 @@ const LinearChart = forwardRef<SVGAElement, LinearChartProps>(({ parentHeight, p
             />
           )}
           {/* Horizontal chart grid lines */}
-          {runtime.xAxis.gridLines && orientation === 'horizontal' && (
+          {runtime.xAxis.gridLines && orientation === 'horizontal' && visualizationType !== 'Paired Bar' && (
             <Group left={yAxisWidth}>
               {xScale.ticks(xTickCount).map((tickValue, i) => {
                 const tickPosition = xScale(tickValue)
@@ -727,6 +728,24 @@ const LinearChart = forwardRef<SVGAElement, LinearChartProps>(({ parentHeight, p
                   />
                 )
               })}
+            </Group>
+          )}
+          {runtime.xAxis.gridLines && visualizationType === 'Paired Bar' && (
+            <Group left={yAxisWidth} className='paired-bar-gridlines'>
+              {[g1xScale, g2xScale].map((scale, section) =>
+                getTicks(scale, runtime.xAxis.numTicks || undefined)
+                  .filter(tickValue => section === 0 || tickValue !== 0)
+                  .map(tickValue => (
+                    <Line
+                      key={`paired-gridline-${section}-${tickValue}`}
+                      className='paired-bar-gridline'
+                      data-value={tickValue}
+                      from={{ x: scale(tickValue), y: 0 }}
+                      to={{ x: scale(tickValue), y: yMax }}
+                      stroke='#d6d6d6'
+                    />
+                  ))
+              )}
             </Group>
           )}
           <Group left={yAxisWidth} className='region-fill-layer'>
@@ -749,6 +768,8 @@ const LinearChart = forwardRef<SVGAElement, LinearChartProps>(({ parentHeight, p
           )}
           {/* Visualization Renderer - handles all chart type rendering */}
           <VisualizationRenderer
+            g1xScale={g1xScale}
+            g2xScale={g2xScale}
             xScale={xScale}
             yScale={yScale}
             xMax={xMax}
