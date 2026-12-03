@@ -34,16 +34,13 @@ describe('getDuplicateChartRowColumns', () => {
       ...config,
       xAxis: { ...config.xAxis, type: 'date', dateParseFormat: '%Y-%m-%d' }
     } as ChartConfig
-    const rows = [{ date: '' }, { date: '' }, { date: 'invalid' }, { date: 'invalid' }].map(row => ({
-      ...row,
-      tile: 'North'
-    }))
+    const rows = ['', '', 'invalid', 'invalid'].map(date => ({ date, value: 1, tile: 'North' }))
 
     expect(getDuplicateChartRowColumns(dateConfig, rows)).toEqual([])
     expect(
       getDuplicateChartRowColumns(dateConfig, [
-        { date: '2026-01-01', tile: 'North' },
-        { date: '2026-1-1', tile: 'North' }
+        { date: '2026-01-01', value: 1, tile: 'North' },
+        { date: '2026-1-1', value: 2, tile: 'North' }
       ])
     ).toEqual(['date', 'series', 'tile'])
   })
@@ -57,6 +54,38 @@ describe('getDuplicateChartRowColumns', () => {
     const row = { date: '2026-01-01', series: 'A', tile: 'North', total: 2 }
 
     expect(getDuplicateChartRowColumns(lineConfig, [row, { ...row, series: 'B', total: 3 }])).toEqual(['date', 'tile'])
+  })
+
+  it('ignores missing measures and keeps dynamic categories separate in a mixed line chart', () => {
+    const lineConfig: ChartConfig = {
+      ...config,
+      visualizationType: 'Line',
+      series: [...config.series, { dataKey: 'total' }]
+    }
+    const row = { date: '2026-01-01', series: 'A', tile: 'North', value: 1, total: 0 }
+    const otherGroup = { ...row, series: 'B', value: 2, total: '' }
+
+    expect(getDuplicateChartRowColumns(lineConfig, [row, otherGroup])).toEqual([])
+    expect(getDuplicateChartRowColumns(lineConfig, [row, { ...otherGroup, total: 3 }])).toEqual(['date', 'tile'])
+    expect(getDuplicateChartRowColumns(lineConfig, [row, { ...otherGroup, series: 'A' }])).toEqual([
+      'date',
+      'series',
+      'tile'
+    ])
+  })
+
+  it('allows different static measures on separate rows at the same axis value', () => {
+    const wideConfig: ChartConfig = {
+      ...config,
+      series: [{ dataKey: 'value' }, { dataKey: 'total' }],
+      smallMultiples: undefined
+    }
+    expect(
+      getDuplicateChartRowColumns(wideConfig, [
+        { date: 'A', value: 0, total: null },
+        { date: 'A', value: ' ', total: 2 }
+      ])
+    ).toEqual([])
   })
 
   it('allows repeated categories in static horizontal bars that are laid out by row', () => {
@@ -78,6 +107,14 @@ describe('getDuplicateChartRowColumns', () => {
       'series',
       'tile'
     ])
+  })
+
+  it('detects a later blank that would overwrite a populated dynamic bar', () => {
+    const row = { date: 'A', value: 2, series: 'North', tile: 'North' }
+    const blank = { ...row, value: '' }
+
+    expect(getDuplicateChartRowColumns(config, [blank, row])).toEqual([])
+    expect(getDuplicateChartRowColumns(config, [row, blank])).toEqual(['date', 'series', 'tile'])
   })
 
   it.each(['Scatter Plot', 'HeatMap', 'Box Plot'] as const)('allows multiple observations in %s', visualizationType => {

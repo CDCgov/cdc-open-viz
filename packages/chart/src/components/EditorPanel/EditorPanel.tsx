@@ -66,8 +66,10 @@ type ChartEditorPanelProps = {
 const EditorPanel: React.FC<ChartEditorPanelProps> = ({ datasets }) => {
   const {
     config,
+    clean,
     updateConfig,
     tableData,
+    brushData,
     transformedData: data,
     isLoading,
     colorScale,
@@ -1282,11 +1284,13 @@ const EditorPanel: React.FC<ChartEditorPanelProps> = ({ datasets }) => {
     [config, data, isBarRace, lineOptions, updateConfig, warningMsg]
   )
 
+  // The chart's cleaned rows already cover the filter selection unless the brush narrows it.
+  const axisRows = !filteredData?.length ? filteredData : brushData?.length ? clean(filteredData) : data
   const categoryAxisPanelContextValue: CategoryAxisPanelContextValue = {
     config,
     isBarRace,
     excludedData: excludedData as Record<string, any>[],
-    filteredData,
+    filteredData: axisRows,
     lineOptions,
     displayViewportOverrides,
     highlightedBarValues,

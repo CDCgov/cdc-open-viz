@@ -16,7 +16,7 @@ export const DuplicateRows: StoryObj<typeof meta> = {
     children: (
       <>
         Multiple rows share the same Date/Category Axis value in <strong>Month</strong>. Use a filter or update your
-        source data to keep one row per axis value.
+        source data to resolve rows that overlap within a series.
       </>
     )
   },

@@ -17,46 +17,55 @@ export const getDuplicateChartRowColumns = (config: ChartConfig, rows: object[] 
     return []
   }
 
-  const dynamicCategory = series.find(item => item.dynamicCategory)?.dynamicCategory
-  const isDynamicBar = visualizationType === 'Bar' && Boolean(dynamicCategory)
+  const dynamicBarSeries = visualizationType === 'Bar' ? series.find(item => item.dynamicCategory) : undefined
   const isHorizontalBar = visualizationType === 'Bar' && orientation === 'horizontal'
   // Static horizontal bars are laid out by row index.
-  if (isHorizontalBar && !isDynamicBar) return []
+  if (isHorizontalBar && !dynamicBarSeries) return []
 
   const parseDate = isDateScale(xAxis) && xAxis.dateParseFormat ? timeParse(xAxis.dateParseFormat) : undefined
-  const hasStaticSeries = series.some(item => !item.dynamicCategory)
-  const seriesColumn = isDynamicBar || !hasStaticSeries ? dynamicCategory : undefined
   const tileColumn =
     smallMultipleChartTypes.has(visualizationType) &&
     orientation !== 'horizontal' &&
     smallMultiples?.mode === 'by-column'
       ? smallMultiples.tileColumn
       : undefined
-  const seen = new Set<string>()
+  const plottedSeries = (dynamicBarSeries ? [dynamicBarSeries] : series)
+    .filter(({ dataKey }) => dataKey)
+    .map(({ dataKey, dynamicCategory }) => ({ dataKey, dynamicCategory, seen: new Set<string>() }))
 
-  const hasDuplicate = rows.some(row => {
+  for (const row of rows) {
     const axisValue = row[xAxis.dataKey]
-    if (axisValue == null || (xAxis.type === 'continuous' && String(axisValue).trim() === '')) return false
-    if (tileColumn && row[tileColumn] == null) return false
+    if (axisValue == null || (xAxis.type === 'continuous' && String(axisValue).trim() === '')) continue
+    if (tileColumn && row[tileColumn] == null) continue
 
     let position = axisValue
     if (isHorizontalBar) position = String(axisValue)
     else if (parseDate) position = parseDate(axisValue)?.getTime()
     else if (xAxis.type === 'continuous') position = Number(axisValue)
-    else if (isDynamicBar) position = String(axisValue)
-    if (position === undefined || (typeof position === 'number' && !Number.isFinite(position))) return false
+    else if (dynamicBarSeries) position = String(axisValue)
+    if (position === undefined || (typeof position === 'number' && !Number.isFinite(position))) continue
 
-    const seriesValue = seriesColumn && row[seriesColumn]
-    const key = JSON.stringify([
-      position,
-      isDynamicBar ? String(seriesValue) : seriesValue,
-      tileColumn && row[tileColumn]
-    ])
-    if (seen.has(key)) return true
-    seen.add(key)
-    return false
-  })
+    for (const { dataKey, dynamicCategory, seen } of plottedSeries) {
+      const measure = row[dataKey]
+      const hasMeasure = measure != null && (typeof measure !== 'string' || measure.trim() !== '')
+      // The dynamic bar pivot can overwrite an existing value with a blank.
+      if (!hasMeasure && !dynamicBarSeries) continue
 
-  const columns = [xAxis.dataKey, seriesColumn, tileColumn].filter((column): column is string => Boolean(column))
-  return hasDuplicate ? [...new Set(columns)] : []
+      const seriesValue = dynamicCategory && row[dynamicCategory]
+      const key = JSON.stringify([
+        position,
+        dynamicBarSeries ? String(seriesValue) : seriesValue,
+        tileColumn && row[tileColumn]
+      ])
+      if (seen.has(key)) {
+        const columns = [xAxis.dataKey, dynamicCategory, tileColumn].filter((column): column is string =>
+          Boolean(column)
+        )
+        return [...new Set(columns)]
+      }
+      if (hasMeasure) seen.add(key)
+    }
+  }
+
+  return []
 }

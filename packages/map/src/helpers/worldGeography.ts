@@ -86,18 +86,33 @@ type GeographyIssue = {
   rows: number
 }
 
+const getWorldGeographyMatch = (row: unknown, column: string) => {
+  const cell = row && typeof row === 'object' && Object.hasOwn(row, column) ? (row as DataRow)[column] : undefined
+  const rawValue = typeof cell === 'object' && cell !== null ? '(Invalid location value)' : String(cell ?? '')
+  const key = normalize(rawValue)
+  const boundary = lookupWorldBoundary(key)
+  const city = boundary === undefined ? resolveWorldCity(rawValue) : undefined
+  return { rawValue, key, boundary, city, code: boundary ?? city }
+}
+
+export const hasDuplicateWorldLocations = (data: readonly unknown[], column: string): boolean => {
+  const seen = new Set<string>()
+  return data.some(row => {
+    const { code } = getWorldGeographyMatch(row, column)
+    if (!code) return false
+    if (seen.has(code)) return true
+    seen.add(code)
+    return false
+  })
+}
+
 export const validateWorldGeography = (data: readonly unknown[], column: string) => {
   let matchedRows = 0
   const matchesByCode = new Map<string, { kind: 'boundary' | 'city'; rows: number; values: Map<string, number> }>()
   const issues = new Map<string, GeographyIssue>()
 
   for (const row of data) {
-    const cell = row && typeof row === 'object' && Object.hasOwn(row, column) ? (row as DataRow)[column] : undefined
-    const rawValue = typeof cell === 'object' && cell !== null ? '(Invalid location value)' : String(cell ?? '')
-    const key = normalize(rawValue)
-    const boundary = lookupWorldBoundary(key)
-    const city = boundary === undefined ? resolveWorldCity(rawValue) : undefined
-    const code = boundary ?? city
+    const { rawValue, key, boundary, city, code } = getWorldGeographyMatch(row, column)
     if (code) {
       matchedRows++
       let match = matchesByCode.get(code)

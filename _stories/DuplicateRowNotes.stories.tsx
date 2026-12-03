@@ -23,7 +23,7 @@ export const Chart: StoryObj = {
     const canvas = within(canvasElement)
     await waitForEditor(canvas)
     await openAccordion(canvas, 'Date/Category Axis')
-    await expect(canvas.getByRole('note', { name: 'Duplicate rows' })).toBeVisible()
+    await waitFor(() => expect(canvas.getByRole('note', { name: 'Duplicate rows' })).toBeVisible())
   }
 }
 

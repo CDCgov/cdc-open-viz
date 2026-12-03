@@ -181,8 +181,7 @@ const CategoryAxisPanelBody = () => {
                   and the same grouping values in <strong>{duplicateGroupingColumns.join(', ')}</strong>
                 </>
               )}
-              . Use a filter or update your source data to keep one row per{' '}
-              {hasDuplicateColumnCombination ? 'combination' : 'axis value'}.
+              . Use a filter or update your source data to resolve rows that overlap within a series.
             </Note>
           )}
           <Select

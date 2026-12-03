@@ -22,7 +22,7 @@ import { updateFieldFactory } from '@cdc/core/helpers/updateFieldFactory'
 import ConfigContext from '../../../../../context'
 import { addUIDs } from '../../../../../helpers/addUIDs'
 import { getConfiguredBubbleLayers } from '../../../../../helpers/bubbleLayers'
-import { validateWorldGeography } from '../../../../../helpers/worldGeography'
+import { hasDuplicateWorldLocations, validateWorldGeography } from '../../../../../helpers/worldGeography'
 import useColumnsRequiredChecker from '../../../../../hooks/useColumnsRequiredChecker'
 import type { MapContext } from '../../../../../types/MapContext'
 import WorldGeographyValidation from './WorldGeographyValidation'
@@ -78,7 +78,7 @@ const ColumnSection = ({ fieldKey, fieldName, show, setShow, children, requiredF
 }
 
 const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
-  const { config, setConfig } = useContext<MapContext>(ConfigContext)
+  const { config, setConfig, geographyPreviewData } = useContext<MapContext>(ConfigContext)
   const { columnsRequiredChecker } = useColumnsRequiredChecker()
   const { columns, data, legend } = config
   const geographyColumn = columnNames.includes(columns.geo?.name) ? columns.geo.name : ''
@@ -89,10 +89,18 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
   const showWorldGeographyValidation = canValidateWorldGeography && isCoveDeveloperMode()
   const geographyReport = useMemo(
     () =>
-      canValidateWorldGeography && data?.length && geographyColumn
+      showWorldGeographyValidation && data?.length && geographyColumn
         ? validateWorldGeography(data, geographyColumn)
         : null,
-    [data, geographyColumn, canValidateWorldGeography]
+    [data, geographyColumn, showWorldGeographyValidation]
+  )
+  const hasDuplicateLocations = useMemo(
+    () =>
+      canValidateWorldGeography &&
+      Boolean(geographyColumn) &&
+      geographyPreviewData?.length > 1 &&
+      hasDuplicateWorldLocations(geographyPreviewData, geographyColumn),
+    [canValidateWorldGeography, geographyColumn, geographyPreviewData]
   )
   const [columnSectionsOpen, setColumnSectionsOpen] = useState({ geo: true, primary: true })
 
@@ -291,11 +299,10 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
         setShow={setColumnSectionOpen}
         requiredFieldTarget='map-geography-section'
       >
-        {geographyReport?.matches.some(({ rows }) => rows > 1) && (
+        {hasDuplicateLocations && (
           <Note aria-label='Geography matching guidance'>
-            Multiple source rows match the same location in <strong>{geographyColumn}</strong>. The map uses the first
-            matching row. Use a filter to choose which rows to display, or update your source data to keep one row per
-            location.
+            Multiple rows match the same location in <strong>{geographyColumn}</strong>. The map uses the first matching
+            row. Use a filter or update your source data to keep one row per location in the current view.
           </Note>
         )}
         <Select
