@@ -1,4 +1,15 @@
-import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useReducer, useContext, useRef } from 'react'
+import React, {
+  Suspense,
+  lazy,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useReducer,
+  useContext,
+  useRef,
+  useId
+} from 'react'
 import 'whatwg-fetch'
 import ResizeObserver from 'resize-observer-polyfill'
 
@@ -32,6 +43,7 @@ import { type SharedFilter } from './types/SharedFilter'
 import { type WCMSProps } from '@cdc/core/types/WCMSProps'
 import { type InitialState } from './types/InitialState'
 import MultiTabs from './components/MultiConfigTabs'
+import { getDashboardTabPanelProps } from './components/MultiConfigTabs/multiDashboardAccessibility'
 import cloneDeep from 'lodash/cloneDeep'
 import pick from 'lodash/pick'
 import pickBy from 'lodash/pickBy'
@@ -82,6 +94,7 @@ export default function CdcDashboard({
   const [imageId] = useState(`cove-${Math.random().toString(16).slice(-4)}`)
   const [allExpanded, setAllExpanded] = useState(true)
   const [apiLoading, setAPILoading] = useState(false)
+  const tabListId = useId()
 
   // Capture initial filter values at mount (before user interactions mutate filter.active)
   const initialFilterValues = useMemo(() => {
@@ -592,6 +605,9 @@ export default function CdcDashboard({
     }
   } else {
     const { config } = state
+    const tabPanelProps = config.multiDashboards?.[config.activeDashboard]
+      ? getDashboardTabPanelProps(tabListId, config.activeDashboard)
+      : undefined
     const { title, description } = config.dashboard || {}
     const dashboardDownloads = config.dashboard?.downloads || {}
     const dashboardDownloadAppearance = dashboardDownloads.downloadImageButtonStyle === 'link' ? 'link' : 'button'
@@ -691,7 +707,7 @@ export default function CdcDashboard({
       <>
         {isEditor && <Header />}
         {apiLoading && <Loader fullScreen={true} />}
-        <MultiTabs isEditor={isEditor && !isPreview} />
+        <MultiTabs isEditor={false} tabListId={tabListId} />
         {errorMessages.map((message, index) => (
           <Alert
             key={message + index}
@@ -702,7 +718,11 @@ export default function CdcDashboard({
           />
         ))}
         <Responsive isEditor={isEditor}>
-          <div className={`cdc-dashboard-inner-container${isEditor ? ' is-editor' : ''}`}>
+          <div
+            className={`cdc-dashboard-inner-container${isEditor ? ' is-editor' : ''}`}
+            {...tabPanelProps}
+            tabIndex={tabPanelProps ? 0 : undefined}
+          >
             <Title
               title={title}
               isDashboard={true}
