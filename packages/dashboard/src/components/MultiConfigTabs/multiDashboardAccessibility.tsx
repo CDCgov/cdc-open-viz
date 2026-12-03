@@ -1,5 +1,5 @@
-import { AnyVisualization } from '@cdc/core/types/Visualization'
 import { MultiDashboard } from '../../types/MultiDashboard'
+import { isVisibleDashboardFilter } from '../../helpers/filterVisibility'
 
 const typeLabels: Record<string, { singular: string; plural: string }> = {
   chart: { singular: 'chart', plural: 'charts' },
@@ -9,7 +9,6 @@ const typeLabels: Record<string, { singular: string; plural: string }> = {
   'markup-include': { singular: 'text section', plural: 'text sections' },
   table: { singular: 'data table', plural: 'data tables' },
   navigation: { singular: 'navigation item', plural: 'navigation items' },
-  dashboardFilters: { singular: 'filter', plural: 'filters' },
   other: { singular: 'other element', plural: 'other elements' }
 }
 
@@ -21,8 +20,16 @@ export const getDashboardTabAnnouncement = (dashboard: MultiDashboard, index: nu
 }
 
 export const getDashboardTabDescription = (dashboard: MultiDashboard) => {
-  const visualizations = Object.values(dashboard.visualizations || {}) as AnyVisualization[]
-  const dashboardFilterCount = visualizations.filter(visualization => visualization.type === 'dashboardFilters').length
+  const visualizations = Object.values(dashboard.visualizations || {}).filter(Boolean)
+  const sharedFilters = dashboard.dashboard?.sharedFilters
+  const dashboardFilterCount = visualizations.reduce((count, visualization) => {
+    if (visualization.type !== 'dashboardFilters') return count
+
+    const visibleIndexes = visualization.sharedFilterIndexes?.filter(index =>
+      isVisibleDashboardFilter(sharedFilters?.[Number(index)])
+    )
+    return count + (visibleIndexes?.length ?? 0)
+  }, 0)
   const actualVisualizations = visualizations.filter(visualization => visualization.type !== 'dashboardFilters')
   const counts = actualVisualizations.reduce<Record<string, number>>((acc, visualization) => {
     acc[visualization.type] = (acc[visualization.type] || 0) + 1
@@ -44,10 +51,31 @@ export const getDashboardTabDescription = (dashboard: MultiDashboard) => {
   return `${visualizationSummary}${filterSummary}`
 }
 
-export const getDashboardTabDescriptionId = (index: number) => `multi-dashboard-tab-description-${index}`
+export const getDashboardTabId = (id: string, index: number) => `${id}-dashboard-tab-${index}`
+export const getDashboardTabDescriptionId = (id: string, index: number) => `${id}-dashboard-tab-description-${index}`
+export const getDashboardTabPanelId = (id: string, index: number) => `${id}-dashboard-tab-panel-${index}`
 
-export const DashboardTabDescription = ({ dashboard, index }) => (
-  <span id={getDashboardTabDescriptionId(index)} className='cdcdataviz-sr-only'>
+export const getDashboardTabPanelProps = (id: string, index: number) => ({
+  id: getDashboardTabPanelId(id, index),
+  role: 'tabpanel',
+  'aria-labelledby': getDashboardTabId(id, index)
+})
+
+export const DashboardInactiveTabPanels = ({
+  id,
+  activeTab,
+  count
+}: {
+  id: string
+  activeTab: number
+  count: number
+}) =>
+  Array.from({ length: count }, (_, index) =>
+    index === activeTab ? null : <div key={index} {...getDashboardTabPanelProps(id, index)} hidden />
+  )
+
+export const DashboardTabDescription = ({ dashboard, id }: { dashboard: MultiDashboard; id: string }) => (
+  <span id={id} className='cdcdataviz-sr-only'>
     {getDashboardTabDescription(dashboard)}
   </span>
 )

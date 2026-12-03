@@ -31,15 +31,16 @@ describe('getDashboardTabAnnouncement', () => {
       getDashboardTabAnnouncement(
         {
           label: 'Filtered Trends',
+          dashboard: { sharedFilters: [{ showDropdown: true }, { showDropdown: false }, { type: 'urlfilter' }] },
           visualizations: {
-            filters: { type: 'dashboardFilters' },
+            filters: { type: 'dashboardFilters', sharedFilterIndexes: [0, 1, '2', 3] },
             chart: { type: 'chart' }
           }
         } as any,
         0,
         1
       )
-    ).toBe('Tab 1 of 1. Filtered Trends selected. Contains 1 visualization: 1 chart. Includes 1 filter.')
+    ).toBe('Tab 1 of 1. Filtered Trends selected. Contains 1 visualization: 1 chart. Includes 2 filters.')
   })
 
   it('provides a focus-time description without selection language', () => {
@@ -54,10 +55,26 @@ describe('getDashboardTabAnnouncement', () => {
   it('announces filter-only dashboards without calling filters visualizations', () => {
     expect(
       getDashboardTabAnnouncement(
-        { label: 'Filter Controls', visualizations: { filters: { type: 'dashboardFilters' } } } as any,
+        {
+          label: 'Filter Controls',
+          dashboard: { sharedFilters: [{ showDropdown: true }] },
+          visualizations: { filters: { type: 'dashboardFilters', sharedFilterIndexes: [0] } }
+        } as any,
         0,
         1
       )
     ).toBe('Tab 1 of 1. Filter Controls selected. Contains no visualizations. Includes 1 filter.')
+  })
+
+  it('omits the filter count for a widget with no visible controls', () => {
+    expect(
+      getDashboardTabDescription({
+        dashboard: { sharedFilters: [{ showDropdown: false }] },
+        visualizations: {
+          hidden: { type: 'dashboardFilters', sharedFilterIndexes: [0] },
+          empty: { type: 'dashboardFilters', sharedFilterIndexes: [] }
+        }
+      } as any)
+    ).toBe('Contains no visualizations.')
   })
 })
