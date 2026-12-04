@@ -5,8 +5,8 @@ import { layoutDendrogram } from '../components/Dendrogram/helpers/layoutDendrog
 import { prepareDendrogramData } from '../components/Dendrogram/helpers/prepareDendrogramData'
 import { resolveDendrogramLabels } from '../components/Dendrogram/helpers/resolveDendrogramLabels'
 
-vi.mock('@visx/responsive/lib/components/ParentSize', () => ({
-  default: ({ children }) => children({ width: 640, height: 420 })
+vi.mock('@visx/responsive', () => ({
+  ParentSize: ({ children }) => children({ width: 640, height: 420 })
 }))
 
 vi.mock('react-tooltip', async () => {

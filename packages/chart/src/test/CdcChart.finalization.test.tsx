@@ -19,8 +19,8 @@ vi.mock('@cdc/core/components/ui/Icon', () => ({
   default: ({ display }) => React.createElement('span', { 'data-icon': display })
 }))
 
-vi.mock('@visx/responsive/lib/components/ParentSize', () => ({
-  default: ({ children }) => children({ width: 640, height: 360 })
+vi.mock('@visx/responsive', () => ({
+  ParentSize: ({ children }) => children({ width: 640, height: 360 })
 }))
 
 // Finalization does not depend on layout. Avoid the real polyfill's timers and

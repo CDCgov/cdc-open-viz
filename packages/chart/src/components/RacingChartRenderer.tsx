@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject } from 'react'
-import ParentSize from '@visx/responsive/lib/components/ParentSize'
+import { ParentSize } from '@visx/responsive'
 import BarChartRace, { BarChartRaceFallback, type BarRaceEligibility } from './BarChartRace'
 import LineChartRace, { LineChartRaceFallback, type LineRaceEligibility } from './LineChartRace'
 
