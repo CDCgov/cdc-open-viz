@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { assertVisualizationRendered, openAccordion, performAndAssert, waitForEditor } from '@cdc/core/helpers/testing'
 import Chart from '../CdcChartComponent'
 import baseConfig from './_mock/line_chart_dashed_dates.json'
@@ -71,10 +71,12 @@ export const SavedOutgoingRule: Story = {
   },
   play: async ({ canvasElement }) => {
     await assertVisualizationRendered(canvasElement)
-    expect(getIncomingPath(canvasElement)).toHaveAttribute('stroke-dasharray', '0')
-    const outgoingPath = canvasElement.querySelector<SVGPathElement>('.line-chart-group path[stroke-dasharray="5 5"]')
-    expect(outgoingPath).not.toBeNull()
-    expect(outgoingPath.getTotalLength()).toBeGreaterThan(1)
+    await waitFor(() => {
+      expect(getIncomingPath(canvasElement)).toHaveAttribute('stroke-dasharray', '0')
+      const outgoingPath = canvasElement.querySelector<SVGPathElement>('.line-chart-group path[stroke-dasharray="5 5"]')
+      expect(outgoingPath).not.toBeNull()
+      expect(outgoingPath?.getTotalLength()).toBeGreaterThan(1)
+    })
   }
 }
 

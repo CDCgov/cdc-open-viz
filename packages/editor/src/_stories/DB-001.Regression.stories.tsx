@@ -89,7 +89,7 @@ export const DB001: Story = {
       const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
       expect(upload, 'Expected Data Import file input').toBeTruthy()
       await user.upload(upload!, new File([CSV], 'data-bite-regression.csv', { type: 'text/csv' }))
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
+      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of [
         'Category',
         'Current',

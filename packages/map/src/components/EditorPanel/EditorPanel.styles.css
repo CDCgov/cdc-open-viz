@@ -23,15 +23,6 @@
   width: 100%;
 }
 
-.world-geography-validation__guidance {
-  background: var(--gray2);
-  border-inline-start: 0.25rem solid var(--cool-gray-30);
-  font-size: 0.875rem;
-  line-height: 1.4;
-  margin-block: 0.75rem;
-  padding: 0.625rem 0.75rem;
-}
-
 .world-geography-validation {
   background: var(--white);
   border: 1px solid var(--cool-gray-10);

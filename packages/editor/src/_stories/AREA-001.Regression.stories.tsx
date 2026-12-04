@@ -119,20 +119,21 @@ export const AREA001: Story = {
       expect(upload, 'Expected Data Import file input').toBeTruthy()
       await user.upload(upload!, new File([CSV], 'area-chart-regression.csv', { type: 'text/csv' }))
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
-      await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
-      for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-      expect(
-        previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-      ).toEqual([
-        ['Q1', '12', '3'],
-        ['Q2', '18', '5'],
-        ['Q3', '15', '4'],
-        ['Q4', '22', '7']
-      ])
+      await waitFor(() => {
+        expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
+        for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
+          expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
+        }
+        const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
+        expect(
+          previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
+        ).toEqual([
+          ['Q1', '12', '3'],
+          ['Q2', '18', '5'],
+          ['Q3', '15', '4'],
+          ['Q4', '22', '7']
+        ])
+      })
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)

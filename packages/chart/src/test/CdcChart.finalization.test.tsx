@@ -15,12 +15,14 @@ const canvasContext = vi.hoisted(() =>
     .mockImplementation(() => ({ measureText: (text = '') => ({ width: String(text).length * 8 }) }))
 )
 
+afterAll(() => canvasContext.mockRestore())
+
 vi.mock('@cdc/core/components/ui/Icon', () => ({
   default: ({ display }) => React.createElement('span', { 'data-icon': display })
 }))
 
-vi.mock('@visx/responsive/lib/components/ParentSize', () => ({
-  default: ({ children }) => children({ width: 640, height: 360 })
+vi.mock('@visx/responsive', () => ({
+  ParentSize: ({ children }) => children({ width: 640, height: 360 })
 }))
 
 // Finalization does not depend on layout. Avoid the real polyfill's timers and
@@ -87,12 +89,26 @@ const renderChart = (config, props = {}) => {
   return { ...result, setTempConfig }
 }
 
+describe('CdcChart duplicate row guidance', () => {
+  const noteName = { name: 'Duplicate rows' }
+  const data = [
+    { category: 'A', value: 1, group: 'Detailed' },
+    { category: 'A', value: 2, group: 'Detailed' },
+    { category: 'A', value: 3, group: 'Summary' }
+  ]
+
+  it.each([true, false])('keeps duplicate row guidance out of the chart preview with isEditor=%s', async isEditor => {
+    const { findByTestId, queryByRole } = renderChart(getConfig({ data, newViz: false }), { isEditor })
+
+    expect(await findByTestId('mock-linear-chart')).toBeInTheDocument()
+    expect(queryByRole('note', noteName)).toBeNull()
+  })
+})
+
 describe('CdcChart new visualization finalization', () => {
   beforeEach(() => {
     renderedChartConfigs.length = 0
   })
-
-  afterAll(() => canvasContext.mockRestore())
 
   it('disconnects the chart container resize observer when unmounted', async () => {
     const observe = vi.spyOn(ResizeObserver.prototype, 'observe')

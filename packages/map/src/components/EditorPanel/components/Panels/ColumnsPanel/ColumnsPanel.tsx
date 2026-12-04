@@ -11,6 +11,7 @@ import Alert from '@cdc/core/components/Alert'
 import GroupedList from '@cdc/core/components/EditorPanel/GroupedList'
 import { CheckBox, Select, TextField } from '@cdc/core/components/EditorPanel/Inputs'
 import Button from '@cdc/core/components/elements/Button'
+import Note from '@cdc/core/components/elements/Note'
 import PanelSection from '@cdc/core/components/panels/PanelSection'
 import Icon from '@cdc/core/components/ui/Icon'
 import Tooltip from '@cdc/core/components/ui/Tooltip'
@@ -21,7 +22,7 @@ import { updateFieldFactory } from '@cdc/core/helpers/updateFieldFactory'
 import ConfigContext from '../../../../../context'
 import { addUIDs } from '../../../../../helpers/addUIDs'
 import { getConfiguredBubbleLayers } from '../../../../../helpers/bubbleLayers'
-import { validateWorldGeography } from '../../../../../helpers/worldGeography'
+import { hasDuplicateWorldLocations, validateWorldGeography } from '../../../../../helpers/worldGeography'
 import useColumnsRequiredChecker from '../../../../../hooks/useColumnsRequiredChecker'
 import type { MapContext } from '../../../../../types/MapContext'
 import WorldGeographyValidation from './WorldGeographyValidation'
@@ -77,21 +78,29 @@ const ColumnSection = ({ fieldKey, fieldName, show, setShow, children, requiredF
 }
 
 const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
-  const { config, setConfig } = useContext<MapContext>(ConfigContext)
+  const { config, setConfig, geographyPreviewData } = useContext<MapContext>(ConfigContext)
   const { columnsRequiredChecker } = useColumnsRequiredChecker()
   const { columns, data, legend } = config
   const geographyColumn = columnNames.includes(columns.geo?.name) ? columns.geo.name : ''
-  const showWorldGeographyValidation =
-    isCoveDeveloperMode() &&
+  const canValidateWorldGeography =
     config.general.geoType === 'world' &&
     ['data', 'map'].includes(config.general.type) &&
     (Boolean(columns.primary?.name) || getConfiguredBubbleLayers(config).length === 0)
+  const showWorldGeographyValidation = canValidateWorldGeography && isCoveDeveloperMode()
   const geographyReport = useMemo(
     () =>
       showWorldGeographyValidation && data?.length && geographyColumn
         ? validateWorldGeography(data, geographyColumn)
         : null,
     [data, geographyColumn, showWorldGeographyValidation]
+  )
+  const hasDuplicateLocations = useMemo(
+    () =>
+      canValidateWorldGeography &&
+      Boolean(geographyColumn) &&
+      geographyPreviewData?.length > 1 &&
+      hasDuplicateWorldLocations(geographyPreviewData, geographyColumn),
+    [canValidateWorldGeography, geographyColumn, geographyPreviewData]
   )
   const [columnSectionsOpen, setColumnSectionsOpen] = useState({ geo: true, primary: true })
 
@@ -290,11 +299,11 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
         setShow={setColumnSectionOpen}
         requiredFieldTarget='map-geography-section'
       >
-        {geographyReport?.matches.some(({ rows }) => rows > 1) && (
-          <div className='world-geography-validation__guidance' role='note' aria-label='Geography matching guidance'>
-            When multiple rows match a location, the map uses the first matching row it finds. You can use a country
-            code in the Geography column, such as <code>USA</code> for United States of America.
-          </div>
+        {hasDuplicateLocations && (
+          <Note aria-label='Geography matching guidance'>
+            Multiple rows match the same location in <strong>{geographyColumn}</strong>. The map uses the first matching
+            row. Use a filter or update your source data to keep one row per location in the current view.
+          </Note>
         )}
         <Select
           label='Geography'
@@ -308,6 +317,11 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
                 <p>
                   Select the source column containing the map location names or, for county-level maps, the FIPS codes.
                 </p>
+                {showWorldGeographyValidation && (
+                  <p>
+                    For example, you can use <code>USA</code> for United States of America.
+                  </p>
+                )}
               </Tooltip.Content>
             </Tooltip>
           }

@@ -160,8 +160,7 @@ Default package dev ports from root scripts:
 
 Environment assumptions:
 
-- The repo does not currently pin Node in `.nvmrc` or `.node-version`; use a Node version
-  compatible with Vite 7, Storybook 10, and the checked-in Yarn workflow.
+- CI reads the Node.js release line from [`.nvmrc`](../.nvmrc). For local development, run `nvm install` from the repo root or use Node.js 22.22.2 or later in the Node 22 release line.
 - Use root `yarn ...` scripts rather than globally installed `lerna`.
 - `patch-package` runs on `postinstall` and applies patches from `patches/`.
 - Host apps that integrate packages should include Bootstrap 4.6 CSS and, when needed,
