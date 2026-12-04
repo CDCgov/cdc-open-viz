@@ -50,6 +50,7 @@ export default defineConfig({
         optimizeDeps: {
           include: [
             '@hello-pangea/dnd',
+            '@visx/responsive',
             'react-accessible-accordion',
             'lodash/keys',
             'use-debounce',

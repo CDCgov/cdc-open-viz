@@ -1,6 +1,6 @@
 import React, { useContext, useRef, useEffect, useState } from 'react'
 import LinearChart from '../LinearChart'
-import ParentSize from '@visx/responsive/lib/components/ParentSize'
+import { ParentSize } from '@visx/responsive'
 import ConfigContext from '../../ConfigContext'
 import { ColorScale } from '../../types/ChartContext'
 import cloneConfig from '@cdc/core/helpers/cloneConfig'
