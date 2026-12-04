@@ -174,22 +174,23 @@ export const BAR003: Story = {
       expect(upload, 'Expected Data Import file input').toBeTruthy()
       await user.upload(upload!, new File([CSV], 'suppressed-isolated-bar.csv', { type: 'text/csv' }))
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
-      const previewTable = canvasElement.querySelector<HTMLTableElement>('table.data-table')
-      expect(previewTable, 'Expected imported Data Preview table').toBeTruthy()
-      const preview = within(previewTable!)
-      await waitFor(() => expect(preview.getAllByRole('row', { hidden: true })).toHaveLength(5))
-      for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
-        expect(preview.getByRole('columnheader', { name: heading, hidden: true })).toBeVisible()
-      }
-      const rows = preview.getAllByRole('row', { hidden: true }).slice(1)
-      expect(
-        rows.map(row =>
-          within(row)
-            .getAllByRole('cell', { hidden: true })
-            .map(cell => normalize(cell.textContent))
-        )
-      ).toEqual(EXPECTED_ROWS)
+      await waitFor(() => {
+        expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
+        const previewTable = canvasElement.querySelector<HTMLTableElement>('table.data-table')
+        expect(previewTable, 'Expected imported Data Preview table').toBeVisible()
+        const preview = within(previewTable!)
+        for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
+          expect(preview.getByRole('columnheader', { name: heading, hidden: true })).toBeVisible()
+        }
+        const rows = preview.getAllByRole('row', { hidden: true }).slice(1)
+        expect(
+          rows.map(row =>
+            within(row)
+              .getAllByRole('cell', { hidden: true })
+              .map(cell => normalize(cell.textContent))
+          )
+        ).toEqual(EXPECTED_ROWS)
+      })
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)

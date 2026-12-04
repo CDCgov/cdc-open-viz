@@ -85,7 +85,7 @@ export const GAUGE001: Story = {
       const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
       expect(upload).toBeTruthy()
       await user.upload(upload!, new File([CSV], 'gauge-regression.csv', { type: 'text/csv' }))
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
+      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of ['Category', 'Current', 'Previous', 'Denominator', 'Status', 'Report Date', 'Optional']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }

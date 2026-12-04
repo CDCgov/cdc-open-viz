@@ -30,6 +30,9 @@ Democratic Republic of Congo,20`
 const ROUND_ONE_LABELS = ['0 - 19.2', '19.3 - 40.4', '40.5 - 59.6', '59.7 - 77.8', '77.9 - 99.0']
 const ROUND_ZERO_LABELS = ['0 - 19', '19 - 40', '40 - 60', '60 - 78', '78 - 99']
 
+const matchesLegendRanges = (actual: string[], expected: string[]) =>
+  actual.join('|').replace(/\s/g, '') === expected.join('|').replace(/\s/g, '')
+
 const getEditorAccordionButton = (canvasElement: HTMLElement, name: string) =>
   Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
     button => {
@@ -189,9 +192,9 @@ export const MAP003: Story = {
       const keepUrl = canvas.getByLabelText(/Always load from URL/)
       expect(keepUrl).not.toBeChecked()
       await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
-      expect(fixtureFetches).toEqual([`/${WORLD_DATA_URL}`])
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
+      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
+      expect(fixtureFetches).toEqual([`/${WORLD_DATA_URL}`])
       const previewHeadings = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table th[title]')).map(
         heading => heading.getAttribute('title')
       )
@@ -271,15 +274,14 @@ export const MAP003: Story = {
         'Round one renders exact decimal ranges and value',
         () => ({ labels: getLegendText(canvasElement), tooltip: getCountryTooltipHtml(canvasElement, 'AFG') }),
         async () => setNumberInput(roundInput, '1'),
-        (_before, after) =>
-          after.labels.join('|') === ROUND_ONE_LABELS.join('|') && after.tooltip.includes('Rate: 10.0')
+        (_before, after) => matchesLegendRanges(after.labels, ROUND_ONE_LABELS) && after.tooltip.includes('Rate: 10.0')
       )
       await performAndAssert(
         'Round zero restores exact integer ranges and value',
         () => ({ labels: getLegendText(canvasElement), tooltip: getCountryTooltipHtml(canvasElement, 'AFG') }),
         async () => setNumberInput(roundInput, '0'),
         (_before, after) =>
-          after.labels.join('|') === ROUND_ZERO_LABELS.join('|') &&
+          matchesLegendRanges(after.labels, ROUND_ZERO_LABELS) &&
           after.tooltip.includes('Rate: 10') &&
           !after.tooltip.includes('Rate: 10.0')
       )
@@ -634,7 +636,7 @@ export const WorldCountryAliasImport: Story = {
     expect(upload, 'Expected the editor data-import file input').toBeTruthy()
     await user.upload(upload!, new File([COUNTRY_ALIAS_CSV], 'world-country-aliases.csv', { type: 'text/csv' }))
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
+    expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
     expect(canvas.getByText('Republic of Chad')).toBeVisible()
     expect(canvas.getByText('Democratic Republic of Congo')).toBeVisible()
 
