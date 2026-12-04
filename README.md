@@ -70,7 +70,7 @@ This project is currently in **Production**.
 
 Before you begin, ensure you have the following installed:
 
-- Node.js. This repo does not pin a version in `.nvmrc` or `.node-version`; use a version compatible with the checked-in Vite 7, Storybook 10, and Yarn-based toolchain.
+- Node.js 22.22.2 or later in the Node 22 release line. CI uses Node.js 22.
 - Yarn Classic for the root `yarn ...` workflows documented in this repository.
 - Git.
 

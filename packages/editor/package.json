@@ -13,7 +13,7 @@
     "@cdc/markup-include": "^4.26.11",
     "@cdc/waffle-chart": "^4.26.11",
     "@visx/mock-data": "^3.12.0",
-    "axios": "^1.13.2",
+    "axios": "^1.20.0",
     "d3": "^7.9.0",
     "react-dropzone": "^14.3.8",
     "use-debounce": "^10.1.0"
