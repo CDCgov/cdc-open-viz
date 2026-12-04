@@ -70,7 +70,7 @@ This project is currently in **Production**.
 
 Before you begin, ensure you have the following installed:
 
-- Node.js 22.22.2 or later in the Node 22 release line. CI uses Node.js 22.
+- Node.js 22.22.2 or later in the Node 22 release line. CI reads the release line from [`.nvmrc`](./.nvmrc).
 - Yarn Classic for the root `yarn ...` workflows documented in this repository.
 - Git.
 
@@ -79,19 +79,20 @@ Before you begin, ensure you have the following installed:
 ## Installation
 
 1. Clone the repository.
-2. Install workspace dependencies from the repo root:
+2. If you use nvm, run `nvm install` from the repo root. In a new shell, run `nvm use` from the same directory.
+3. Install workspace dependencies from the repo root.
 
 ```bash
 yarn install
 ```
 
-3. Build all packages in dependency order:
+4. Build all packages in dependency order:
 
 ```bash
 yarn build
 ```
 
-4. If you need the compiled shared stylesheet, build `@cdc/core` and reference `@cdc/core/dist/cove-main.css`.
+5. If you need the compiled shared stylesheet, build `@cdc/core` and reference `@cdc/core/dist/cove-main.css`.
 
 Bootstrap 4.6 styling is still expected by the packages. Include Bootstrap CSS in the host app when integrating these components.
 
