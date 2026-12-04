@@ -11,7 +11,7 @@ import { getTextWidth } from '@cdc/core/helpers/getTextWidth'
 import { isV1Palette } from '@cdc/core/helpers/palettes/utils'
 import { isMobileFontViewport } from '@cdc/core/helpers/viewports'
 
-export default function DeviationBar({ height, xScale }) {
+export default function DeviationBar({ height, xScale, yAxisWidth }) {
   const {
     transformedData: data,
     config,
@@ -150,7 +150,7 @@ export default function DeviationBar({ height, xScale }) {
 
   return (
     <ErrorBoundary component='Deviation Bar'>
-      <Group left={Number(config.xAxis.size)}>
+      <Group left={yAxisWidth}>
         {data.map((d, index) => {
           const barValue = Number(d[seriesKey])
           const barHeight = config.isLollipopChart ? lollipopBarHeight : Number(config.barHeight)

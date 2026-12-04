@@ -85,7 +85,14 @@ const VisualizationRenderer: React.FC<VisualizationRendererProps> = ({
     <>
       {/* Deviation Bar */}
       {visualizationType === 'Deviation Bar' && config.runtime.series?.length === 1 && (
-        <DeviationBar animatedChart={animatedChart} xScale={xScale} yScale={yScale} width={xMax} height={yMax} />
+        <DeviationBar
+          animatedChart={animatedChart}
+          xScale={xScale}
+          yScale={yScale}
+          width={xMax}
+          height={yMax}
+          yAxisWidth={yAxisWidth}
+        />
       )}
 
       {/* Paired Bar Chart */}
