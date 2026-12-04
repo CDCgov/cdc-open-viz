@@ -192,15 +192,16 @@ export const BUMP001: Story = {
     expect(upload, 'Expected Data Import file input').toBeTruthy()
     await user.upload(upload!, new File([CSV], 'bump-chart-regression.csv', { type: 'text/csv' }))
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
-    for (const heading of ['Date', 'Alpha', 'Beta', 'Gamma', 'Note']) {
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    }
-    const rows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(rows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
+    await waitFor(() => {
+      expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
+      for (const heading of ['Date', 'Alpha', 'Beta', 'Gamma', 'Note']) {
+        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
+      }
+      const rows = Array.from(canvasElement.querySelectorAll('table.data-table tbody tr'))
+      expect(rows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
+        EXPECTED_ROWS
+      )
+    })
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
@@ -241,13 +242,17 @@ export const BUMP001: Story = {
         !after.includes('Add Data Series') &&
         after.includes('Data Key')
     )
-    for (const series of ['Beta', 'Gamma']) await user.selectOptions(addSeries, series)
-    for (const series of ['Alpha', 'Beta', 'Gamma']) {
+    const expectVisibleSeries = (series: string) => {
       const seriesHeading = within(sectionPanel(canvasElement, 'Data Series'))
         .getAllByRole('button', { name: `move ${series}` })
         .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
       expect(seriesHeading, `Expected retained ${series} series`).toBeVisible()
     }
+    for (const series of ['Beta', 'Gamma']) {
+      await user.selectOptions(canvas.getByRole('combobox', { name: /^Add Data Series/ }), series)
+      await waitFor(() => expectVisibleSeries(series))
+    }
+    for (const series of ['Alpha', 'Beta', 'Gamma']) expectVisibleSeries(series)
 
     await openSection(canvas, canvasElement, 'Date/Category Axis')
     expect(canvas.getByRole('combobox', { name: /^Data Scaling Type/ })).toHaveValue('date-time')
@@ -579,6 +584,7 @@ export const BUMP001: Story = {
       'Mobile Annotations',
       'Add Annotation'
     ])
+    await user.selectOptions(canvas.getByRole('combobox', { name: 'Mobile Annotations' }), 'text')
     await user.click(canvas.getByRole('button', { name: 'Add Annotation' }))
     const annotationText = canvas.getByLabelText('Annotation Text:')
     await replaceText(user, annotationText, 'Peak rank')

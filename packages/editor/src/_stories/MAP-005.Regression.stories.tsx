@@ -170,7 +170,7 @@ export const MAP005: Story = {
       await user.click(canvas.getByText('2. Import Data'))
       await user.click(await canvas.findByRole('button', { name: 'United States: Geo Point Sample Data' }))
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
+      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of ['City', 'Longitude', 'Latitude', 'Value']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
@@ -210,7 +210,7 @@ export const MAP005: Story = {
         '[data-required-field-control="map-geography"]'
       )!
       await waitForOptionsToPopulate(geography)
-      expect(geography).toHaveValue('Select Option')
+      expect(geography).toHaveValue('')
       await user.selectOptions(geography, 'City')
       await waitFor(() => {
         expect(latestConfig.columns.geo.name).toBe('City')
@@ -253,7 +253,7 @@ export const MAP005: Story = {
       })
 
       expect(Number(latestConfig.visual.geoCodeCircleSize)).toBe(8)
-      const initialMarker = markerPixels(mapCanvas(canvasElement))
+      const initialMarker = await waitFor(() => markerPixels(mapCanvas(canvasElement)))
       const visualSection = await openSection(canvas, canvasElement, 'Visual')
       const defaultCityStyle = labeled<HTMLSelectElement>(visualSection, 'Default City Style', 'select')
       await performAndAssert(
@@ -278,7 +278,7 @@ export const MAP005: Story = {
         (_before, after) => after.label === 'Reporting sites' && after.legend.includes('Reporting sites') && after.star
       )
 
-      const starAtEight = markerPixels(mapCanvas(canvasElement))
+      const starAtEight = await waitFor(() => markerPixels(mapCanvas(canvasElement)))
       const markerSize = labeled<HTMLInputElement>(visualSection, 'Geocode Circle Size', 'input[type="number"]')
       await performAndAssert(
         'Geocode marker size increases from 8 to 10',
@@ -298,7 +298,7 @@ export const MAP005: Story = {
       const detailDisplay = labeled<HTMLSelectElement>(interactivitySection, 'Detail displays on', 'select')
       expect(detailDisplay).toHaveValue('hover')
 
-      const geocodeCanvas = mapCanvas(canvasElement)
+      const geocodeCanvas = await waitFor(() => mapCanvas(canvasElement))
       const overviewSignature = canvasSignature(geocodeCanvas)
       const overviewMarker = markerPixels(geocodeCanvas)
       const tooltip = (await waitForPresence('[id$="-canvas"].tooltip', canvasElement)) as HTMLElement
