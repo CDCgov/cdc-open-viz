@@ -58,6 +58,7 @@ export type MapContext = {
   translate: [number, number]
   topoData: object
   runtimeData: Object[]
+  geographyPreviewData?: DataRow[]
   tooltipId: string
   interactionLabel?: string
   handleSmallMultipleHover?: (geoId: string | null, yCoordinate?: number) => void
