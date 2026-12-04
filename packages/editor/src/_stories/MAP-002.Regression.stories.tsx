@@ -191,7 +191,7 @@ export const MAP002: Story = {
       const sampleDataButton = await canvas.findByRole('button', { name: 'United States: Region' })
       await user.click(sampleDataButton)
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
+      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of ['Current Week Positivity', 'State', 'Change']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
