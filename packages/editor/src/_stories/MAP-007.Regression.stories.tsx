@@ -121,6 +121,7 @@ export const MAP007: Story = {
       await user.click(await canvas.findByRole('button', { name: 'United States: County Sample Data' }))
 
       expect(await canvas.findByText('Data Preview')).toBeVisible()
+      // The preview heading is visible before the asynchronous CSV import populates the table.
       for (const heading of [
         'FIPS Codes',
         'County',
@@ -128,7 +129,7 @@ export const MAP007: Story = {
         'Percent Vaccinated',
         'Vaccination Coverage Group'
       ]) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
+        expect(await waitForPresence(`table.data-table th[title="${heading}"]`, canvasElement)).toBeVisible()
       }
 
       const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
