@@ -18,6 +18,8 @@ const meta: Meta<typeof CdcMap> = {
 }
 export default meta
 
+const duplicateLocationNote = { name: 'Geography matching guidance' }
+
 export const GeographyColumn: StoryObj<typeof CdcMap> = {
   parameters: { coveDeveloperMode: true },
   args: {
@@ -59,10 +61,13 @@ export const GeographyColumn: StoryObj<typeof CdcMap> = {
       '5 of 15 rows matched'
     )
     await expect(getValidationGap()).toBeGreaterThanOrEqual(16)
-    const matchHint = canvas.getByRole('note', { name: 'Geography matching guidance' })
+    const matchHint = canvas.getByRole('note', duplicateLocationNote)
     await waitFor(() => expect(matchHint).toBeVisible())
-    await expect(matchHint).toHaveTextContent('the map uses the first matching row it finds')
-    await expect(matchHint).toHaveTextContent('USA for United States of America')
+    await expect(matchHint).toHaveTextContent('Multiple rows match the same location in Country')
+    await expect(matchHint).toHaveTextContent('The map uses the first matching row.')
+    await expect(matchHint).toHaveTextContent(
+      'Use a filter or update your source data to keep one row per location in the current view.'
+    )
     await expect(matchHint.getBoundingClientRect().bottom).toBeLessThan(geography.getBoundingClientRect().top)
     const canada = await waitForPresence('path[data-country-code="CAN"]', canvasElement)
     const mexico = await waitForPresence('path[data-country-code="MEX"]', canvasElement)
@@ -169,7 +174,7 @@ export const GeographyColumn: StoryObj<typeof CdcMap> = {
     )
     await expect(getValidationGap()).toBeGreaterThanOrEqual(16)
     await expect(panel.queryByText('Matched locations')).not.toBeInTheDocument()
-    await expect(canvas.queryByRole('note', { name: 'Geography matching guidance' })).not.toBeInTheDocument()
+    await expect(canvas.queryByRole('note', duplicateLocationNote)).not.toBeInTheDocument()
     await performAndAssert(
       'Selecting a corrected column clears the issues',
       () => panel.queryByText('All 15 rows matched'),
@@ -192,7 +197,7 @@ export const GeographyColumn: StoryObj<typeof CdcMap> = {
       () => userEvent.selectOptions(geography, 'City'),
       (_, after) => after === '13 of 15 rows matched'
     )
-    await expect(canvas.getByRole('note', { name: 'Geography matching guidance' })).toBeVisible()
+    await expect(canvas.getByRole('note', duplicateLocationNote)).toBeVisible()
     await userEvent.click(panel.getByText('Matched locations'))
     const cityMatches = within(panel.getByRole('list', { name: 'Matched map locations' }))
     await expect(cityMatches.getAllByText('City marker')).toHaveLength(11)
@@ -218,7 +223,7 @@ export const GeographyColumn: StoryObj<typeof CdcMap> = {
       () => userEvent.selectOptions(geography, 'UniqueCountry'),
       (_, after) => after === 'All 15 rows matched'
     )
-    await expect(canvas.queryByRole('note', { name: 'Geography matching guidance' })).not.toBeInTheDocument()
+    await expect(canvas.queryByRole('note', duplicateLocationNote)).not.toBeInTheDocument()
     const uniqueMatches = within(panel.getByRole('list', { name: 'Matched map locations' }))
     await expect(uniqueMatches.getAllByRole('listitem')).toHaveLength(15)
     const belizeMatch = within(uniqueMatches.getByText('Belize', { selector: 'strong' }).closest('li'))
@@ -243,8 +248,61 @@ export const GeographyValidationHiddenByDefault: StoryObj<typeof CdcMap> = {
     const canvas = within(canvasElement)
     await waitForEditor(canvas)
     await openAccordion(canvas, 'Columns')
-    await expect(canvas.getByRole('combobox', { name: /^Geography\b(?! Display Column)/ })).toBeVisible()
+    const geography = canvas.getByRole('combobox', { name: /^Geography\b(?! Display Column)/ })
+    const getNote = () => canvas.queryByRole('note', duplicateLocationNote)
+
+    await expect(geography).toBeVisible()
     await expect(canvas.queryByRole('region', { name: 'World map geography validation' })).not.toBeInTheDocument()
-    await expect(canvas.queryByRole('note', { name: 'Geography matching guidance' })).not.toBeInTheDocument()
+    const note = canvas.getByRole('note', duplicateLocationNote)
+    await expect(note).toBeVisible()
+    await expect(note).toHaveTextContent('Multiple rows match the same location in Country')
+    await expect(note.getBoundingClientRect().bottom).toBeLessThan(geography.getBoundingClientRect().top)
+
+    await performAndAssert(
+      'Selecting a Geography column with one row per location clears the note',
+      () => Boolean(getNote()),
+      () => userEvent.selectOptions(geography, 'UniqueCountry'),
+      (before, after) => before && !after
+    )
+    await userEvent.selectOptions(geography, 'Country')
+    await expect(await canvas.findByRole('note', duplicateLocationNote)).toBeVisible()
+  }
+}
+
+export const DuplicateLocationsWithFilter: StoryObj<typeof CdcMap> = {
+  parameters: { coveDeveloperMode: true },
+  args: {
+    isEditor: true,
+    config: createNewMapConfig({
+      general: { type: 'data', geoType: 'world' },
+      columns: { geo: { name: 'Country' }, primary: { name: 'Rate' } },
+      filters: [{ columnName: 'Export', label: 'Export', filterStyle: 'dropdown', active: 'Raw' }],
+      data: [
+        { Country: 'CAN', Export: 'Raw', Rate: 10 },
+        { Country: 'Canada', Export: 'Raw', Rate: 20 },
+        { Country: 'France', Export: 'Raw', Rate: 30 },
+        { Country: 'Canada', Export: 'Validated', Rate: 20 },
+        { Country: 'France', Export: 'Validated', Rate: 30 }
+      ]
+    } as any)
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitForEditor(canvas)
+    await openAccordion(canvas, 'Columns')
+
+    const getNote = () => canvas.queryByRole('note', duplicateLocationNote)
+    const filter = await canvas.findByRole('combobox', { name: 'Filter by Export' })
+    await expect(getNote()).toBeVisible()
+
+    await performAndAssert(
+      'Selecting the validated export clears the note while the developer report retains all rows',
+      () => Boolean(getNote()),
+      () => userEvent.selectOptions(filter, 'Validated'),
+      (before, after) => before && !after
+    )
+    await expect(canvas.getByRole('status', { name: 'Geography match summary' })).toHaveTextContent(
+      'All 5 rows matched'
+    )
   }
 }

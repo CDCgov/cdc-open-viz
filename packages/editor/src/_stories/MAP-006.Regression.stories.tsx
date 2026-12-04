@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -23,7 +22,6 @@ const meta: Meta<typeof CdcEditor> = {
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type Config = Record<string, any>
-type Canvas = ReturnType<typeof within>
 
 const TOPOLOGY_URL = 'https://www.cdc.gov/TemplatePackage/contrib/data/county-topography/cb_2019_us_county_20m.json'
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
@@ -33,10 +31,19 @@ const accordionButton = (root: HTMLElement, name: string) =>
     button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
   )
 
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
+const openSection = async (root: HTMLElement, name: string) => {
+  const button = await waitFor(() => {
+    const matchedButton = accordionButton(root, name)
+    expect(matchedButton, `Missing editor accordion ${name}`).toBeTruthy()
+    return matchedButton!
+  })
+  if (button.getAttribute('aria-expanded') !== 'true') await userEvent.click(button)
+  await waitFor(() =>
+    expect(accordionButton(root, name), `Expected editor accordion "${name}" to open`).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    )
+  )
   return accordionButton(root, name)!.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
 }
 
@@ -120,7 +127,7 @@ export const MAP006: Story = {
       await user.click(canvas.getByText('2. Import Data'))
       await user.click(await canvas.findByRole('button', { name: 'United States: County Sample Data' }))
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
+      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of [
         'FIPS Codes',
         'County',
@@ -149,7 +156,7 @@ export const MAP006: Story = {
       await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
       await waitForEditor(canvas)
 
-      let typeSection = await openSection(canvas, canvasElement, 'Type')
+      let typeSection = await openSection(canvasElement, 'Type')
       expect(within(typeSection).getByRole('button', { name: 'U.S. State' })).toHaveClass('active')
       const mapType = Array.from(typeSection.querySelectorAll<HTMLSelectElement>('select')).find(select =>
         Array.from(select.options).some(option => option.value === 'data')
@@ -160,7 +167,7 @@ export const MAP006: Story = {
       expect(initialStateSelector).toHaveTextContent('- Select -')
       expect(initialStateSelector?.querySelector('button[aria-label="Remove"]')).not.toBeInTheDocument()
 
-      let columnsSection = await openSection(canvas, canvasElement, 'Columns')
+      let columnsSection = await openSection(canvasElement, 'Columns')
       const geography = columnsSection.querySelector<HTMLSelectElement>(
         '[data-required-field-control="map-geography"]'
       )!
@@ -175,9 +182,9 @@ export const MAP006: Story = {
       await user.selectOptions(dataColumn, 'Percent Vaccinated')
       await waitForAbsence('.map-required-fields-alerts', canvasElement)
       await waitFor(() => expect(latestConfig.columns.primary.name).toBe('Percent Vaccinated'))
-      expect(canvas.getByText('No State Selected')).toBeVisible()
+      expect(await canvas.findByText('No State Selected')).toBeVisible()
 
-      typeSection = await openSection(canvas, canvasElement, 'Type')
+      typeSection = await openSection(canvasElement, 'Type')
       const stateMultiSelect = Array.from(typeSection.querySelectorAll<HTMLElement>('.cove-multiselect')).find(
         element => normalize(element.closest('label')?.textContent).startsWith('States Selector')
       )
@@ -190,8 +197,8 @@ export const MAP006: Story = {
       await user.click(alabamaOption!)
 
       await waitFor(() => expect(latestConfig.general.statesPicked).toEqual([{ fipsCode: '01', stateName: 'Alabama' }]))
-      const stateMap = await canvas.findByRole('img', { name: 'Alabama county map' })
-      expect(stateMap).toBeVisible()
+      await waitForPresence('[role="img"][aria-label="Alabama county map"]', canvasElement)
+      expect(canvas.getByRole('img', { name: 'Alabama county map' })).toBeVisible()
       await assertVisualizationRendered(canvasElement)
       await waitFor(() => expect(counties(canvasElement)).toHaveLength(67))
       expect(canvasElement.querySelectorAll('.legend-container linearGradient stop')).toHaveLength(5)
@@ -219,7 +226,7 @@ export const MAP006: Story = {
       )
       await user.unhover(autauga)
 
-      typeSection = await openSection(canvas, canvasElement, 'Type')
+      typeSection = await openSection(canvasElement, 'Type')
       const hideUnselected = labeled<HTMLInputElement>(typeSection, 'Hide Unselected States', 'input[type="checkbox"]')
       expect(hideUnselected).toBeChecked()
       expect(unselectedStates(canvasElement)).toHaveLength(0)
@@ -236,7 +243,7 @@ export const MAP006: Story = {
         expect(getComputedStyle(outline).opacity).toBe('0.3')
       }
 
-      typeSection = await openSection(canvas, canvasElement, 'Type')
+      typeSection = await openSection(canvasElement, 'Type')
       const activeHideUnselected = labeled<HTMLInputElement>(
         typeSection,
         'Hide Unselected States',
@@ -252,7 +259,7 @@ export const MAP006: Story = {
       expect(activeHideUnselected).toBeChecked()
       await waitFor(() => expect(latestConfig.general.hideUnselectedStates).toBe(true))
 
-      columnsSection = await openSection(canvas, canvasElement, 'Columns')
+      columnsSection = await openSection(canvasElement, 'Columns')
       expect(
         columnsSection.querySelector<HTMLSelectElement>('[data-required-field-control="map-geography"]')
       ).toHaveValue('FIPS Codes')

@@ -9,6 +9,7 @@ export type CategoryAxisPanelContextValue = {
   config: ChartConfig
   isBarRace: boolean
   excludedData: Record<string, any>[]
+  filteredData: object[] | undefined
   lineOptions: { value: string; label?: string }[]
   displayViewportOverrides: boolean
   highlightedBarValues: HighlightedBarValue[]

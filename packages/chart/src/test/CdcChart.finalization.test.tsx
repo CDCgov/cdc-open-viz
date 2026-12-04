@@ -15,6 +15,8 @@ const canvasContext = vi.hoisted(() =>
     .mockImplementation(() => ({ measureText: (text = '') => ({ width: String(text).length * 8 }) }))
 )
 
+afterAll(() => canvasContext.mockRestore())
+
 vi.mock('@cdc/core/components/ui/Icon', () => ({
   default: ({ display }) => React.createElement('span', { 'data-icon': display })
 }))
@@ -87,12 +89,26 @@ const renderChart = (config, props = {}) => {
   return { ...result, setTempConfig }
 }
 
+describe('CdcChart duplicate row guidance', () => {
+  const noteName = { name: 'Duplicate rows' }
+  const data = [
+    { category: 'A', value: 1, group: 'Detailed' },
+    { category: 'A', value: 2, group: 'Detailed' },
+    { category: 'A', value: 3, group: 'Summary' }
+  ]
+
+  it.each([true, false])('keeps duplicate row guidance out of the chart preview with isEditor=%s', async isEditor => {
+    const { findByTestId, queryByRole } = renderChart(getConfig({ data, newViz: false }), { isEditor })
+
+    expect(await findByTestId('mock-linear-chart')).toBeInTheDocument()
+    expect(queryByRole('note', noteName)).toBeNull()
+  })
+})
+
 describe('CdcChart new visualization finalization', () => {
   beforeEach(() => {
     renderedChartConfigs.length = 0
   })
-
-  afterAll(() => canvasContext.mockRestore())
 
   it('disconnects the chart container resize observer when unmounted', async () => {
     const observe = vi.spyOn(ResizeObserver.prototype, 'observe')

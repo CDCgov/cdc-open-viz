@@ -756,6 +756,10 @@ export const WorldTimePlaybackEditorControls: Story = {
     await waitForEditor(canvas)
     await waitForPresence('.map-time-playback__transport', canvasElement)
 
+    await openAccordion(canvas, 'Columns')
+    expect(canvas.getByRole('combobox', { name: /^Geography\b(?! Display Column)/ })).toBeVisible()
+    expect(canvas.queryByRole('note', { name: 'Geography matching guidance' })).not.toBeInTheDocument()
+
     expect(canvas.getByLabelText('Enable Time Playback')).toBeChecked()
     await openAccordion(canvas, 'Type')
     await performAndAssert(
