@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, within } from 'storybook/test'
 import { assertVisualizationRendered, performAndAssert } from '@cdc/core/helpers/testing'
 import Chart from '../CdcChartComponent'
 import pieConfig from './_mock/pie_config.json'
@@ -82,7 +82,11 @@ const makeStory = (
         () => {},
         (_before, after) =>
           after.geometry.length === categories.length &&
-          after.geometry.every(slice => Boolean(slice.path) && slice.labels.length > 0) &&
+          after.geometry.every(slice => Boolean(slice.path) && slice.path !== 'M0,0Z' && slice.labels.length > 0) &&
+          Array.from(canvasElement.querySelectorAll<SVGPathElement>('svg.animated-pie path')).every(path => {
+            const bounds = path.getBoundingClientRect()
+            return bounds.width > 0 && bounds.height > 0
+          }) &&
           after.table.length > storyData.length
       )
       const baseline = getPieState(canvasElement)
@@ -115,23 +119,28 @@ const makeStory = (
 
       const readTooltip = () => canvasElement.querySelector('.tooltip')?.textContent
       const hoverCategory = async (category: string) => {
-        await userEvent.unhover(canvasElement)
+        const getPath = () => canvasElement.querySelector<SVGPathElement>(`.slice-${CSS.escape(category)} path`)
+        const currentPath = getPath()
+        expect(currentPath).toBeTruthy()
+        fireEvent.mouseOut(currentPath!)
         await performAndAssert(
           `${category} tooltip shows its original value`,
           readTooltip,
-          async () => {
-            const path = canvasElement.querySelector<SVGPathElement>(`.slice-${CSS.escape(category)} path`)
+          () => {
+            const path = getPath()
             expect(path).toBeTruthy()
             const bounds = path!.getBoundingClientRect()
-            await userEvent.pointer({
-              target: path!,
-              coords: { clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 }
+            fireEvent.mouseOver(path!, {
+              clientX: bounds.left + bounds.width / 2,
+              clientY: bounds.top + bounds.height / 2
             })
           },
           (_before, after) => Boolean(after?.includes(category) && after.includes('Amount:'))
         )
         const text = readTooltip()
-        await userEvent.unhover(canvasElement)
+        const hoveredPath = getPath()
+        expect(hoveredPath).toBeTruthy()
+        fireEvent.mouseOut(hoveredPath!)
         return text
       }
       const alphaTooltip = await hoverCategory('Alpha')

@@ -63,7 +63,13 @@ const assertPieCustomColorStory = async (canvasElement: HTMLElement, expectedCol
   await userEvent.click(legendItems[0])
 
   await waitFor(() => {
-    expect(chart?.querySelectorAll('path')).toHaveLength(1)
+    const slices = Array.from(chart!.querySelectorAll('path'))
+    expect(slices).toHaveLength(expectedColors.length)
+    expect(slices.map(path => normalizeColor(path.getAttribute('fill') || ''))).toEqual(sliceColors)
+    expect(slices.map(path => Number(getComputedStyle(path).opacity))).toEqual([
+      1,
+      ...expectedColors.slice(1).map(() => 0.2)
+    ])
     expect(legendItems[0].className).toContain('highlighted')
     expect(legendItems[1].className).toContain('inactive')
   })
