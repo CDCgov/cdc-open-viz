@@ -306,7 +306,11 @@ const LegendSection = ({
             }
           />
           <Select
-            display={model.supportsClicking && (model.hasDynamicCategory || model.hasMultipleSeries)}
+            display={
+              model.visualizationType !== 'Pie' &&
+              model.supportsClicking &&
+              (model.hasDynamicCategory || model.hasMultipleSeries)
+            }
             value={model.behavior}
             section='legend'
             fieldName='behavior'
@@ -342,55 +346,58 @@ const LegendSection = ({
               updateField={updateField}
             />
           )}
-          {model.supportsSelectableValues && model.behavior === 'isolate' && !model.colorCodeByCategory && (
-            <fieldset className='primary-fieldset edit-block' key='additional-highlight-values'>
-              <label>
-                <span className='edit-label'>
-                  Isolate Data Series
-                  <Tooltip style={{ textTransform: 'none' }}>
-                    <Tooltip.Target>
-                      <Icon display='question' style={{ marginLeft: '0.5rem' }} />
-                    </Tooltip.Target>
-                    <Tooltip.Content>
-                      <p>
-                        You can choose data series that are shown on load. Others will be added when the user clicks on
-                        them in the legend.
-                      </p>
-                    </Tooltip.Content>
-                  </Tooltip>
-                </span>
-              </label>
-              {model.seriesHighlight.map((value, index) => (
-                <fieldset className='edit-block' key={`${value}-${index}`}>
-                  <Button
-                    className='btn btn-danger'
-                    onClick={event => {
-                      event.preventDefault()
-                      removeIsolateValue(index)
-                    }}
-                  >
-                    Remove
-                  </Button>
-                  <Select
-                    value={value}
-                    fieldName='seriesHighlight'
-                    label='Isolate Value'
-                    onChange={event => updateIsolateValue(index, event.target.value)}
-                    options={model.isolateOptions}
-                  />
-                </fieldset>
-              ))}
-              <Button
-                variant='editor-primary'
-                onClick={event => {
-                  event.preventDefault()
-                  addIsolateValue()
-                }}
-              >
-                Add Isolate Value
-              </Button>
-            </fieldset>
-          )}
+          {model.visualizationType !== 'Pie' &&
+            model.supportsSelectableValues &&
+            model.behavior === 'isolate' &&
+            !model.colorCodeByCategory && (
+              <fieldset className='primary-fieldset edit-block' key='additional-highlight-values'>
+                <label>
+                  <span className='edit-label'>
+                    Isolate Data Series
+                    <Tooltip style={{ textTransform: 'none' }}>
+                      <Tooltip.Target>
+                        <Icon display='question' style={{ marginLeft: '0.5rem' }} />
+                      </Tooltip.Target>
+                      <Tooltip.Content>
+                        <p>
+                          You can choose data series that are shown on load. Others will be added when the user clicks
+                          on them in the legend.
+                        </p>
+                      </Tooltip.Content>
+                    </Tooltip>
+                  </span>
+                </label>
+                {model.seriesHighlight.map((value, index) => (
+                  <fieldset className='edit-block' key={`${value}-${index}`}>
+                    <Button
+                      className='btn btn-danger'
+                      onClick={event => {
+                        event.preventDefault()
+                        removeIsolateValue(index)
+                      }}
+                    >
+                      Remove
+                    </Button>
+                    <Select
+                      value={value}
+                      fieldName='seriesHighlight'
+                      label='Isolate Value'
+                      onChange={event => updateIsolateValue(index, event.target.value)}
+                      options={model.isolateOptions}
+                    />
+                  </fieldset>
+                ))}
+                <Button
+                  variant='editor-primary'
+                  onClick={event => {
+                    event.preventDefault()
+                    addIsolateValue()
+                  }}
+                >
+                  Add Isolate Value
+                </Button>
+              </fieldset>
+            )}
           <CheckBox
             display={!model.hide && model.style !== 'gradient'}
             value={model.reverseLabelOrder}

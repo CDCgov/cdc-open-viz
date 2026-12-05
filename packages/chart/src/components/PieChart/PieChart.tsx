@@ -96,7 +96,6 @@ const PieChart = React.forwardRef<SVGSVGElement, PieChartProps>((props, ref) => 
     interactionLabel
   })
 
-  const [filteredData, setFilteredData] = useState(undefined)
   const [animatedPie, setAnimatePie] = useState(false)
   const pivotColumns = Object.values(config.columns).filter(column => column.showInViz)
   const dataNeedsPivot = pivotColumns.length > 0
@@ -326,12 +325,10 @@ const PieChart = React.forwardRef<SVGSVGElement, PieChartProps>((props, ref) => 
         })
       }
 
-      // Determine if this slice should be muted based on legend behavior
       const isHighlighted =
         seriesHighlight.length === 0 || seriesHighlight.indexOf(arc.data[config.runtime.xAxis.dataKey]) !== -1
-      const shouldMute = config.legend.behavior === 'highlight' && seriesHighlight.length > 0 && !isHighlighted
-      const sliceOpacity = shouldMute ? 0.3 : 1
-      const textOpacity = shouldMute ? 0.3 : 1
+      const sliceOpacity = isHighlighted ? 1 : 0.2
+      const textOpacity = isHighlighted ? 1 : 0.5
       const labelFill = labelPosition.placement === 'inside' ? textColor : '#000000'
       const labelMinAngle = showCategoryPercentageLabels ? ENHANCED_PIE_LABEL_MIN_ANGLE : LEGACY_PERCENT_LABEL_MIN_ANGLE
 
@@ -448,22 +445,6 @@ const PieChart = React.forwardRef<SVGSVGElement, PieChartProps>((props, ref) => 
   const centerX = showCategoryPercentageLabels ? svgWidth / 2 : radius
   const donutThickness = config.pieType === 'Donut' ? Math.min(75, radius * 0.65) : radius
 
-  useEffect(() => {
-    if (seriesHighlight.length > 0 && config.legend.behavior !== 'highlight') {
-      let newFilteredData = []
-
-      _data.forEach(d => {
-        if (seriesHighlight.indexOf(d[config.runtime.xAxis.dataKey]) !== -1) {
-          newFilteredData.push(d)
-        }
-      })
-
-      setFilteredData(newFilteredData)
-    } else {
-      setFilteredData(undefined)
-    }
-  }, [seriesHighlight]) // eslint-disable-line
-
   // Update the context colorScale when the pie chart's colorScale changes
   // This ensures the Legend component uses the same colors as the pie chart
   const prevColorScaleRef = useRef<{ domain: string; range: string } | null>(null)
@@ -511,7 +492,7 @@ const PieChart = React.forwardRef<SVGSVGElement, PieChartProps>((props, ref) => 
           <Group top={centerY} left={centerX}>
             {/* prettier-ignore */}
             <Pie
-              data={filteredData || _data}
+              data={_data}
               pieValue={d => parseFloat(d[pivotKey || config.runtime.yAxis.dataKey])}
               pieSortValues={() => -1}
               innerRadius={radius - donutThickness}

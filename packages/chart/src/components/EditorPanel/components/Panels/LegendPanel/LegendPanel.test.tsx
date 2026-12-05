@@ -257,6 +257,37 @@ describe('LegendSection', () => {
     expect(onFieldChange).not.toHaveBeenCalledWith('behavior', expect.anything(), expect.anything())
   })
 
+  it.each(['isolate', 'highlight'] as const)(
+    'hides behavior and isolation controls for Pie with %s saved',
+    behavior => {
+      const { onBehaviorChange, onFieldChange, onSeriesHighlightChange } = renderSection({
+        visualizationType: 'Pie',
+        behavior,
+        hasDynamicCategory: true,
+        hasMultipleSeries: true
+      })
+
+      expect(screen.queryByTestId('behavior')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('seriesHighlight')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add Isolate Value' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('position')).toBeInTheDocument()
+      expect(screen.getByTestId('hide')).toBeInTheDocument()
+      expect(onBehaviorChange).not.toHaveBeenCalled()
+      expect(onFieldChange).not.toHaveBeenCalled()
+      expect(onSeriesHighlightChange).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps both legend behavior options and isolation controls for other charts', () => {
+    renderSection({ visualizationType: 'Line' })
+
+    expect(Array.from((screen.getByTestId('behavior') as HTMLSelectElement).options, option => option.value)).toEqual([
+      'highlight',
+      'isolate'
+    ])
+    expect(screen.getByRole('button', { name: 'Add Isolate Value' })).toBeInTheDocument()
+  })
+
   it('adds the first unused isolate value and handles unique, duplicate, and full-list edits', () => {
     const first = renderSection()
     fireEvent.click(screen.getByRole('button', { name: 'Add Isolate Value' }))
