@@ -12,10 +12,6 @@
     &:hover {
       background: var(--quaternary);
     }
-    &:focus {
-      outline: none !important;
-    }
-
     &.active {
       background: var(--primary);
       border-color: var(--primary);
@@ -49,7 +45,22 @@
       }
 
       &.edit:not(.is-editing) {
-        padding-right: 0;
+        padding: 0;
+      }
+    }
+
+    .multi-config-tabs__tab {
+      align-self: stretch;
+      background: none;
+      border: 0;
+      border-radius: inherit;
+      color: inherit;
+      cursor: inherit;
+      font: inherit;
+      padding: 0.5rem 0 0.5rem 1rem;
+
+      @media (max-width: 480px) {
+        padding-left: 0.8rem;
       }
     }
 

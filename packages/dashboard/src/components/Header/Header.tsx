@@ -1,9 +1,10 @@
-import { useContext, useRef, useEffect } from 'react'
+import { useContext, useRef, useEffect, useId } from 'react'
 import cloneConfig from '@cdc/core/helpers/cloneConfig'
 import { DashboardContext, DashboardDispatchContext } from '../../DashboardContext'
 
 import './index.css'
 import MultiConfigTabs from '../MultiConfigTabs'
+import { getDashboardTabPanelProps } from '../MultiConfigTabs/multiDashboardAccessibility'
 import { Tab } from '../../types/Tab'
 
 type HeaderProps = {
@@ -20,6 +21,7 @@ const Header = (props: HeaderProps) => {
   const { displayMode = 'full', visualizationKey, subEditor } = props
   const { config, setParentConfig, tabSelected, data } = useContext(DashboardContext)
   const dispatch = useContext(DashboardDispatchContext)
+  const tabListId = useId()
   const back = () => {
     if (!visualizationKey) return
 
@@ -146,6 +148,9 @@ const Header = (props: HeaderProps) => {
   if (!config) return null
 
   const multiInitialized = !!config.multiDashboards
+  const tabPanelProps = config.multiDashboards?.[config.activeDashboard]
+    ? getDashboardTabPanelProps(tabListId, config.activeDashboard)
+    : undefined
   const dashboardTitle = config.dashboard?.title ?? ''
   const hasDashboardTitle = String(dashboardTitle).trim().length > 0
   const downloadImageMode = getDownloadImageMode()
@@ -193,10 +198,10 @@ const Header = (props: HeaderProps) => {
                 <div className='dashboard-settings'>
                   {multiInitialized && (
                     <div className='dashboard-settings__tabs'>
-                      <MultiConfigTabs isEditor />
+                      <MultiConfigTabs isEditor tabListId={tabListId} />
                     </div>
                   )}
-                  <div className='dashboard-settings__controls'>
+                  <div className='dashboard-settings__controls' {...tabPanelProps}>
                     {!multiInitialized && (
                       <label className='multi-dashboard-toggle checkbox column-heading'>
                         <span className='multi-dashboard-toggle__control'>

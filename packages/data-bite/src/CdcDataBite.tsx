@@ -722,6 +722,7 @@ const CdcDataBite = (props: CdcDataBiteProps) => {
     body = (
       <>
         <VisualizationContent
+          innerProps={{ tabIndex: 0 }}
           bodyClassName={bodyClasses}
           header={
             !isTp5 ? (
@@ -914,6 +915,7 @@ const CdcDataBite = (props: CdcDataBiteProps) => {
           }
         >
           <VisualizationContent
+            innerProps={{ tabIndex: 0 }}
             bodyClassName={[...innerContainerClasses, ...contentClasses, 'bite__style--gradient']
               .filter(Boolean)
               .join(' ')}

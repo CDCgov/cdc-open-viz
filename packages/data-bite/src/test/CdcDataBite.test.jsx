@@ -208,6 +208,12 @@ describe('TP5 circles', () => {
 })
 
 describe('Data Bite', () => {
+  it('makes the data bite content keyboard focusable', () => {
+    const { container } = render(<CdcDataBite config={circleConfig()} />)
+
+    expect(container.querySelector('.cove-visualization__inner')).toHaveAttribute('tabindex', '0')
+  })
+
   it('Can be built in isolation', async () => {
     const pkgDir = path.join(__dirname, '..')
     const result = await testStandaloneBuild(pkgDir)

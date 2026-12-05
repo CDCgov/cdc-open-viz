@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CdcDashboard, { formatDashboardInitialState } from '../CdcDashboard'
 import { coveUpdateWorker } from '@cdc/core/helpers/coveUpdateWorker'
+import MissingDatasetsMultiConfig from '../../examples/dashboard-missing-datasets-multi.json'
 
 vi.mock('resize-observer-polyfill', () => ({
   default: vi.fn(function ResizeObserver() {
@@ -447,6 +448,23 @@ describe('CdcDashboard', () => {
     expect(childDashboard.rows[0].columns[0].widget).toBe('legacySharedFilters')
     expect(childDashboard.rows[1].dataKey).toBe('child')
     expect(childDashboard.dashboard.sharedFilters[0].usedBy).toEqual(['1'])
+  })
+
+  it.each(['-1', '0.5'])('keeps the first tab keyboard reachable for cove-tab=%s', async tabIndex => {
+    const originalUrl = window.location.href
+    const url = new URL(originalUrl)
+    url.searchParams.set('cove-tab', tabIndex)
+    window.history.replaceState(null, '', url)
+
+    try {
+      render(<CdcDashboard config={MissingDatasetsMultiConfig} />)
+      const firstTab = await screen.findByRole('tab', { name: 'Missing Dataset', selected: true })
+
+      await userEvent.tab()
+      expect(firstTab).toHaveFocus()
+    } finally {
+      window.history.replaceState(null, '', originalUrl)
+    }
   })
 
   it('updates waffle chart markup when a dashboard loaded through configUrl changes data filters', async () => {
