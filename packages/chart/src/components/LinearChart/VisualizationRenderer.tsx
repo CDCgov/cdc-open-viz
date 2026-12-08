@@ -19,6 +19,8 @@ import WarmingStripes from '../WarmingStripes'
 interface VisualizationRendererProps {
   xScale: any
   yScale: any
+  g1xScale?: any
+  g2xScale?: any
   xMax: number
   yMax: number
   seriesScale: any
@@ -44,6 +46,8 @@ interface VisualizationRendererProps {
 const VisualizationRenderer: React.FC<VisualizationRendererProps> = ({
   xScale,
   yScale,
+  g1xScale,
+  g2xScale,
   xMax,
   yMax,
   seriesScale,
@@ -90,7 +94,14 @@ const VisualizationRenderer: React.FC<VisualizationRendererProps> = ({
 
       {/* Paired Bar Chart */}
       {visualizationType === 'Paired Bar' && (
-        <PairedBarChart originalWidth={parentWidth} width={xMax} height={yMax} yAxisWidth={yAxisWidth} />
+        <PairedBarChart
+          originalWidth={parentWidth}
+          width={xMax}
+          height={yMax}
+          yAxisWidth={yAxisWidth}
+          g1xScale={g1xScale}
+          g2xScale={g2xScale}
+        />
       )}
 
       {/* Scatter Plot */}
