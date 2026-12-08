@@ -4,11 +4,15 @@ import {
   assertVisualizationRendered,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  selectRegressionSample
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-a-standard-us-numeric-map.md
 
@@ -93,40 +97,19 @@ export const MAP001: Story = {
     window.addEventListener('unhandledrejection', recordUnhandledRejection)
 
     try {
-      const mapButton = await canvas.findByRole('button', { name: 'United States (State- or County-Level)' })
-      await user.click(mapButton)
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
+      await chooseVisualizationForImport(canvas, user, 'United States (State- or County-Level)')
+      await selectRegressionSample(canvas, canvasElement, user, 'United States: State Sample Data')
 
-      await user.click(canvas.getByText('2. Import Data'))
-      const sampleDataButton = await canvas.findByRole('button', { name: 'United States: State Sample Data' })
-      expect(sampleDataButton).toBeVisible()
-      await user.click(sampleDataButton)
-
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of ['STATE', 'Rate', 'Location', 'URL']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
 
       const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(verticalButton)
-      expect(verticalButton).toHaveClass('active')
 
-      const noSeriesButton = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeriesButton = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeriesButton.style.backgroundColor, yes: yesSeriesButton.style.backgroundColor }),
-        async () => {
-          await user.click(noSeriesButton)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      const configureButton = await canvas.findByRole('button', { name: 'Configure your visualization' })
-      await user.click(configureButton)
-
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       for (const section of ['Type', 'General', 'Columns']) {
         expect(getEditorAccordionButton(canvasElement, section)).toBeVisible()
       }

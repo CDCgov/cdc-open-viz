@@ -10,6 +10,7 @@ import {
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { chooseVisualizationForImport, uploadRegressionCsv } from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-scatter-plot.md
 
@@ -199,13 +200,9 @@ export const SCATTER001: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
-    await user.click(await canvas.findByRole('button', { name: 'Scatter Plot' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'scatter-plot-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Scatter Plot')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'scatter-plot-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
     for (const heading of ['Exposure', 'Observed', 'Reference']) {
       expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()

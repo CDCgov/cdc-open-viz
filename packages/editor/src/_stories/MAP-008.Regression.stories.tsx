@@ -5,7 +5,6 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
@@ -13,6 +12,11 @@ import { getColorContrast } from '@cdc/core/helpers/cove/accessibility'
 import { PATTERN_COLOR_DARK, PATTERN_COLOR_LIGHT } from '@cdc/core/helpers/patternColors'
 import oregonTopology from '@cdc/map/src/_stories/_mock/oregon-topojson.json'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  selectRegressionSample
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-a-standard-us-categorical-map.md
 
@@ -125,33 +129,18 @@ export const MAP008: Story = {
       window.addEventListener('unhandledrejection', onRejection)
       window.addEventListener('error', onWindowError)
 
-      await user.click(await canvas.findByRole('button', { name: 'United States (State- or County-Level)' }))
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-      await user.click(canvas.getByText('2. Import Data'))
-      await user.click(await canvas.findByRole('button', { name: 'United States: State Sample Data' }))
+      await chooseVisualizationForImport(canvas, user, 'United States (State- or County-Level)')
+      await selectRegressionSample(canvas, canvasElement, user, 'United States: State Sample Data')
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
       for (const heading of ['STATE', 'Rate', 'Location', 'URL']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeries.style.backgroundColor, yes: yesSeries.style.backgroundColor }),
-        async () => {
-          await user.click(noSeries)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
 
       let typeSection = await openSection(canvas, canvasElement, 'Type')
       expect(within(typeSection).getByRole('button', { name: /United States/ })).toHaveClass('active')

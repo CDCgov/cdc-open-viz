@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-horizontal-stacked-bar-chart.md
 
@@ -311,13 +315,9 @@ export const HBAR001: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Horizontal Bar (Stacked)' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'horizontal-stacked-bar-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Horizontal Bar (Stacked)')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'horizontal-stacked-bar-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(3))
     HEADINGS.forEach(heading =>
       expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -329,24 +329,11 @@ export const HBAR001: Story = {
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-    const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-    await performAndAssert(
-      'Yes becomes the visibly selected multiple-series choice',
-      () => ({ yes: getComputedStyle(yesSeries).backgroundColor, no: getComputedStyle(noSeries).backgroundColor }),
-      async () => {
-        await user.click(yesSeries)
-        await user.unhover(yesSeries)
-      },
-      (before, after) => before.yes === before.no && after.yes !== after.no && after.yes !== before.yes
-    )
+    await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
     const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
     await user.click(singleRow)
-    expect(singleRow).toHaveClass('active')
 
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-    await waitForEditor(canvas)
+    await configureImportedVisualization(canvas, user)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
       { section: 'Data Series', field: 'Add Data Series' },

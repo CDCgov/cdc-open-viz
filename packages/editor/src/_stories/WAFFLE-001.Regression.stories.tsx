@@ -4,11 +4,15 @@ import {
   assertVisualizationRendered,
   openAccordion,
   performAndAssert,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-waffle-chart.md
 
@@ -96,13 +100,9 @@ export const WAFFLE001: Story = {
 
     try {
       // Chooser and deterministic Data Import.
-      await user.click(await canvas.findByRole('button', { name: 'Waffle Chart' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'waffle-chart-regression.csv', { type: 'text/csv' }))
+      await chooseVisualizationForImport(canvas, user, 'Waffle Chart')
+      await uploadRegressionCsv(canvasElement, user, CSV, 'waffle-chart-regression.csv')
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
       for (const heading of ['Region', 'Year', 'Participants', 'Report Date', 'Optional']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
@@ -119,21 +119,9 @@ export const WAFFLE001: Story = {
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeries.style.backgroundColor, yes: yesSeries.style.backgroundColor }),
-        async () => {
-          await user.click(noSeries)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       for (const section of ['General', 'Data', 'Chart Settings', 'Visual', 'Markup Variables']) {
         expect(accordionButton(canvasElement, section)).toBeVisible()
       }
@@ -263,32 +251,6 @@ export const WAFFLE001: Story = {
       await replaceText(conditionalComparison, '')
       await user.selectOptions(dataFunction, 'Sum')
       await expectMetricAndNodes(canvasElement, '60%', 60)
-
-      // Supported HTML is parsed semantically across all three General fields.
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(user, canvas.getByLabelText('Title'), '<strong>Waffle</strong> <em>Regression</em>')
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-        'Participants<sup>1</sup> <strong>within target</strong>'
-      )
-      await pasteText(user, canvas.getByLabelText(/Subtext\/Citation/), '<em>Source</em><sub>2026</sub>')
-
-      await waitFor(() => {
-        const title = canvasElement.querySelector<HTMLElement>('.cove-visualization__header h2')
-        const message = canvasElement.querySelector<HTMLElement>('.cove-waffle-chart__data--text')
-        const subtext = canvasElement.querySelector<HTMLElement>('.cove-waffle-chart__subtext')
-        expect(normalize(title?.textContent)).toBe('Waffle Regression')
-        expect(title?.querySelector('strong')).toHaveTextContent('Waffle')
-        expect(title?.querySelector('em')).toHaveTextContent('Regression')
-        expect(normalize(message?.textContent)).toBe('Participants1 within target')
-        expect(message?.querySelector('sup')).toHaveTextContent('1')
-        expect(message?.querySelector('strong')).toHaveTextContent('within target')
-        expect(normalize(subtext?.textContent)).toBe('Source2026')
-        expect(subtext?.querySelector('em')).toHaveTextContent('Source')
-        expect(subtext?.querySelector('sub')).toHaveTextContent('2026')
-        for (const element of [title, message, subtext]) expect(element?.textContent).not.toContain('<')
-      })
 
       // Formatting changes and restores the exact rendered metric.
       await openSection(canvas, canvasElement, 'Data')

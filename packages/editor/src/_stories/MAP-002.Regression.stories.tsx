@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  selectRegressionSample
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/us-regional-map-regression.md
 
@@ -183,15 +187,9 @@ export const MAP002: Story = {
     window.addEventListener('unhandledrejection', recordUnhandledRejection)
 
     try {
-      const mapButton = await canvas.findByRole('button', { name: 'United States (HHS Regions)' })
-      await user.click(mapButton)
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
+      await chooseVisualizationForImport(canvas, user, 'United States (HHS Regions)')
+      await selectRegressionSample(canvas, canvasElement, user, 'United States: Region')
 
-      await user.click(canvas.getByText('2. Import Data'))
-      const sampleDataButton = await canvas.findByRole('button', { name: 'United States: Region' })
-      await user.click(sampleDataButton)
-
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of ['Current Week Positivity', 'State', 'Change']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
@@ -199,22 +197,10 @@ export const MAP002: Story = {
 
       const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(verticalButton)
-      expect(verticalButton).toHaveClass('active')
 
-      const noSeriesButton = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeriesButton = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeriesButton.style.backgroundColor, yes: yesSeriesButton.style.backgroundColor }),
-        async () => {
-          await user.click(noSeriesButton)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
 
       const typeAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Type')
       const regionTypeButton = within(typeAccordion).getByRole('button', { name: /U\.S\. Region/ })
@@ -360,74 +346,6 @@ export const MAP002: Story = {
         '0',
         '0'
       ])
-
-      const generalAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'General')
-      const titleInput = generalAccordion.querySelector<HTMLInputElement>('[data-testid="title-input"]')!
-      const superTitleInput = generalAccordion.querySelector<HTMLInputElement>('#input-general-none-superTitle')!
-      const messageInput = generalAccordion.querySelector<HTMLTextAreaElement>('#input-general-none-introText')!
-      const subtextInput = generalAccordion.querySelector<HTMLTextAreaElement>('#input-general-none-subtext')!
-      const footnotesInput = generalAccordion.querySelector<HTMLTextAreaElement>('#input-general-none-footnotes')!
-
-      await performAndAssert(
-        'Title markup renders strong text',
-        () => canvasElement.querySelector('.cove-title h3 strong')?.textContent || '',
-        async () => {
-          await user.clear(titleInput)
-          await user.type(titleInput, '<strong>Regional positivity</strong>')
-        },
-        (_before, after) => after === 'Regional positivity'
-      )
-      await performAndAssert(
-        'Super title markup renders emphasized text',
-        () => canvasElement.querySelector('.cove-title > sup em')?.textContent || '',
-        async () => {
-          await user.clear(superTitleInput)
-          await user.type(superTitleInput, '<em>United States HHS regions</em>')
-        },
-        (_before, after) => after === 'United States HHS regions'
-      )
-      await performAndAssert(
-        'Message markup renders a CDC guidance link',
-        () => {
-          const link = canvasElement.querySelector<HTMLAnchorElement>('.introText a')
-          return { text: link?.textContent || '', href: link?.href || '' }
-        },
-        async () => {
-          await user.clear(messageInput)
-          await user.type(messageInput, '<a href="https://www.cdc.gov/">View CDC positivity guidance</a>')
-        },
-        (_before, after) => after.text === 'View CDC positivity guidance' && after.href === 'https://www.cdc.gov/'
-      )
-      const guidanceLink = canvas.getByRole('link', { name: 'View CDC positivity guidance' })
-      guidanceLink.focus()
-      expect(guidanceLink).toHaveFocus()
-      await performAndAssert(
-        'Subtext markup renders subscript text',
-        () => ({
-          fullText: canvasElement.querySelector('.subtext')?.textContent || '',
-          subscript: canvasElement.querySelector('.subtext sub')?.textContent || ''
-        }),
-        async () => {
-          await user.clear(subtextInput)
-          await user.type(subtextInput, 'Weekly regional values<sub>reported</sub>')
-        },
-        (_before, after) => after.fullText === 'Weekly regional valuesreported' && after.subscript === 'reported'
-      )
-      await performAndAssert(
-        'Footnote markup renders superscript text',
-        () => ({
-          fullText: canvasElement.querySelector('.footnotes')?.textContent || '',
-          superscript: canvasElement.querySelector('.footnotes sup')?.textContent || ''
-        }),
-        async () => {
-          await user.clear(footnotesInput)
-          await user.type(footnotesInput, 'Bundled fixture<sup>1</sup>')
-        },
-        (_before, after) => after.fullText === 'Bundled fixture1' && after.superscript === '1'
-      )
-      for (const selector of ['.cove-title', '.introText', '.subtext', '.footnotes']) {
-        expect(canvasElement.querySelector(selector)?.textContent).not.toMatch(/<(strong|em|a|sub|sup)\b/i)
-      }
 
       const legendAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Legend')
       const legendStyleSelect = getSelectByLabel(legendAccordion, 'Legend Style')

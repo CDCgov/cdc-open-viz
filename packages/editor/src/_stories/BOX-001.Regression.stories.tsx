@@ -10,6 +10,7 @@ import {
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { chooseVisualizationForImport, uploadRegressionCsv } from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-box-plot.md
 
@@ -171,13 +172,9 @@ export const BOX001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Box Plot' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'box-plot-regression.csv', { type: 'text/csv' }))
+      await chooseVisualizationForImport(canvas, user, 'Box Plot')
+      await uploadRegressionCsv(canvasElement, user, CSV, 'box-plot-regression.csv')
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
       await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(18))
       for (const heading of ['Group', 'Score']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()

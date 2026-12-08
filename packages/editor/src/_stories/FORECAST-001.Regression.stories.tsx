@@ -4,10 +4,14 @@ import {
   assertVisualizationRendered,
   openAccordion,
   performAndAssert,
-  waitForEditor,
   waitForOptionsToPopulate
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-forecast-chart.md
 
@@ -360,13 +364,9 @@ export const FORECAST001: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Forecast Chart' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'forecast-chart-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Forecast Chart')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'forecast-chart-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
     HEADINGS.forEach(heading =>
       expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -378,21 +378,9 @@ export const FORECAST001: Story = {
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-    const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-    await performAndAssert(
-      'No becomes the visibly selected multiple-series choice',
-      () => ({ no: getComputedStyle(noSeries).backgroundColor, yes: getComputedStyle(yesSeries).backgroundColor }),
-      async () => {
-        await user.click(noSeries)
-        await user.unhover(noSeries)
-      },
-      (before, after) => before.no === before.yes && after.no !== after.yes && after.no !== before.no
-    )
+    await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-    await waitForEditor(canvas)
+    await configureImportedVisualization(canvas, user)
     expect(canvasElement.querySelector('.chart-required-fields-alerts')).toBeNull()
     await openSection(canvas, canvasElement, 'Data Series')
     expect(

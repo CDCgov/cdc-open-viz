@@ -5,10 +5,14 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/configure-an-open-circle-special-line.md
 
@@ -179,13 +183,9 @@ export const LINE002: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Line' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'line-open-circle-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Line')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'line-open-circle-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(5))
     HEADINGS.forEach(heading =>
       expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -198,8 +198,7 @@ export const LINE002: Story = {
     await user.click(canvas.getByRole('button', { name: /^Vertical/ }))
     await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
     await user.click(canvas.getByRole('button', { name: /^Single Row/ }))
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-    await waitForEditor(canvas)
+    await configureImportedVisualization(canvas, user)
 
     await openSection(canvas, canvasElement, 'Data Series')
     let addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement

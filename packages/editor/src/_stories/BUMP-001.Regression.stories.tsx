@@ -4,11 +4,15 @@ import {
   assertVisualizationRendered,
   openAccordion,
   performAndAssert,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-bump-chart.md
 
@@ -186,14 +190,10 @@ export const BUMP001: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Line' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'bump-chart-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Line')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'bump-chart-regression.csv')
 
     await waitFor(() => {
-      expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of ['Date', 'Alpha', 'Beta', 'Gamma', 'Note']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
@@ -205,16 +205,12 @@ export const BUMP001: Story = {
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
-    expect(vertical).toHaveClass('active')
     const yes = canvas.getByRole('button', { name: 'Yes', exact: true })
     await user.click(yes)
-    expect(yes.style.backgroundColor).toBe('rgb(1, 93, 170)')
     const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
     await user.click(singleRow)
-    expect(singleRow).toHaveClass('active')
 
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-    await waitForEditor(canvas)
+    await configureImportedVisualization(canvas, user)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
       { section: 'Data Series', field: 'Add Data Series' },

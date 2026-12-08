@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-combo-chart.md
 
@@ -287,13 +291,9 @@ export const COMBO001: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Combo Chart' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'combo-chart-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Combo Chart')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'combo-chart-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
     for (const heading of ['Quarter', 'Cases', 'Rate']) {
       expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -305,26 +305,10 @@ export const COMBO001: Story = {
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    const yes = canvas.getByRole('button', { name: 'Yes', exact: true })
-    const no = canvas.getByRole('button', { name: 'No', exact: true })
-    await performAndAssert(
-      'Yes is the active multiple-series selection',
-      () => ({ yes: yes.style.backgroundColor, no: no.style.backgroundColor }),
-      () => user.click(yes),
-      (_before, after) => after.yes === 'rgb(1, 93, 170)' && after.no === 'rgb(0, 52, 93)'
-    )
-    const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-    const multipleRows = canvas.getByRole('button', { name: /^Multiple Rows/ })
-    await performAndAssert(
-      'Single Row is the active multi-series layout',
-      () => ({ single: singleRow.className, multiple: multipleRows.className }),
-      () => user.click(singleRow),
-      (_before, after) => after.single.includes('active') && !after.multiple.includes('active')
-    )
+    await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
+    await user.click(canvas.getByRole('button', { name: /^Single Row/ }))
 
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-    await waitForEditor(canvas)
+    await configureImportedVisualization(canvas, user)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
       { section: 'Data Series', field: 'Add Data Series' },

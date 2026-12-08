@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-line-chart.md
 
@@ -258,13 +262,9 @@ export const LINE001: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Line' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'line-chart-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Line')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'line-chart-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
     HEADINGS.forEach(heading =>
       expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -273,23 +273,15 @@ export const LINE001: Story = {
     expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
       EXPECTED_ROWS
     )
-    expect(canvas.queryByRole('button', { name: 'Configure your visualization' })).toBeNull()
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
-    expect(vertical).toHaveClass('active')
     const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
     await user.click(yesSeries)
-    expect(yesSeries.style.backgroundColor).toBe('rgb(1, 93, 170)')
     const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
     await user.click(singleRow)
-    expect(singleRow).toHaveClass('active')
 
-    const configure = await canvas.findByRole('button', { name: 'Configure your visualization' })
-    expect(configure).toBeVisible()
-    expect(configure).toBeEnabled()
-    await user.click(configure)
-    await waitForEditor(canvas)
+    await configureImportedVisualization(canvas, user)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement)
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()

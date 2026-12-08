@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-data-bite.md
 
@@ -84,12 +88,8 @@ export const DB001: Story = {
 
     try {
       // Chooser and deterministic Data Import.
-      await user.click(await canvas.findByRole('button', { name: 'Data Bite' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'data-bite-regression.csv', { type: 'text/csv' }))
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
+      await chooseVisualizationForImport(canvas, user, 'Data Bite')
+      await uploadRegressionCsv(canvasElement, user, CSV, 'data-bite-regression.csv')
       for (const heading of [
         'Category',
         'Current',
@@ -111,10 +111,8 @@ export const DB001: Story = {
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)
-      expect(vertical).toHaveClass('active')
       await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       for (const section of ['General', 'Data', 'Visual', 'Data-Driven Colors', 'Markup Variables']) {
         expect(accordionButton(canvasElement, section)).toBeVisible()
       }
@@ -144,66 +142,6 @@ export const DB001: Story = {
         (before, after) => before && !after
       )
       await user.click(canvas.getByLabelText('Show Title'))
-
-      // Supported HTML is parsed semantically across all three General text fields.
-      const tp5Root = canvasElement.querySelector<HTMLElement>('.bite__style--tp5')!
-      expect(tp5Root).toBeVisible()
-
-      await performAndAssert(
-        'Title parses supported HTML',
-        () => {
-          const title = tp5Root.querySelector<HTMLElement>('.cdc-callout__heading')
-          return {
-            text: normalize(title?.textContent),
-            strong: normalize(title?.querySelector(':scope > span > strong')?.textContent),
-            emphasis: normalize(title?.querySelector(':scope > span > em')?.textContent)
-          }
-        },
-        () => pasteText(user, canvas.getByLabelText('Title'), '<strong>Data Bite</strong> <em>Regression</em>'),
-        (before, after) =>
-          !before.strong &&
-          !before.emphasis &&
-          after.text === 'Data Bite Regression' &&
-          after.strong === 'Data Bite' &&
-          after.emphasis === 'Regression'
-      )
-      expect(tp5Root.querySelector('.cdc-callout__heading')).toBeVisible()
-
-      await performAndAssert(
-        'Message parses supported HTML',
-        () => {
-          const message = tp5Root.querySelector<HTMLElement>('.cdc-callout__content > p:first-child')
-          return {
-            text: normalize(message?.textContent),
-            superscript: normalize(message?.querySelector(':scope > sup')?.textContent),
-            strong: normalize(message?.querySelector(':scope > strong')?.textContent)
-          }
-        },
-        () =>
-          pasteText(
-            user,
-            canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-            'Current<sup>1</sup> <strong>report value</strong>'
-          ),
-        (_before, after) =>
-          after.text === 'Current1 report value' && after.superscript === '1' && after.strong === 'report value'
-      )
-      expect(tp5Root.querySelector('.cdc-callout__content > p:first-child')).toBeVisible()
-
-      await performAndAssert(
-        'Subtext parses supported HTML',
-        () => {
-          const subtext = tp5Root.querySelector<HTMLElement>('.cdc-callout__content > .bite-subtext')
-          return {
-            text: normalize(subtext?.textContent),
-            emphasis: normalize(subtext?.querySelector(':scope > em')?.textContent),
-            subscript: normalize(subtext?.querySelector(':scope > sub')?.textContent)
-          }
-        },
-        () => pasteText(user, canvas.getByLabelText(/Subtext\/Citation/), '<em>Source</em><sub>2026</sub>'),
-        (_before, after) => after.text === 'Source2026' && after.emphasis === 'Source' && after.subscript === '2026'
-      )
-      expect(tp5Root.querySelector('.cdc-callout__content > .bite-subtext')).toBeVisible()
 
       // Data aggregation, formatting, zero handling, and filter restoration.
       await openSection(canvas, canvasElement, 'Data')

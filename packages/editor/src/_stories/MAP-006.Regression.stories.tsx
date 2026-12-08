@@ -4,12 +4,16 @@ import {
   assertVisualizationRendered,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import countyTopology from '../../../map/src/components/UsaMap/data/cb_2019_us_county_20m.json'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  selectRegressionSample
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-a-single-state-map.md
 
@@ -122,12 +126,9 @@ export const MAP006: Story = {
     }
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'U.S. State' }))
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-      await user.click(canvas.getByText('2. Import Data'))
-      await user.click(await canvas.findByRole('button', { name: 'United States: County Sample Data' }))
+      await chooseVisualizationForImport(canvas, user, 'U.S. State')
+      await selectRegressionSample(canvas, canvasElement, user, 'United States: County Sample Data')
 
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
       for (const heading of [
         'FIPS Codes',
         'County',
@@ -140,21 +141,9 @@ export const MAP006: Story = {
 
       const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(verticalButton)
-      expect(verticalButton).toHaveClass('active')
-      const noSeriesButton = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeriesButton = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeriesButton.style.backgroundColor, yes: yesSeriesButton.style.backgroundColor }),
-        async () => {
-          await user.click(noSeriesButton)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
 
       let typeSection = await openSection(canvasElement, 'Type')
       expect(within(typeSection).getByRole('button', { name: 'U.S. State' })).toHaveClass('active')

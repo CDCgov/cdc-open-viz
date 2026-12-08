@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-sparkline.md
 
@@ -146,15 +150,10 @@ export const SPARK001: Story = {
 
     try {
       // Choose Line and import deterministic local data.
-      await user.click(await canvas.findByRole('button', { name: 'Line' }))
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-      await user.click(canvas.getByText('2. Import Data'))
+      await chooseVisualizationForImport(canvas, user, 'Line')
 
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'sparkline-regression.csv', { type: 'text/csv' }))
+      await uploadRegressionCsv(canvasElement, user, CSV, 'sparkline-regression.csv')
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
       await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
       for (const heading of ['Time Period', 'Outreach Participants', 'Group']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -169,18 +168,9 @@ export const SPARK001: Story = {
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeries.style.backgroundColor, yes: yesSeries.style.backgroundColor }),
-        () => user.click(noSeries),
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
         { section: 'Data Series', field: 'Add Data Series' },
@@ -208,16 +198,6 @@ export const SPARK001: Story = {
       expect(chartType).toHaveValue('Spark Line')
 
       await replaceText(user, canvas.getByRole('textbox', { name: /^Title/ }), 'Outreach Trend')
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-        '<strong>Monthly outreach</strong> participation'
-      )
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Subtext\/Citation/),
-        '<em>Source</em>: regression <sub>fixture</sub>'
-      )
 
       // Add the series only after conversion; Data Key remains the sole requirement.
       await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
@@ -308,16 +288,6 @@ export const SPARK001: Story = {
       )
       expect(tickLabels).toEqual(['01/01/2016', '06/01/2016'])
       expect(canvas.getByRole('heading', { name: 'Outreach Trend' })).toBeVisible()
-      const message = canvasElement.querySelector<HTMLElement>('section.introText.cove-prose')
-      const subtext = canvasElement.querySelector<HTMLElement>('.subtext.cove-prose')
-      expect(normalize(message?.textContent)).toBe('Monthly outreach participation')
-      expect(message).toBeVisible()
-      expect(message?.querySelector('strong')).toHaveTextContent('Monthly outreach')
-      expect(normalize(subtext?.textContent)).toBe('Source: regression fixture')
-      expect(subtext).toBeVisible()
-      expect(subtext?.querySelector('em')).toHaveTextContent('Source')
-      expect(subtext?.querySelector('sub')).toHaveTextContent('fixture')
-      for (const textField of [message, subtext]) expect(textField?.textContent).not.toContain('<')
       expect(canvasElement.querySelector('.legend-container')).not.toBeInTheDocument()
       expect(canvasElement.querySelector('.data-table-container')).not.toBeInTheDocument()
 

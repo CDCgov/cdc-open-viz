@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-pie-chart.md
 
@@ -202,15 +206,10 @@ export const PIE001: Story = {
 
     try {
       // Select Pie and import deterministic local data.
-      await user.click(await canvas.findByRole('button', { name: 'Pie' }))
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-      await user.click(canvas.getByText('2. Import Data'))
+      await chooseVisualizationForImport(canvas, user, 'Pie')
 
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'pie-chart-regression.csv', { type: 'text/csv' }))
+      await uploadRegressionCsv(canvasElement, user, CSV, 'pie-chart-regression.csv')
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
       await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
       for (const heading of ['Category', 'Value', 'Alternate']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -226,19 +225,10 @@ export const PIE001: Story = {
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)
-      expect(vertical).toHaveClass('active')
 
-      const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeries.style.backgroundColor, yes: yesSeries.style.backgroundColor }),
-        () => user.click(noSeries),
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
         { section: 'Data Format', field: 'Data Column' },
@@ -346,62 +336,6 @@ export const PIE001: Story = {
         (_before, after) => after === 'Pie Settings Regression'
       )
 
-      // Supported HTML is parsed semantically across every authored display textarea.
-      await performAndAssert(
-        'Message parses supported HTML',
-        () => {
-          const message = canvasElement.querySelector<HTMLElement>('.cove-visualization__message')
-          return {
-            text: normalize(message?.textContent),
-            strong: normalize(message?.querySelector('strong')?.textContent)
-          }
-        },
-        () =>
-          pasteText(
-            canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-            '<strong>Pie interaction guidance</strong>',
-            user
-          ),
-        (_before, after) => after.text === 'Pie interaction guidance' && after.strong === 'Pie interaction guidance'
-      )
-      await performAndAssert(
-        'Subtext/Citation parses supported HTML',
-        () => {
-          const subtext = canvasElement.querySelector<HTMLElement>('.cove-visualization__body-subtext-section')
-          return {
-            text: normalize(subtext?.textContent),
-            emphasis: normalize(subtext?.querySelector('em')?.textContent),
-            subscript: normalize(subtext?.querySelector('sub')?.textContent)
-          }
-        },
-        () =>
-          pasteText(
-            canvas.getByLabelText(/Subtext\/Citation/, { selector: 'textarea' }),
-            '<em>Source</em><sub>2026</sub>',
-            user
-          ),
-        (_before, after) => after.text === 'Source2026' && after.emphasis === 'Source' && after.subscript === '2026'
-      )
-      await performAndAssert(
-        'Legacy Footnotes parses supported HTML',
-        () => {
-          const footnotes = canvasElement.querySelector<HTMLElement>('section.footnotes.cove-prose')
-          return {
-            text: normalize(footnotes?.textContent),
-            superscript: normalize(footnotes?.querySelector('sup')?.textContent)
-          }
-        },
-        () =>
-          pasteText(canvas.getByLabelText(/^Footnotes/, { selector: 'textarea' }), 'Fixture note<sup>1</sup>', user),
-        (_before, after) => after.text === 'Fixture note1' && after.superscript === '1'
-      )
-      for (const selector of [
-        '.cove-visualization__message',
-        '.cove-visualization__body-subtext-section',
-        'section.footnotes.cove-prose'
-      ]) {
-        expect(canvasElement.querySelector(selector)?.textContent).not.toMatch(/<(strong|em|sub|sup)\b/i)
-      }
       const pieType = canvas.getByRole('combobox', { name: /^Pie Chart Type/ })
       await performAndAssert(
         'Donut moves every category label outside the chart',

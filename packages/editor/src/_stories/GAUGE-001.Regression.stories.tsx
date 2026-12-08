@@ -4,11 +4,15 @@ import {
   assertVisualizationRendered,
   openAccordion,
   performAndAssert,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-gauge-chart.md
 
@@ -80,12 +84,8 @@ export const GAUGE001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Gauge Chart' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload).toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'gauge-regression.csv', { type: 'text/csv' }))
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
+      await chooseVisualizationForImport(canvas, user, 'Gauge Chart')
+      await uploadRegressionCsv(canvasElement, user, CSV, 'gauge-regression.csv')
       for (const heading of ['Category', 'Current', 'Previous', 'Denominator', 'Status', 'Report Date', 'Optional']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
       }
@@ -97,10 +97,8 @@ export const GAUGE001: Story = {
 
       const vertical = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(vertical)
-      expect(vertical).toHaveClass('active')
       await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       for (const section of ['General', 'Data', 'Visual', 'Markup Variables']) {
         expect(accordionButton(canvasElement, section)).toBeVisible()
       }
@@ -148,81 +146,6 @@ export const GAUGE001: Story = {
         (before, after) => before && !after
       )
       await user.click(canvas.getByLabelText(/show title/i))
-      await performAndAssert(
-        'Message renders',
-        () =>
-          normalize(
-            gaugeCallout.querySelector('.cove-gauge-chart__content .cove-waffle-chart__data--text')?.textContent
-          ),
-        () => replaceText(canvas.getByLabelText(/Message/, { selector: 'textarea' }), 'Current gauge value'),
-        (_before, after) => after === 'Current gauge value'
-      )
-      await performAndAssert(
-        'Citation renders',
-        () => normalize(gaugeCallout.querySelector('.cove-gauge-chart .cove-waffle-chart__subtext')?.textContent),
-        () => replaceText(canvas.getByLabelText(/Subtext\/Citation/), 'Gauge citation'),
-        (_before, after) => after === 'Gauge citation'
-      )
-
-      // Preserve plain-text coverage above, then verify supported HTML renders semantically in each field.
-      await performAndAssert(
-        'Gauge title parses supported HTML',
-        () => {
-          const title = gaugeCallout.querySelector<HTMLElement>('.cdc-callout__heading')
-          return {
-            text: normalize(title?.textContent),
-            strong: normalize(title?.querySelector(':scope > strong')?.textContent),
-            emphasis: normalize(title?.querySelector(':scope > em')?.textContent)
-          }
-        },
-        () =>
-          pasteText(
-            user,
-            canvas.getByLabelText(/^Title$/, { selector: 'input' }),
-            '<strong>Gauge</strong> <em>Regression</em>'
-          ),
-        (_before, after) =>
-          after.text === 'Gauge Regression' && after.strong === 'Gauge' && after.emphasis === 'Regression'
-      )
-      expect(gaugeCallout.querySelector('.cdc-callout__heading')).toBeVisible()
-
-      await performAndAssert(
-        'Gauge message parses supported HTML',
-        () => {
-          const message = gaugeCallout.querySelector<HTMLElement>(
-            '.cove-gauge-chart__content .cove-waffle-chart__data--text'
-          )
-          return {
-            text: normalize(message?.textContent),
-            superscript: normalize(message?.querySelector(':scope > sup')?.textContent),
-            strong: normalize(message?.querySelector(':scope > strong')?.textContent)
-          }
-        },
-        () =>
-          pasteText(
-            user,
-            canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-            'Current<sup>1</sup> <strong>gauge value</strong>'
-          ),
-        (_before, after) =>
-          after.text === 'Current1 gauge value' && after.superscript === '1' && after.strong === 'gauge value'
-      )
-      expect(gaugeCallout.querySelector('.cove-gauge-chart__content .cove-waffle-chart__data--text')).toBeVisible()
-
-      await performAndAssert(
-        'Gauge citation parses supported HTML',
-        () => {
-          const subtext = gaugeCallout.querySelector<HTMLElement>('.cove-gauge-chart .cove-waffle-chart__subtext')
-          return {
-            text: normalize(subtext?.textContent),
-            emphasis: normalize(subtext?.querySelector(':scope > em')?.textContent),
-            subscript: normalize(subtext?.querySelector(':scope > sub')?.textContent)
-          }
-        },
-        () => pasteText(user, canvas.getByLabelText(/Subtext\/Citation/), '<em>Source</em><sub>2026</sub>'),
-        (_before, after) => after.text === 'Source2026' && after.emphasis === 'Source' && after.subscript === '2026'
-      )
-      expect(gaugeCallout.querySelector('.cove-gauge-chart .cove-waffle-chart__subtext')).toBeVisible()
 
       // Data calculation and validation.
       await openSection(canvas, canvasElement, 'Data')

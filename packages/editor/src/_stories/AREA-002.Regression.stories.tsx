@@ -5,11 +5,15 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/area-chart-categorical-y-axis-and-ordered-filtering.md
 
@@ -180,14 +184,10 @@ export const AREA002: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Area Chart' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'area-chart-categorical-axis.csv', { type: 'text/csv' }))
+      await chooseVisualizationForImport(canvas, user, 'Area Chart')
+      await uploadRegressionCsv(canvasElement, user, CSV, 'area-chart-categorical-axis.csv')
 
       await waitFor(() => {
-        expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
         for (const heading of ['Quarter', 'Region', 'Cases']) {
           expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
         }
@@ -204,8 +204,7 @@ export const AREA002: Story = {
 
       await user.click(canvas.getByRole('button', { name: /^Vertical/ }))
       await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
         { section: 'Data Series', field: 'Add Data Series' },

@@ -9,6 +9,7 @@ import {
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { chooseVisualizationForImport, uploadRegressionCsv } from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-sankey-diagram.md
 
@@ -233,13 +234,9 @@ export const SANKEY001: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Sankey Diagram' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'sankey-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Sankey Diagram')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'sankey-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitForPresence('table.data-table tbody tr', canvasElement)
     expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4)
     HEADINGS.forEach(heading =>

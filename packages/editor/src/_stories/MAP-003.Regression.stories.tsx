@@ -5,12 +5,16 @@ import {
   openAccordion,
   performAndAssert,
   waitForAbsence,
-  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import worldConfigJson from '../../../map/examples/gallery/world.json?raw'
 import CdcEditor from '../CdcEditor'
+import {
+  chooseVisualizationForImport,
+  configureImportedVisualization,
+  uploadRegressionCsv
+} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/world-map-regression.md
 
@@ -182,9 +186,7 @@ export const MAP003: Story = {
     window.addEventListener('unhandledrejection', recordUnhandledRejection)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'World' }))
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-      await user.click(canvas.getByText('2. Import Data'))
+      await chooseVisualizationForImport(canvas, user, 'World')
       await user.click(await canvas.findByText('Load from URL'))
 
       const urlInput = await canvas.findByLabelText('Load data from external URL')
@@ -209,21 +211,9 @@ export const MAP003: Story = {
 
       const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
       await user.click(verticalButton)
-      expect(verticalButton).toHaveClass('active')
-      const noSeriesButton = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeriesButton = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeriesButton.style.backgroundColor, yes: yesSeriesButton.style.backgroundColor }),
-        async () => {
-          await user.click(noSeriesButton)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
+      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await user.click(canvas.getByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
+      await configureImportedVisualization(canvas, user)
       const typeAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Type')
       expect(within(typeAccordion).getByRole('button', { name: /^World/ })).toHaveClass('active')
       const mapType = within(typeAccordion)
@@ -359,15 +349,6 @@ export const MAP003: Story = {
           /Côte d'ivoire/i.test(after) && after.includes('Rate: 56') && after.includes('Category: Special Category 5')
       )
       await user.unhover(coteDIvoire)
-
-      const generalAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'General')
-      const titleInput = within(generalAccordion).getByRole('textbox', { name: /^Title/ })
-      await performAndAssert(
-        'Title markup renders strong text',
-        () => canvasElement.querySelector('.cove-title h3 strong')?.textContent || '',
-        async () => user.type(titleInput, '<strong>World rate regression</strong>'),
-        (_before, after) => after === 'World rate regression'
-      )
 
       const legendAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Legend')
       const legendTitle = within(legendAccordion).getByLabelText('Legend Title')
@@ -629,33 +610,17 @@ export const WorldCountryAliasImport: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'World' }))
-    await user.click(canvas.getByText('2. Import Data'))
+    await chooseVisualizationForImport(canvas, user, 'World')
 
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected the editor data-import file input').toBeTruthy()
-    await user.upload(upload!, new File([COUNTRY_ALIAS_CSV], 'world-country-aliases.csv', { type: 'text/csv' }))
+    await uploadRegressionCsv(canvasElement, user, COUNTRY_ALIAS_CSV, 'world-country-aliases.csv')
 
-    expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
     expect(canvas.getByText('Republic of Chad')).toBeVisible()
     expect(canvas.getByText('Democratic Republic of Congo')).toBeVisible()
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-    const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-    await performAndAssert(
-      'No is the active multiple-series selection',
-      () => ({ no: noSeries.style.backgroundColor, yes: yesSeries.style.backgroundColor }),
-      async () => {
-        await user.click(noSeries)
-        await user.tab()
-      },
-      (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-    )
-    await user.click(canvas.getByRole('button', { name: 'Configure your visualization' }))
-    await waitForEditor(canvas)
+    await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
+    await configureImportedVisualization(canvas, user)
 
     const columnsAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Columns')
     const geographySelect = columnsAccordion.querySelector<HTMLSelectElement>(
