@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
   openAccordion,
@@ -40,9 +40,6 @@ const MATCHED_IMAGE =
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 const metric = (root: HTMLElement) => normalize(root.querySelector('.cdc-callout__value, .bite-value')?.textContent)
-const renderedMessage = (root: HTMLElement) =>
-  normalize(root.querySelector('.cdc-callout__content p.mb-0, .bite-text')?.textContent)
-
 const accordionButton = (root: HTMLElement, name: string) =>
   Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
     button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
@@ -57,12 +54,6 @@ const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
 const replaceText = async (input: HTMLElement, value: string) => {
   await userEvent.clear(input)
   if (value) await userEvent.type(input, value)
-}
-
-const pasteText = async (user: User, input: HTMLElement, value: string) => {
-  await user.clear(input)
-  await user.click(input)
-  await user.paste(value)
 }
 
 export const DB001: Story = {
@@ -246,6 +237,7 @@ export const DB001: Story = {
       ).toBeVisible()
       expect(canvas.queryByLabelText(/Trend Column/)).not.toBeInTheDocument()
       await user.selectOptions(canvas.getByLabelText('Trend Mode'), '')
+      await user.selectOptions(dataFunction, 'Mean (Average)')
       // TP5 Visual output.
       await openSection(canvas, canvasElement, 'Visual')
       await user.click(canvas.getByLabelText('Use White Background Style'))
@@ -360,93 +352,6 @@ export const DB001: Story = {
       expect(await canvas.findByRole('img', { name: 'Default regression image' })).toHaveAttribute('src', DEFAULT_IMAGE)
       await user.click(within(imageRule()).getByRole('button', { name: 'Remove' }))
       expect(canvas.getByText('There are currently no dynamic images.')).toBeVisible()
-
-      // Markup: number formatting, conditions, date localization, null handling, close/edit, add/delete.
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(canvas.getByLabelText('Enable Markup Variables'))
-      await user.click(canvas.getByRole('button', { name: /Add Variable/ }))
-      const variable = () => canvasElement.querySelector('.variable-item') as HTMLElement
-      const variableColumn = () => variable().querySelector('select[name="columnName"]') as HTMLSelectElement
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Current')
-      await replaceText(within(variable()).getByLabelText('Variable Name'), 'Reported Value')
-      await waitFor(() =>
-        expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{reported-value}}')
-      )
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.selectOptions(variable().querySelector('select[name="selectionMode"]') as HTMLSelectElement, 'no')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-        'Reported value: {{reported-value}}'
-      )
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 1234'))
-
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await user.click(within(variable()).getByLabelText('Format numbers with commas'))
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 1,234'))
-      await user.type(within(variable()).getByLabelText('Round to decimal point'), '2')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 1,234.00'))
-      expect(within(variable()).getByLabelText('Hide section when value is null')).toBeVisible()
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.click(within(variable()).getByRole('button', { name: /Add Condition/ }))
-      await user.selectOptions(within(variable()).getByLabelText('Column'), 'Category')
-      await user.selectOptions(within(variable()).getByLabelText('Value'), 'Other')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 5,678.00'))
-      await user.click(within(variable()).getByRole('button', { name: 'Remove Condition' }))
-
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Report Date')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await replaceText(within(variable()).getByLabelText('Date Parse Format'), '%Y-%m-%d')
-      await replaceText(within(variable()).getByLabelText('Date Display Format'), '%B %-d, %Y')
-      expect(canvas.getByLabelText('Enable Markup Variables')).toBeChecked()
-      expect(within(variable()).getByLabelText('Source')).toHaveValue('column')
-      expect(variableColumn()).toHaveValue('Report Date')
-      expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{report-date}}')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-        'Reported value: {{report-date}}'
-      )
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: January 15, 2026'))
-      await user.selectOptions(canvas.getByLabelText(/Language for dates and numbers/), 'es-MX')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: enero 15, 2026'))
-      await user.selectOptions(canvas.getByLabelText(/Language for dates and numbers/), 'en-US')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: January 15, 2026'))
-
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Optional')
-      expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{optional}}')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(user, canvas.getByLabelText(/Message/, { selector: 'textarea' }), 'Reported value: {{optional}}')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: Present'))
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.click(within(variable()).getByRole('button', { name: /Add Condition/ }))
-      await user.selectOptions(within(variable()).getByLabelText('Column'), 'Category')
-      await user.selectOptions(within(variable()).getByLabelText('Value'), 'Other')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await user.click(within(variable()).getByLabelText('Hide section when value is null'))
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value:'))
-
-      await user.click(within(variable()).getByRole('button', { name: 'Close' }))
-      expect(within(variable()).getByRole('button', { name: 'Edit' })).toBeVisible()
-      await user.click(within(variable()).getByRole('button', { name: 'Edit' }))
-      expect(within(variable()).getByRole('button', { name: 'Close' })).toBeVisible()
-      await user.click(canvas.getByRole('button', { name: /Add Variable/ }))
-      expect(canvasElement.querySelectorAll('.variable-item')).toHaveLength(2)
-      const unnamed = canvas.getByText('Unnamed Variable').closest('.variable-item') as HTMLElement
-      const confirmDelete = spyOn(window, 'confirm').mockReturnValue(true)
-      await user.click(within(unnamed).getByRole('button', { name: 'Delete Variable' }))
-      await waitFor(() => expect(canvasElement.querySelectorAll('.variable-item')).toHaveLength(1))
-      expect(confirmDelete).toHaveBeenCalledWith('Are you sure you want to delete the variable "Unnamed Variable"?')
-      confirmDelete.mockRestore()
-      expect(canvas.queryByText('Unnamed Variable')).not.toBeInTheDocument()
 
       // Advanced Editor applies a rendered change.
       const advancedToggle = canvasElement.querySelector<HTMLElement>('.advanced-toggle-link')

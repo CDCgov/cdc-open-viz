@@ -12,7 +12,7 @@ export const metric = (root: HTMLElement) =>
 export const waffleNodes = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<SVGElement>('.cove-waffle-chart .cdc-waffle-chart__node'))
 
-const filledNodeCount = (root: HTMLElement) =>
+export const filledNodeCount = (root: HTMLElement) =>
   waffleNodes(root).filter(node => Number(node.getAttribute('fill-opacity')) === 1).length
 
 export const expectMetricAndNodes = async (root: HTMLElement, expectedMetric: string, expectedFilled: number) => {

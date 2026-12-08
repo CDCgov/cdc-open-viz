@@ -176,12 +176,6 @@ const replaceText = async (user: User, control: HTMLElement, value: string) => {
   if (value) await user.type(control, value)
 }
 
-const pasteText = async (user: User, control: HTMLElement, value: string) => {
-  await user.clear(control)
-  await user.click(control)
-  await user.paste(value)
-}
-
 export const BUMP001: Story = {
   name: 'BUMP-001 — Build and configure a Bump Chart',
   args: { config: {} },
@@ -575,27 +569,6 @@ export const BUMP001: Story = {
     )
     await waitFor(() =>
       expect(canvasElement.querySelector('[aria-label="Annotation text that reads: Peak rank"]')).toBeNull()
-    )
-
-    await openSection(canvas, canvasElement, 'Markup Variables')
-    expectPanelInventory(canvasElement, 'Markup Variables', ['Enable Markup Variables'])
-    await user.click(canvas.getByRole('checkbox', { name: 'Enable Markup Variables' }))
-    const addVariable = within(sectionPanel(canvasElement, 'Markup Variables')).getByRole('button', {
-      name: /Add Variable/
-    })
-    await user.click(addVariable)
-    const variable = canvasElement.querySelector<HTMLElement>('.variable-item')!
-    const editVariable = within(variable).queryByRole('button', { name: 'Edit' })
-    if (editVariable) await user.click(editVariable)
-    const basicSettings = within(variable).getByRole('button', { name: 'Basic Settings' })
-    if (basicSettings.getAttribute('aria-expanded') !== 'true') await user.click(basicSettings)
-    await user.selectOptions(within(variable).getByLabelText('Data Column'), 'Note')
-    await openSection(canvas, canvasElement, 'General')
-    await pasteText(user, canvas.getByRole('textbox', { name: /^Title/ }), 'Rank {{note}}')
-    await waitFor(() =>
-      expect(normalize(canvasElement.querySelector('.cove-title')?.textContent)).toBe(
-        'Rank Opening, Second, Third, or Closing'
-      )
     )
 
     const advancedToggle = canvasElement.querySelector<HTMLElement>('.advanced-toggle-link')

@@ -80,5 +80,6 @@ Zero,0,0,Stable,2026-03-01,Zero,1,2
 
 ## Notes
 
-- This remains one story because the complete chooser-to-all-settings sequence is the protected regression risk.
+- The main story exercises the chooser-to-settings workflow.
 - Automated story: `packages/editor/src/_stories/DB-001.Regression.stories.tsx`
+- Shared Markup Variables story: `packages/editor/src/_stories/SharedDataBiteMarkupVariables.Regression.stories.tsx`

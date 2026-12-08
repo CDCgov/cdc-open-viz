@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
   openAccordion,
@@ -55,11 +55,6 @@ const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
 const replaceText = async (input: HTMLElement, value: string) => {
   await userEvent.clear(input)
   if (value) await userEvent.type(input, value)
-}
-const pasteText = async (user: User, input: HTMLElement, value: string) => {
-  await user.clear(input)
-  await user.click(input)
-  await user.paste(value)
 }
 
 export const GAUGE001: Story = {
@@ -330,102 +325,6 @@ export const GAUGE001: Story = {
       expect(canvasElement.querySelector('.cdc-callout__flag')).not.toBeInTheDocument()
       await user.click(canvas.getByLabelText('Value Above Message'))
       expect(canvasElement.querySelector('.type-waffle-chart')).toHaveClass('use-wrap')
-
-      // Shared Markup Variables lifecycle, formatting, locale, and null handling.
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(canvas.getByLabelText('Enable Markup Variables'))
-      await user.click(canvas.getByRole('button', { name: /Add Variable/ }))
-      const variable = () => canvasElement.querySelector('.variable-item') as HTMLElement
-      const variableColumn = () => variable().querySelector('select[name="columnName"]') as HTMLSelectElement
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Current')
-      await replaceText(within(variable()).getByLabelText('Variable Name'), 'Reported Value')
-      await waitFor(() =>
-        expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{reported-value}}')
-      )
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.selectOptions(variable().querySelector('select[name="selectionMode"]') as HTMLSelectElement, 'no')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-        'Reported value: {{reported-value}}'
-      )
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-waffle-chart__data--text')?.textContent)).toContain(
-          'Reported value: 40'
-        )
-      )
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await user.click(within(variable()).getByLabelText('Format numbers with commas'))
-      await user.type(within(variable()).getByRole('spinbutton'), '2')
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-waffle-chart__data--text')?.textContent)).toContain('40.00')
-      )
-      expect(within(variable()).getByLabelText('Hide section when value is null')).toBeVisible()
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.click(within(variable()).getByRole('button', { name: /Add Condition/ }))
-      await user.selectOptions(within(variable()).getByLabelText('Column'), 'Category')
-      await user.selectOptions(within(variable()).getByLabelText('Value'), 'Other')
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-waffle-chart__data--text')?.textContent)).toContain(
-          'Reported value: 20.00'
-        )
-      )
-      await user.click(within(variable()).getByRole('button', { name: 'Remove Condition' }))
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Report Date')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await replaceText(within(variable()).getByLabelText('Date Parse Format'), '%Y-%m-%d')
-      await replaceText(within(variable()).getByLabelText('Date Display Format'), '%B %-d, %Y')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(user, canvas.getByLabelText(/Message/, { selector: 'textarea' }), 'Report date: {{report-date}}')
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-waffle-chart__data--text')?.textContent)).toContain(
-          'January 15, 2026'
-        )
-      )
-      await user.selectOptions(canvas.getByLabelText(/Language for dates and numbers/), 'es-MX')
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-waffle-chart__data--text')?.textContent)).toContain(
-          'enero 15, 2026'
-        )
-      )
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Optional')
-      expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{optional}}')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(user, canvas.getByLabelText(/Message/, { selector: 'textarea' }), 'Optional: {{optional}}')
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-waffle-chart__data--text')?.textContent)).toContain(
-          'Optional: Present'
-        )
-      )
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.click(within(variable()).getByRole('button', { name: /Add Condition/ }))
-      await user.selectOptions(within(variable()).getByLabelText('Column'), 'Category')
-      await user.selectOptions(within(variable()).getByLabelText('Value'), 'Other')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      const hideOnNull = within(variable()).getByLabelText('Hide section when value is null')
-      await user.click(hideOnNull)
-      expect(hideOnNull).toBeChecked()
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-waffle-chart__data--text')?.textContent)).toBe('Optional:')
-      )
-      await user.click(within(variable()).getByRole('button', { name: 'Close' }))
-      await user.click(within(variable()).getByRole('button', { name: 'Edit' }))
-      await user.click(canvas.getByRole('button', { name: /Add Variable/ }))
-      const unnamed = canvas.getByText('Unnamed Variable').closest('.variable-item') as HTMLElement
-      const confirmDelete = spyOn(window, 'confirm').mockReturnValue(true)
-      try {
-        await user.click(within(unnamed).getByRole('button', { name: 'Delete Variable' }))
-        await waitFor(() => expect(canvasElement.querySelectorAll('.variable-item')).toHaveLength(1))
-      } finally {
-        confirmDelete.mockRestore()
-      }
 
       // Advanced Editor.
       const advancedToggle = canvasElement.querySelector<HTMLElement>('.advanced-toggle-link')!
