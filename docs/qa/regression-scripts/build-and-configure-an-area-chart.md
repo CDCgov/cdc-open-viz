@@ -74,3 +74,4 @@ Q4,22,7
 - This remains one story because the integrated chooser, import, required-field, and Area-specific rendering sequence
   is the protected regression risk.
 - Automated story: `packages/editor/src/_stories/AREA-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  assertRequiredFieldNavigation,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -22,7 +23,7 @@ import sankeyConfig from './_mock/sankey_mock.json'
 import scatterPlotConfig from './_mock/scatterplot_mock.json'
 
 const meta: Meta<typeof Chart> = {
-  title: 'Components/Templates/Chart/Required Fields',
+  title: 'Regression Tests/Shared/Required Fields/Chart',
   component: Chart
 }
 
@@ -49,31 +50,6 @@ const expectStructuredRequiredFields = (
   })
 }
 
-const assertAlertNavigates = async (
-  canvasElement: HTMLElement,
-  section: string,
-  field: string,
-  target: string,
-  sectionTarget = target
-) => {
-  const canvas = within(canvasElement)
-  const link = canvas.getByRole('button', { name: `Open ${section} and focus ${field}` })
-
-  await performAndAssert(
-    `The ${field} alert opens its editor section and focuses the field`,
-    () => ({
-      expanded:
-        canvasElement
-          .querySelector(`[data-required-field-section="${sectionTarget}"]`)
-          ?.getAttribute('aria-expanded') === 'true',
-      focused: document.activeElement?.getAttribute('data-required-field-control'),
-      panelVisible: !canvasElement.querySelector('.editor-panel__toggle.collapsed')
-    }),
-    async () => userEvent.click(link),
-    (_before, after) => after.expanded && after.focused === target && after.panelVisible
-  )
-}
-
 export const CompletesDataSeries: Story = {
   args: {
     config: {
@@ -84,7 +60,8 @@ export const CompletesDataSeries: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     const canvas = within(canvasElement)
     await waitForEditor(canvas)
     await waitForPresence('.alert-info', canvasElement)
@@ -97,7 +74,9 @@ export const CompletesDataSeries: Story = {
     expect(canvas.queryByText("I'm Done")).not.toBeInTheDocument()
     expect(canvasElement.querySelector('.alert-info button[aria-label="Close"]')).toBeNull()
 
-    await assertAlertNavigates(canvasElement, 'Data Series', 'Add Data Series', 'data-series')
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Add Data Series', 'data-series')
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Add Data Series', 'data-series')
 
     const seriesSelect = canvasElement.querySelector('[data-required-field-control="data-series"]') as HTMLSelectElement
     await performAndAssert(
@@ -111,6 +90,7 @@ export const CompletesDataSeries: Story = {
         after.includes('Data Key')
     )
     expectStructuredRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
   }
 }
 
@@ -124,7 +104,8 @@ export const CompletesCategoryAxis: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     const canvas = within(canvasElement)
     await waitForEditor(canvas)
     await waitForPresence('.alert-info', canvasElement)
@@ -132,7 +113,7 @@ export const CompletesCategoryAxis: Story = {
     expectStructuredRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
     await userEvent.click(canvas.getByTitle('Collapse Editor'))
     expect(canvas.getByTitle('Expand Editor')).toBeVisible()
-    await assertAlertNavigates(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis')
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
 
     const dataKeySelect = canvasElement.querySelector(
       '[data-required-field-control="date-category-axis"]'
@@ -156,14 +137,26 @@ export const PieDataColumnRequired: Story = {
     config: {
       ...pieConfig,
       yAxis: { ...pieConfig.yAxis, dataKey: '' },
-      xAxis: { ...pieConfig.xAxis }
+      xAxis: { ...pieConfig.xAxis, dataKey: '' }
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForPresence('.alert-info', canvasElement)
-    expectStructuredRequiredFields(canvasElement, [{ section: 'Data Format', field: 'Data Column' }])
-    await assertAlertNavigates(canvasElement, 'Data Format', 'Data Column', 'pie-data-column')
+    expectStructuredRequiredFields(canvasElement, [
+      { section: 'Data Format', field: 'Data Column' },
+      { section: 'Segments', field: 'Segment Labels' }
+    ])
+    await assertRequiredFieldNavigation(context, 'Data Format', 'Data Column', 'pie-data-column')
+    await userEvent.selectOptions(
+      within(canvasElement).getByRole('combobox', { name: /^Data Column/ }),
+      pieConfig.yAxis.dataKey
+    )
+    await waitFor(() =>
+      expectStructuredRequiredFields(canvasElement, [{ section: 'Segments', field: 'Segment Labels' }])
+    )
+    await assertRequiredFieldNavigation(context, 'Segments', 'Segment Labels', 'pie-segments')
   }
 }
 
@@ -176,10 +169,11 @@ export const PieSegmentLabelsRequired: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForPresence('.alert-info', canvasElement)
     expectStructuredRequiredFields(canvasElement, [{ section: 'Segments', field: 'Segment Labels' }])
-    await assertAlertNavigates(canvasElement, 'Segments', 'Segment Labels', 'pie-segments')
+    await assertRequiredFieldNavigation(context, 'Segments', 'Segment Labels', 'pie-segments')
   }
 }
 
@@ -211,10 +205,11 @@ export const HeatMapDataSeriesNavigation: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForPresence('.alert-info', canvasElement)
     expectStructuredRequiredFields(canvasElement, [{ section: 'Data Series', field: 'Add Data Series' }])
-    await assertAlertNavigates(canvasElement, 'Data Series', 'Add Data Series', 'data-series')
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Add Data Series', 'data-series')
   }
 }
 
@@ -227,10 +222,11 @@ export const HeatMapCategoryAxisNavigation: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForPresence('.alert-info', canvasElement)
     expectStructuredRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
-    await assertAlertNavigates(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis')
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
   }
 }
 
@@ -243,12 +239,13 @@ export const RadarCategoryColumnRequired: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForPresence('.alert-info', canvasElement)
     const radarSettingsButton = canvasElement.querySelector('[data-required-field-section="radar-category"]')
     expect(radarSettingsButton?.querySelector('.warning-icon')).toBeInTheDocument()
     expectStructuredRequiredFields(canvasElement, [{ section: 'Radar Chart Settings', field: 'Category Column' }])
-    await assertAlertNavigates(canvasElement, 'Radar Chart Settings', 'Category Column', 'radar-category')
+    await assertRequiredFieldNavigation(context, 'Radar Chart Settings', 'Category Column', 'radar-category')
 
     expect(radarConfig.series).toHaveLength(6)
     const categorySelect = canvasElement.querySelector(
@@ -276,12 +273,13 @@ export const RadarMinimumDataSeriesRequired: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForPresence('.alert-info', canvasElement)
     const dataSeriesButton = canvasElement.querySelector('[data-required-field-section="data-series"]')
     expect(dataSeriesButton?.querySelector('.warning-icon')).toBeInTheDocument()
     expectStructuredRequiredFields(canvasElement, [{ section: 'Data Series', field: 'At Least 3 Data Series' }])
-    await assertAlertNavigates(canvasElement, 'Data Series', 'At Least 3 Data Series', 'data-series')
+    await assertRequiredFieldNavigation(context, 'Data Series', 'At Least 3 Data Series', 'data-series')
     expect(canvasElement.querySelector('.radar-chart-error')).toBeNull()
   }
 }
@@ -315,14 +313,15 @@ export const LollipopExactlyOneSeriesRequired: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForEditor(within(canvasElement))
     await waitForPresence('.alert-info', canvasElement)
 
     const dataSeriesButton = canvasElement.querySelector('[data-required-field-section="data-series"]')
     expect(dataSeriesButton?.querySelector('.warning-icon')).toBeInTheDocument()
     expectStructuredRequiredFields(canvasElement, [{ section: 'Data Series', field: 'Exactly 1 Data Series' }])
-    await assertAlertNavigates(canvasElement, 'Data Series', 'Exactly 1 Data Series', 'data-series')
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Exactly 1 Data Series', 'data-series')
     expect(canvasElement).toHaveTextContent('Select exactly one data series for a lollipop chart.')
   }
 }
@@ -338,27 +337,30 @@ export const PairedBarExactlyTwoSeriesRequired: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForEditor(within(canvasElement))
     await waitForPresence('.alert-info', canvasElement)
 
     const dataSeriesButton = canvasElement.querySelector('[data-required-field-section="data-series"]')
     expect(dataSeriesButton?.querySelector('.warning-icon')).toBeInTheDocument()
     expectStructuredRequiredFields(canvasElement, [{ section: 'Data Series', field: 'Exactly 2 Data Series' }])
-    await assertAlertNavigates(canvasElement, 'Data Series', 'Exactly 2 Data Series', 'data-series')
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Exactly 2 Data Series', 'data-series')
     expect(canvasElement).toHaveTextContent('Select two data series for paired bar chart (e.g., Male and Female).')
   }
 }
+
+const deviationData = [
+  { name: 'Mercury', Radius: 2440, Diameter: 4880 },
+  { name: 'Earth', Radius: 6371, Diameter: 12742 }
+]
 
 export const DeviationBarExactlyOneSeriesRequired: Story = {
   args: {
     config: {
       ...deviationBarConfig,
       dataUrl: '',
-      data: [
-        { name: 'Mercury', Radius: 2440, Diameter: 4880 },
-        { name: 'Earth', Radius: 6371, Diameter: 12742 }
-      ],
+      data: deviationData,
       series: [
         ...deviationBarConfig.series.map(series => ({ ...series })),
         { ...deviationBarConfig.series[0], dataKey: 'Diameter' }
@@ -366,15 +368,75 @@ export const DeviationBarExactlyOneSeriesRequired: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForEditor(within(canvasElement))
     await waitForPresence('.alert-info', canvasElement)
 
     const dataSeriesButton = canvasElement.querySelector('[data-required-field-section="data-series"]')
     expect(dataSeriesButton?.querySelector('.warning-icon')).toBeInTheDocument()
     expectStructuredRequiredFields(canvasElement, [{ section: 'Data Series', field: 'Exactly 1 Data Series' }])
-    await assertAlertNavigates(canvasElement, 'Data Series', 'Exactly 1 Data Series', 'data-series')
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Exactly 1 Data Series', 'data-series')
     expect(canvasElement).toHaveTextContent('Select exactly one data series for a deviation bar chart.')
+  }
+}
+
+export const PairedBarCompletesMissingSeries: Story = {
+  args: {
+    config: { ...pairedBarConfig, series: [], xAxis: { ...pairedBarConfig.xAxis, dataKey: '' } },
+    isEditor: true
+  },
+  play: async context => {
+    const { canvasElement } = context
+    const canvas = within(canvasElement)
+    await waitForEditor(canvas)
+    await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
+    expectStructuredRequiredFields(canvasElement, [
+      { section: 'Data Series', field: 'Exactly 2 Data Series' },
+      { section: 'Date/Category Axis', field: 'Data Key' }
+    ])
+
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Exactly 2 Data Series', 'data-series')
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: /^Add Data Series/ }), 'Male')
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: /^Data Key/ }), pairedBarConfig.xAxis.dataKey)
+    await waitFor(() =>
+      expectStructuredRequiredFields(canvasElement, [{ section: 'Data Series', field: 'Exactly 2 Data Series' }])
+    )
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Exactly 2 Data Series', 'data-series')
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: /^Add Data Series/ }), 'Female')
+    await waitForAbsence('.chart-required-fields-alerts', canvasElement)
+    await assertVisualizationRendered(canvasElement)
+  }
+}
+
+export const DeviationBarCompletesMissingSeries: Story = {
+  args: {
+    config: {
+      ...deviationBarConfig,
+      dataUrl: '',
+      data: deviationData,
+      series: [],
+      xAxis: { ...deviationBarConfig.xAxis, dataKey: '' }
+    },
+    isEditor: true
+  },
+  play: async context => {
+    const { canvasElement } = context
+    const canvas = within(canvasElement)
+    await waitForEditor(canvas)
+    await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
+    expectStructuredRequiredFields(canvasElement, [
+      { section: 'Data Series', field: 'Exactly 1 Data Series' },
+      { section: 'Date/Category Axis', field: 'Data Key' }
+    ])
+
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Exactly 1 Data Series', 'data-series')
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: /^Add Data Series/ }), 'Radius')
+    await waitFor(() =>
+      expectStructuredRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
+    )
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
   }
 }
 
@@ -393,7 +455,8 @@ export const ForestPlotRequiredFields: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForEditor(within(canvasElement))
     await waitForPresence('.alert-info', canvasElement)
 
@@ -407,36 +470,36 @@ export const ForestPlotRequiredFields: Story = {
       { section: 'Forest Plot Settings', field: 'Upper CI Column' }
     ])
 
-    await assertAlertNavigates(
-      canvasElement,
+    await assertRequiredFieldNavigation(
+      context,
       'Forest Plot Settings',
       'Study Column',
       'forest-study',
       'forest-plot-settings'
     )
-    await assertAlertNavigates(
-      canvasElement,
+    await assertRequiredFieldNavigation(
+      context,
       'Forest Plot Settings',
       'Forest Plot Type',
       'forest-type',
       'forest-plot-settings'
     )
-    await assertAlertNavigates(
-      canvasElement,
+    await assertRequiredFieldNavigation(
+      context,
       'Forest Plot Settings',
       'Point Estimate Column',
       'forest-estimate',
       'forest-plot-settings'
     )
-    await assertAlertNavigates(
-      canvasElement,
+    await assertRequiredFieldNavigation(
+      context,
       'Forest Plot Settings',
       'Lower CI Column',
       'forest-lower',
       'forest-plot-settings'
     )
-    await assertAlertNavigates(
-      canvasElement,
+    await assertRequiredFieldNavigation(
+      context,
       'Forest Plot Settings',
       'Upper CI Column',
       'forest-upper',
@@ -453,7 +516,8 @@ export const SankeyRequiredColumns: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForEditor(within(canvasElement))
     await waitForPresence('.alert-info', canvasElement)
 
@@ -465,9 +529,9 @@ export const SankeyRequiredColumns: Story = {
       { section: 'Sankey', field: 'Value Column' }
     ])
 
-    await assertAlertNavigates(canvasElement, 'Sankey', 'Source Column', 'sankey-source', 'sankey-columns')
-    await assertAlertNavigates(canvasElement, 'Sankey', 'Target Column', 'sankey-target', 'sankey-columns')
-    await assertAlertNavigates(canvasElement, 'Sankey', 'Value Column', 'sankey-value', 'sankey-columns')
+    await assertRequiredFieldNavigation(context, 'Sankey', 'Source Column', 'sankey-source', 'sankey-columns')
+    await assertRequiredFieldNavigation(context, 'Sankey', 'Target Column', 'sankey-target', 'sankey-columns')
+    await assertRequiredFieldNavigation(context, 'Sankey', 'Value Column', 'sankey-value', 'sankey-columns')
   }
 }
 
@@ -537,7 +601,8 @@ export const NetworkRequiredFields: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForEditor(within(canvasElement))
     await waitForPresence('.alert-info', canvasElement)
 
@@ -548,8 +613,8 @@ export const NetworkRequiredFields: Story = {
       { section: 'Network', field: 'Target Column' }
     ])
 
-    await assertAlertNavigates(canvasElement, 'Network', 'Source Column', 'network-source', 'network-columns')
-    await assertAlertNavigates(canvasElement, 'Network', 'Target Column', 'network-target', 'network-columns')
+    await assertRequiredFieldNavigation(context, 'Network', 'Source Column', 'network-source', 'network-columns')
+    await assertRequiredFieldNavigation(context, 'Network', 'Target Column', 'network-target', 'network-columns')
 
     await performAndAssert(
       'Completing the Network mappings clears the guidance and renders the graph',
@@ -594,7 +659,8 @@ export const DendrogramRequiredFields: Story = {
     },
     isEditor: true
   },
-  play: async ({ canvasElement }) => {
+  play: async context => {
+    const { canvasElement } = context
     await waitForEditor(within(canvasElement))
     await waitForPresence('.alert-info', canvasElement)
 
@@ -606,9 +672,15 @@ export const DendrogramRequiredFields: Story = {
     ])
     expect(canvasElement.querySelector('.dendrogram-chart')).toBeNull()
 
-    await assertAlertNavigates(canvasElement, 'Dendrogram', 'Node ID Column', 'dendrogram-node', 'dendrogram-columns')
-    await assertAlertNavigates(
-      canvasElement,
+    await assertRequiredFieldNavigation(
+      context,
+      'Dendrogram',
+      'Node ID Column',
+      'dendrogram-node',
+      'dendrogram-columns'
+    )
+    await assertRequiredFieldNavigation(
+      context,
       'Dendrogram',
       'Parent ID Column',
       'dendrogram-parent',

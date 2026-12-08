@@ -73,3 +73,4 @@ Q4,West,22
   workflow.
 - Console-error monitoring is intentionally out of scope for this regression.
 - Automated story: `packages/editor/src/_stories/AREA-002.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

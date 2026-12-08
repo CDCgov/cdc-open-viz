@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  openAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -21,7 +22,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Source,Target,People
@@ -141,21 +141,6 @@ const expectRequiredFields = (root: HTMLElement, fields: string[]) => {
   })
 }
 
-const assertAlertNavigation = async (canvas: Canvas, root: HTMLElement, field: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open Sankey and focus ${field}` })
-  const control = canvas.getByLabelText(field)
-  const sankeyAccordion = canvas.getByRole('button', { name: /^Sankey/ })
-  await performAndAssert(
-    `${field} guidance opens Sankey and focuses its control`,
-    () => ({
-      expanded: sankeyAccordion.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
-
 const tooltipText = (element: Element) => {
   const body = new DOMParser().parseFromString(element.getAttribute('data-tooltip-html') || '', 'text/html').body
   return normalize(body.textContent)
@@ -256,9 +241,7 @@ export const SANKEY001: Story = {
 
     expectRequiredFields(canvasElement, ['Source Column', 'Target Column', 'Value Column'])
     expect(diagram(canvasElement)).toBeNull()
-    await assertAlertNavigation(canvas, canvasElement, 'Source Column', user)
-    await assertAlertNavigation(canvas, canvasElement, 'Target Column', user)
-    await assertAlertNavigation(canvas, canvasElement, 'Value Column', user)
+    await openAccordion(canvas, '^Sankey$')
 
     const source = canvas.getByLabelText('Source Column') as HTMLSelectElement
     await waitForOptionsToPopulate(source)

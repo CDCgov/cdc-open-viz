@@ -55,7 +55,7 @@ The deliberately different Cases and Rate scales make the right-axis assignment 
 ## Final Acceptance Criteria
 
 - The empty-editor workflow preserves every fixture heading and row and all Data Designer choices.
-- Required-field actions expose and focus Add Data Series and Data Key before the chart is allowed to render.
+- Required-field alerts identify Add Data Series and Data Key before the chart is allowed to render.
 - Cases alone renders four bars; Cases plus Rate initially renders eight bars.
 - Rate can move through Line, Medium Dashed, Bar, and restored Line states with the expected renderer layers.
 - Assigning Rate Right creates the labeled secondary axis; Bar resets it Left and removes that axis.
@@ -80,3 +80,4 @@ The deliberately different Cases and Rate scales make the right-axis assignment 
   role/DOM fallback pending a product fix.
 - No production-code change is authorized by this script.
 - Automated story: `packages/editor/src/_stories/COMBO-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

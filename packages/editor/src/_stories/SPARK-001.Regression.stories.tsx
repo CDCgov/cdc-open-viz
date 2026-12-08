@@ -65,21 +65,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
   })
 }
 
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const canvas = within(root)
-  const action = canvas.getByRole('button', { name: `Open ${section} and focus ${field}` })
-
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement?.getAttribute('data-required-field-control')
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused === target
-  )
-}
-
 const requiredAlertText = (root: HTMLElement) =>
   getRequiredAlerts(root)
     .map(alert => normalize(alert.textContent))
@@ -136,10 +121,6 @@ export const SPARK001: Story = {
       ])
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-      // Both alerts provide accessible navigation to their required controls.
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
-
       // Follow the documented order: convert to Spark Line before adding the series.
       await openSection(canvas, canvasElement, 'General')
       const chartType = canvas.getByRole('combobox', { name: /^Chart Type/ }) as HTMLSelectElement
@@ -158,7 +139,7 @@ export const SPARK001: Story = {
       await replaceText(user, canvas.getByRole('textbox', { name: /^Title/ }), 'Outreach Trend')
 
       // Add the series only after conversion; Data Key remains the sole requirement.
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+      await openSection(canvas, canvasElement, 'Data Series')
       const dataSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataSeries)
       await performAndAssert(
@@ -178,7 +159,7 @@ export const SPARK001: Story = {
       expectRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
 
       // Configure the date axis in its visible top-to-bottom order.
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+      await openSection(canvas, canvasElement, 'Date/Category Axis')
       const scalingType = canvas.getByRole('combobox', { name: /^Data Scaling Type/ }) as HTMLSelectElement
       await performAndAssert(
         'Date scaling reveals date-format controls',

@@ -67,3 +67,4 @@ Every numeric value is unique, so each bar, value label, and tooltip can be iden
 - Bar Borders, palette reversal, and series removal are intentionally excluded because their current behavior is coupled, unreliable, or surprising.
 - Regular/stacked Bar permutations, ranking, filters, tables, patterns, brush, annotations, and downloads remain outside this focused workflow.
 - Automated story: `packages/editor/src/_stories/PAIRED-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

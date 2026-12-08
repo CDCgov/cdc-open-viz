@@ -61,27 +61,6 @@ const expectRequiredFields = (
   })
 }
 
-const assertAlertNavigation = async (
-  canvasElement: HTMLElement,
-  section: string,
-  field: string,
-  target: string,
-  user: ReturnType<typeof userEvent.setup>
-) => {
-  const canvas = within(canvasElement)
-  const action = canvas.getByRole('button', { name: `Open ${section} and focus ${field}` })
-
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: canvasElement.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: canvasElement.ownerDocument.activeElement?.getAttribute('data-required-field-control')
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused === target
-  )
-}
-
 const getPiePaths = (canvasElement: HTMLElement) =>
   getPieSegments(canvasElement)
     .map(segment => segment.querySelector<SVGPathElement>('path')?.getAttribute('d'))
@@ -162,8 +141,8 @@ export const PIE001: Story = {
       ])
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-      // Follow the required-field guidance and complete Data Column first.
-      await assertAlertNavigation(canvasElement, 'Data Format', 'Data Column', 'pie-data-column', user)
+      // Complete Data Column first.
+      await openAccordion(canvas, 'Data Format')
       const dataColumn = canvas.getByRole('combobox', { name: /^Data Column/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataColumn)
       expect(Array.from(dataColumn.options).map(option => option.value)).toEqual(
@@ -185,7 +164,7 @@ export const PIE001: Story = {
       expectRequiredFields(canvasElement, [{ section: 'Segments', field: 'Segment Labels' }])
 
       // Complete Segment Labels; the final required selection must produce the Pie.
-      await assertAlertNavigation(canvasElement, 'Segments', 'Segment Labels', 'pie-segments', user)
+      await openAccordion(canvas, 'Segments')
       const segmentLabels = canvas.getByRole('combobox', { name: /^Segment Labels/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(segmentLabels)
       await performAndAssert(

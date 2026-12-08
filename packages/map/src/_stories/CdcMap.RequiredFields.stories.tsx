@@ -18,7 +18,7 @@ incompleteDataMap.columns.geo.name = ''
 incompleteDataMap.columns.primary.name = ''
 
 const meta: Meta<typeof CdcMap> = {
-  title: 'Components/Templates/Map/Required Fields',
+  title: 'Regression Tests/Shared/Required Fields/Map',
   component: CdcMap,
   parameters: { layout: 'fullscreen' }
 }

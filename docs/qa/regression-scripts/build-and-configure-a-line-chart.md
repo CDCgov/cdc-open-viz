@@ -77,3 +77,4 @@ Goal is continuous. Observed has one two-point segment and two isolated values, 
 - Isolated-point sizing is intentionally excluded because disabling emphasis does not currently match ordinary point size.
 - Special/preliminary lines, filters, labels, confidence intervals, and Line Race remain outside this focused workflow.
 - Automated story: `packages/editor/src/_stories/LINE-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

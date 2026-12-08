@@ -93,25 +93,6 @@ const expectRequiredFields = (root: HTMLElement) => {
   })
 }
 
-const assertRequiredNavigation = async (
-  root: HTMLElement,
-  section: string,
-  field: string,
-  target: string,
-  user: User
-) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  await performAndAssert(
-    `${field} guidance opens and focuses ${section}`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement?.getAttribute('data-required-field-control')
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused === target
-  )
-}
-
 const linePaths = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<SVGPathElement>('g.line-chart-group path.visx-linepath'))
 
@@ -285,10 +266,8 @@ export const LINE001: Story = {
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement)
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-    await assertRequiredNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-    await assertRequiredNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
 
-    await assertRequiredNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+    await openSection(canvas, canvasElement, 'Data Series')
     const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addSeries)
     await performAndAssert(
@@ -309,7 +288,7 @@ export const LINE001: Story = {
       expect(seriesHeading, `Expected retained ${series} series`).toBeVisible()
     }
 
-    await assertRequiredNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+    await openSection(canvas, canvasElement, 'Date/Category Axis')
     const axisPanel = within(sectionPanel(canvasElement, 'Date/Category Axis'))
     const scalingType = axisPanel.getByRole('combobox', { name: /^Data Scaling Type/ }) as HTMLSelectElement
     await user.selectOptions(scalingType, 'date-time')

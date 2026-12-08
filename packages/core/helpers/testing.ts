@@ -1,4 +1,4 @@
-import { expect, userEvent } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import { waitFor } from '@testing-library/react'
 
 /**
@@ -230,6 +230,28 @@ export const openAccordion = async (canvas: any, sectionName: string) => {
   await waitForWithDelay(() => {
     const accordionContent = accordion!.closest('.accordion-item, .accordion-section, [class*="accordion"]')
     expect(accordionContent).toBeTruthy()
+  })
+}
+
+export const assertRequiredFieldNavigation = async (
+  { canvasElement, step }: { canvasElement: HTMLElement; step: Parameters<typeof createPacedStoryAction>[0] },
+  section: string,
+  field: string,
+  target: string,
+  sectionTarget = target
+) => {
+  const link = within(canvasElement).getByRole('button', { name: `Open ${section} and focus ${field}` })
+  const interact = createPacedStoryAction(step)
+  await interact(`Open ${section} and focus ${field}`, link, async () => {
+    await userEvent.click(link)
+    await waitFor(() => {
+      expect(canvasElement.querySelector('.editor-panel__toggle.collapsed')).not.toBeInTheDocument()
+      expect(canvasElement.querySelector(`[data-required-field-section="${sectionTarget}"]`)).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      )
+      expect(canvasElement.querySelector(`[data-required-field-control="${target}"]`)).toHaveFocus()
+    }, { timeout: WAIT_FOR_TIMEOUT_MS })
   })
 }
 

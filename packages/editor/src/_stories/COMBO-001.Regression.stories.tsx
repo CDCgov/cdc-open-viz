@@ -82,21 +82,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
   })
 }
 
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-  await performAndAssert(
-    `${field} guidance opens and focuses ${section}`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
-
 const chartBody = (root: HTMLElement) => {
   const body = root.querySelector<HTMLElement>('.cove-visualization__body')
   expect(body, 'Expected rendered Combo Chart body').toBeTruthy()
@@ -316,7 +301,7 @@ export const COMBO001: Story = {
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-    await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+    await openSection(canvas, canvasElement, 'Data Series')
     const addCases = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addCases)
     await performAndAssert(
@@ -334,7 +319,7 @@ export const COMBO001: Story = {
         after.chart === null
     )
 
-    await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+    await openSection(canvas, canvasElement, 'Date/Category Axis')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
     await performAndAssert(

@@ -52,7 +52,7 @@ adjacency, and equal stack endpoints observable without relying on DOM order.
 
 ## Final Acceptance Criteria
 
-- The direct stacked-horizontal chooser, exact import, Data Designer, and required-field navigation complete in one editor session.
+- The direct stacked-horizontal chooser, exact import, Data Designer, and required-field setup complete in one editor session.
 - Six tooltip-identified segments form three finite horizontal stacks with proportional widths, adjacency, and equal 100-total endpoints.
 - On-bar values, numeric-axis visibility/max, and Bar Space produce specific rendered changes without losing stack semantics.
 - Tooltip, legend, and data-table output retain exact source identities and values.
@@ -73,3 +73,4 @@ adjacency, and equal stack endpoints observable without relying on DOM order.
 - Negative stacks, Bar Race, lollipop, patterns, confidence intervals, filters, and exhaustive shared panels are outside this regression.
 - No production-code change is authorized by this script.
 - Automated story: `packages/editor/src/_stories/HBAR-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

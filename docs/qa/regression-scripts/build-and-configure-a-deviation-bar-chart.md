@@ -88,4 +88,5 @@ sign handling. The equality row protects the zero-width edge case.
 - Exhaustive shared Bar, axis, legend, table, and filter behavior remains owned by focused stories.
 - No production-code change is authorized by this script.
 - Automated story: `packages/editor/src/_stories/DEVIATION-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
 - Shared Legend story: `packages/editor/src/_stories/SharedChartLegend.Regression.stories.tsx`

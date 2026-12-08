@@ -70,3 +70,4 @@ Ineligible 20, and Enrolled 60.
 
 - Narrow-viewport, invalid-row, palette, data-table, annotation, and generic Chart-panel coverage remain outside this focused workflow.
 - Automated story: `packages/editor/src/_stories/SANKEY-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

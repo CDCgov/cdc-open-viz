@@ -93,25 +93,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
   })
 }
 
-const assertRequiredNavigation = async (
-  root: HTMLElement,
-  section: string,
-  field: string,
-  target: string,
-  user: User
-) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  await performAndAssert(
-    `${field} guidance opens and focuses ${section}`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement?.getAttribute('data-required-field-control')
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused === target
-  )
-}
-
 const replaceText = async (user: User, control: HTMLElement, value: string) => {
   await user.clear(control)
   if (value) await user.type(control, value)
@@ -152,8 +133,6 @@ export const BUMP001: Story = {
       { section: 'Date/Category Axis', field: 'Data Key' }
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-    await assertRequiredNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-    await assertRequiredNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
 
     await openSection(canvas, canvasElement, 'General')
     const chartType = canvas.getByRole('combobox', { name: /^Chart Type/ }) as HTMLSelectElement

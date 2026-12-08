@@ -97,7 +97,7 @@ broken generic Chart controls. Keep them in the manual inventory until separate 
 
 The `BUMP001` story currently proves these working behaviors in one empty-editor session:
 
-- exact identities and navigation for both required-field alerts; after Alpha is added only Data Key remains, and
+- exact identities and accessible actions for both required-field alerts; after Alpha is added only Data Key remains, and
   Alpha, Beta, and Gamma are all retained;
 - all twelve expected series/date/rank identities, finite non-null coordinates, matching rank labels, rank-one above
   rank-three placement, and a stable Alpha/2024-01-01 tooltip target;
@@ -141,6 +141,7 @@ the editor controls and hide/show restoration.
 - The integrated workflow covers representative Bump settings.
 - Breaking assertions were removed at human direction; no production fix is authorized by this script.
 - Automated story: `packages/editor/src/_stories/BUMP-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
 - Shared Markup Variables story: `packages/editor/src/_stories/SharedChartMarkupVariables.Regression.stories.tsx`
 - Shared Advanced Editor story: `packages/editor/src/_stories/SharedChartAdvancedEditor.Regression.stories.tsx`
 - Shared Legend story: `packages/editor/src/_stories/SharedChartLegend.Regression.stories.tsx`
