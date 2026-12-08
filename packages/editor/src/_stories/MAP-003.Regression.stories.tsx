@@ -3,7 +3,7 @@ import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/tes
 import {
   assertVisualizationRendered,
   openEditorAccordion,
-  performAndAssert,
+  createSteppedAssertion,
   waitForAbsence,
   waitForOptionsToPopulate,
   waitForPresence
@@ -122,9 +122,10 @@ const setNumberInput = (input: HTMLInputElement, value: string) => {
 export const MAP003: Story = {
   name: 'World Numeric Map Regressions',
   args: { config: {} },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const check = createSteppedAssertion(step)
     const originalFetch = window.fetch
     const originalOpen = window.open
     const originalConsoleError = console.error
@@ -153,41 +154,53 @@ export const MAP003: Story = {
     window.addEventListener('unhandledrejection', recordUnhandledRejection)
 
     try {
-      await chooseVisualizationForImport(canvas, user, 'World')
-      await user.click(await canvas.findByText('Load from URL'))
+      await step('Load the world data by URL and verify the preview columns', async () => {
+        await chooseVisualizationForImport(canvas, user, 'World')
+        await user.click(await canvas.findByText('Load from URL'))
 
-      const urlInput = await canvas.findByLabelText('Load data from external URL')
-      await user.type(urlInput, WORLD_DATA_URL)
-      const keepUrl = canvas.getByLabelText(/Always load from URL/)
-      expect(keepUrl).not.toBeChecked()
-      await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
+        const urlInput = await canvas.findByLabelText('Load data from external URL')
+        await user.type(urlInput, WORLD_DATA_URL)
+        const keepUrl = canvas.getByLabelText(/Always load from URL/)
+        expect(keepUrl).not.toBeChecked()
+        await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
 
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
-      expect(fixtureFetches).toEqual([`/${WORLD_DATA_URL}`])
-      const previewHeadings = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table th[title]')).map(
-        heading => heading.getAttribute('title')
-      )
-      expect(previewHeadings).toEqual(['Country', 'Rate', 'URL', 'Category'])
-      expect(canvas.getByText('Page 1 of 10')).toBeVisible()
-      expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(25)
+        expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
+        expect(fixtureFetches).toEqual([`/${WORLD_DATA_URL}`])
+        const previewHeadings = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('table.data-table th[title]')
+        ).map(heading => heading.getAttribute('title'))
+        expect(previewHeadings).toEqual(['Country', 'Rate', 'URL', 'Category'])
+      })
+
+      await step('Verify that preview page 1 shows 25 rows', async () => {
+        expect(canvas.getByText('Page 1 of 10')).toBeVisible()
+        expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(25)
+      })
       for (let page = 2; page <= 10; page += 1) {
-        await user.click(canvas.getByTitle('Next Page'))
-        await expect(canvas.findByText(`Page ${page} of 10`)).resolves.toBeVisible()
-        expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(page === 10 ? 23 : 25)
+        const rowCount = page === 10 ? 23 : 25
+        await step(`Open preview page ${page} and verify it shows ${rowCount} rows`, async () => {
+          await user.click(canvas.getByTitle('Next Page'))
+          await expect(canvas.findByText(`Page ${page} of 10`)).resolves.toBeVisible()
+          expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(rowCount)
+        })
       }
 
-      const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(verticalButton)
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
+      await step('Configure the imported data and verify the world map uses numeric values', async () => {
+        const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
+        await user.click(verticalButton)
+        await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
 
-      await configureImportedVisualization(canvas, user)
-      const typeAccordion = await openEditorAccordion(canvasElement, 'Type')
-      expect(within(typeAccordion).getByRole('button', { name: /^World/ })).toHaveClass('active')
-      const mapType = within(typeAccordion)
-        .getAllByLabelText(/Map Type/, { selector: 'select' })
-        .find(select => Array.from((select as HTMLSelectElement).options).some(option => option.value === 'navigation'))
-      expect(mapType).toHaveValue('data')
-      expect(within(typeAccordion).getByRole('radio', { name: /Numeric\/Quantitative/ })).toBeChecked()
+        await configureImportedVisualization(canvas, user)
+        const typeAccordion = await openEditorAccordion(canvasElement, 'Type')
+        expect(within(typeAccordion).getByRole('button', { name: /^World/ })).toHaveClass('active')
+        const mapType = within(typeAccordion)
+          .getAllByLabelText(/Map Type/, { selector: 'select' })
+          .find(select =>
+            Array.from((select as HTMLSelectElement).options).some(option => option.value === 'navigation')
+          )
+        expect(mapType).toHaveValue('data')
+        expect(within(typeAccordion).getByRole('radio', { name: /Numeric\/Quantitative/ })).toBeChecked()
+      })
 
       let columnsAccordion = await openEditorAccordion(canvasElement, 'Columns')
       const geographySelect = columnsAccordion.querySelector<HTMLSelectElement>(
@@ -203,8 +216,8 @@ export const MAP003: Story = {
       )!
       expect(dataSelect).toBeTruthy()
       await waitForOptionsToPopulate(dataSelect)
-      await performAndAssert(
-        'Rate renders the five-class world map',
+      await check(
+        'Map Rate and verify that the world legend has five classes',
         () => getLegendText(canvasElement),
         async () => user.selectOptions(dataSelect, 'Rate'),
         (_before, after) => after.length === 5
@@ -227,13 +240,13 @@ export const MAP003: Story = {
       if (dataSection.getAttribute('aria-expanded') !== 'true') await user.click(dataSection)
       const dataPanel = dataSection.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
       const roundInput = within(dataPanel).getByLabelText('Round') as HTMLInputElement
-      await performAndAssert(
+      await check(
         'Round one renders exact decimal ranges and value',
         () => ({ labels: getLegendText(canvasElement), tooltip: getCountryTooltipHtml(canvasElement, 'AFG') }),
         async () => setNumberInput(roundInput, '1'),
         (_before, after) => matchesLegendRanges(after.labels, ROUND_ONE_LABELS) && after.tooltip.includes('Rate: 10.0')
       )
-      await performAndAssert(
+      await check(
         'Round zero restores exact integer ranges and value',
         () => ({ labels: getLegendText(canvasElement), tooltip: getCountryTooltipHtml(canvasElement, 'AFG') }),
         async () => setNumberInput(roundInput, '0'),
@@ -244,7 +257,7 @@ export const MAP003: Story = {
       )
       const commaCheckbox = getCheckbox(dataPanel, 'Add Commas to Numbers')
       expect(commaCheckbox).not.toBeChecked()
-      await performAndAssert(
+      await check(
         'Comma formatting preserves the fixture value',
         () => getCountryTooltipHtml(canvasElement, 'AFG'),
         async () => user.click(commaCheckbox),
@@ -262,7 +275,7 @@ export const MAP003: Story = {
       await waitForOptionsToPopulate(specialValue)
       await user.selectOptions(specialValue, 'Category 5')
       const specialLabel = within(specialItem).getByLabelText('Label')
-      await performAndAssert(
+      await check(
         'Special class label renders in the gradient legend',
         () => canvasElement.querySelector('[aria-label="Map Legend"]')?.textContent || '',
         async () => user.type(specialLabel, 'Special Category 5'),
@@ -282,7 +295,7 @@ export const MAP003: Story = {
       await waitForOptionsToPopulate(additionalSelect)
       await user.selectOptions(additionalSelect, 'Category')
       const additionalLabel = within(additionalItem).getByLabelText('Label')
-      await performAndAssert(
+      await check(
         'Additional Category label updates the column editor',
         () => within(columnsAccordion).queryByRole('button', { name: 'Category' })?.textContent || '',
         async () => {
@@ -299,7 +312,7 @@ export const MAP003: Story = {
       expect(getCountryTooltipHtml(canvasElement, 'AFG')).toContain('Category: Category 1')
       expect(getCountryTooltipHtml(canvasElement, 'CIV')).toContain('Category: Special Category 5')
       const afghanistan = getCountryGroup(canvasElement, 'AFG')
-      await performAndAssert(
+      await check(
         'Afghanistan hover exposes geography, rate, and additional column',
         () => getVisibleTooltip(canvasElement)?.textContent || '',
         async () => user.hover(afghanistan),
@@ -308,7 +321,7 @@ export const MAP003: Story = {
       )
       await user.unhover(afghanistan)
       const coteDIvoire = getCountryGroup(canvasElement, 'CIV')
-      await performAndAssert(
+      await check(
         "Côte d'Ivoire hover exposes the accented geography and additional column",
         () => getVisibleTooltip(canvasElement)?.textContent || '',
         async () => user.hover(coteDIvoire),
@@ -373,11 +386,13 @@ export const MAP003: Story = {
       expect(currentMapLinks).not.toBeChecked()
       const detailDisplay = getSelectByLabel(currentInteractivityAccordion, 'Detail displays on')
       await user.selectOptions(detailDisplay, 'click')
-      await user.click(getCountryGroup(canvasElement, 'ARG'))
-      const modal = await waitForPresence('.modal-content', canvasElement)
-      expect(modal).toHaveTextContent('Argentina')
-      expect(modal).toHaveTextContent('Rate: 23')
-      expect(modal).toHaveTextContent('Category: Special Category 5')
+      await step('Click Argentina and verify its rate and category in the details dialog', async () => {
+        await user.click(getCountryGroup(canvasElement, 'ARG'))
+        const modal = await waitForPresence('.modal-content', canvasElement)
+        expect(modal).toHaveTextContent('Argentina')
+        expect(modal).toHaveTextContent('Rate: 23')
+        expect(modal).toHaveTextContent('Category: Special Category 5')
+      })
       await user.click(canvasElement.querySelector<HTMLElement>('.modal-close')!)
       await waitForAbsence('.modal-content', canvasElement)
       expect(openMock).toHaveBeenCalledTimes(1)
@@ -386,7 +401,7 @@ export const MAP003: Story = {
       expect(canvasElement.querySelector('.modal-content')).not.toBeInTheDocument()
       expect(openMock).toHaveBeenCalledTimes(1)
       await user.unhover(getCountryGroup(canvasElement, 'ARG'))
-      await performAndAssert(
+      await check(
         'Restored hover renders current Argentina details',
         () => getVisibleTooltip(canvasElement)?.textContent || '',
         async () => user.hover(getCountryGroup(canvasElement, 'ARG')),
@@ -397,7 +412,7 @@ export const MAP003: Story = {
 
       const visualAccordion = await openEditorAccordion(canvasElement, 'Visual')
       const borderSelect = getSelectByLabel(visualAccordion, 'Geo Border Color')
-      await performAndAssert(
+      await check(
         'World boundaries change to white',
         () => ['ARG', 'CAN'].map(code => getComputedStyle(getCountryPath(canvasElement, code)).stroke),
         async () => user.selectOptions(borderSelect, 'sameAsBackground'),
@@ -415,7 +430,7 @@ export const MAP003: Story = {
       const reversePaletteCheckbox = visualAccordion.querySelector<HTMLInputElement>('input[name*="isReversed"]')!
       expect(reversePaletteCheckbox).toBeTruthy()
       expect(reversePaletteCheckbox).not.toBeChecked()
-      await performAndAssert(
+      await check(
         'Reversing the palette updates all numeric swatches and Canada',
         () => ({
           checked: reversePaletteCheckbox.checked,
@@ -434,7 +449,7 @@ export const MAP003: Story = {
       expect(isGray(getCountryFill(canvasElement, 'ARG'))).toBe(true)
       const opacityInput = within(visualAccordion).getByLabelText('Tooltip Opacity (%)') as HTMLInputElement
       setNumberInput(opacityInput, '60')
-      await performAndAssert(
+      await check(
         'Argentina tooltip renders at 60 percent opacity',
         () => {
           const tooltip = getVisibleTooltip(canvasElement)

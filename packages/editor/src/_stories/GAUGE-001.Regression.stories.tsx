@@ -4,7 +4,7 @@ import {
   assertVisualizationRendered,
   findEditorAccordionButton,
   openEditorAccordion,
-  performAndAssert,
+  createSteppedAssertion,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
@@ -57,9 +57,10 @@ export const GAUGE001: Story = {
       ...prepareRegressionCsv(CSV, 'gauge-regression.csv', false)
     }
   },
-  play: async ({ canvasElement, mount }) => {
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const check = createSteppedAssertion(step)
     const originalConsoleError = console.error
     const consoleErrors: string[] = []
     const unhandledRejections: unknown[] = []
@@ -99,8 +100,8 @@ export const GAUGE001: Story = {
       await openEditorAccordion(canvasElement, 'General')
       const chartType = canvas.getByLabelText(/Chart Type/) as HTMLSelectElement
       expect(chartType).toHaveValue('TP5 Gauge')
-      await performAndAssert(
-        'TP5 Gauge type changes rendered chart and restores',
+      await check(
+        'Switch to TP5 Waffle and verify it replaces the Gauge',
         () => ({
           gauge: !!canvasElement.querySelector('.cove-gauge-chart'),
           waffle: !!canvasElement.querySelector('.cove-waffle-chart')
@@ -118,8 +119,8 @@ export const GAUGE001: Story = {
       await waitFor(() =>
         expect(normalize(gaugeCallout.querySelector('.cdc-callout__heading')?.textContent)).toBe('Gauge Regression')
       )
-      await performAndAssert(
-        'Show title changes rendered heading',
+      await check(
+        'Turn off Show Title and verify that the heading disappears',
         () => !!gaugeCallout.querySelector('.cdc-callout__heading'),
         () => user.click(canvas.getByLabelText(/show title/i)),
         (before, after) => before && !after
@@ -138,8 +139,8 @@ export const GAUGE001: Story = {
         ['Sum', '60%']
       ] as const
       for (const [dataFunction, expectedValue] of numeratorFunctions) {
-        await performAndAssert(
-          `${dataFunction} calculates the exact Gauge numerator`,
+        await check(
+          `Apply ${dataFunction} and verify that the Gauge displays ${expectedValue}`,
           () => ({
             dataFunction: getDataSelect('dataFunction').value,
             value: primaryText(canvasElement)
@@ -150,14 +151,14 @@ export const GAUGE001: Story = {
       }
 
       await user.selectOptions(getDataSelect('dataFunction'), 'Mean (Average)')
-      await performAndAssert(
+      await check(
         'Previous data column calculates its exact mean',
         () => ({ column: getDataSelect('dataColumn').value, value: primaryText(canvasElement) }),
         () => user.selectOptions(getDataSelect('dataColumn'), 'Previous'),
         (before, after) =>
           before.column === 'Current' && before.value === '20%' && after.column === 'Previous' && after.value === '15%'
       )
-      await performAndAssert(
+      await check(
         'Current data column restores its exact mean',
         () => ({ column: getDataSelect('dataColumn').value, value: primaryText(canvasElement) }),
         () => user.selectOptions(getDataSelect('dataColumn'), 'Current'),
@@ -170,13 +171,13 @@ export const GAUGE001: Story = {
       const comparate = canvasElement.querySelector<HTMLInputElement>(
         'input[name="null-null-dataConditionalComparate"]'
       )!
-      await performAndAssert(
+      await check(
         'Text condition filters numerator',
         () => primaryText(canvasElement),
         () => replaceText(comparate, 'Total'),
         (before, after) => before !== after && after.includes('40')
       )
-      await performAndAssert(
+      await check(
         'Does Not Equal text condition excludes the matching row',
         () => ({
           operator: getDataSelect('dataConditionalOperator').value,
@@ -194,7 +195,7 @@ export const GAUGE001: Story = {
         ['>=', '20', '30%']
       ] as const
       for (const [operator, comparison, expectedValue] of numericConditions) {
-        await performAndAssert(
+        await check(
           `${operator} condition calculates the exact Gauge numerator`,
           () => ({
             operator: getDataSelect('dataConditionalOperator').value,
@@ -222,7 +223,7 @@ export const GAUGE001: Story = {
       )
 
       const staticDenom = canvasElement.querySelector<HTMLInputElement>('input[name="null-null-dataDenom"]')!
-      await performAndAssert(
+      await check(
         'Static denominator changes output',
         () => primaryText(canvasElement),
         () => replaceText(staticDenom, '200'),
@@ -275,7 +276,7 @@ export const GAUGE001: Story = {
       await waitFor(() =>
         expect(normalize(canvasElement.querySelector('.cove-trend-arrow__label')?.textContent)).toBe('Decreasing')
       )
-      await performAndAssert(
+      await check(
         'Numeric threshold hides the down arrow',
         () => Boolean(canvasElement.querySelector('.cove-trend-arrow')),
         () => replaceText(labeledInput(canvasElement, 'Threshold'), '10'),

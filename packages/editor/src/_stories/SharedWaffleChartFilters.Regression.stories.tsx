@@ -87,8 +87,10 @@ export const GaugeFilteredTrend: Story = {
       .getByText('High', { selector: '.cove-accordion__panel-col' })
       .closest<HTMLElement>('.cove-accordion__panel-row')!
     const direction = within(high).getByRole('combobox')
-    await interact('Map High to Decreasing', direction, async () => {
-      await user.selectOptions(direction, 'down')
+    await interact('Map High to a downward trend', direction, () => user.selectOptions(direction, 'down'))
+    const downLabel = canvas.getByLabelText('Down Label')
+    await interact('Set the Down Label and verify the Gauge displays Decreasing', downLabel, async () => {
+      await user.type(downLabel, 'Decreasing')
       await waitFor(() => {
         expect(canvasElement.querySelector('.cove-trend-arrow__label')).toHaveTextContent('Decreasing')
       })

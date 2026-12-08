@@ -334,6 +334,13 @@ Before considering tests complete:
 - **Fast in CI**: Automated tests run with 0ms delays
 - **Visual in UI**: Storybook shows 500ms delays for observation
 
+The Storybook **QA playback** toolbar can add a one-second pause after each labeled regression step. Choose **Slower**
+and click **Rerun** in the Interactions panel. The pause is skipped in automated tests.
+
+Use `step` for groups of actions that produce one observable result. When a story already uses `performAndAssert`,
+`createSteppedAssertion(step)` exposes the same action label and assertions in the Interactions panel. Give the step a
+name that identifies the action and the visible result, such as “Select Quarter and verify that four grouped bars render.”
+
 ## Summary
 
 Test the **visualization output**, not control state. When you interact with a control, verify what changed in the visualization (borders, classes, element presence, colors, text content). Use the shared testing helpers from `@cdc/core/helpers/testing` - they handle timing, polling, and async behavior. Organize tests with one accordion section per test story for clarity and maintainability.

@@ -39,23 +39,37 @@ export const MIN_ANIMATION_DELAY_MS = (() => {
   return 500
 })()
 
+export const waitForStoryPlayback = async (multiplier = 1, signal?: AbortSignal) => {
+  const delay = MIN_ANIMATION_DELAY_MS * multiplier
+  if (delay <= 0) return
+
+  signal?.throwIfAborted()
+  await new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, delay)
+    const abort = () => {
+      clearTimeout(timeout)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+  })
+}
+
+type StoryStep = (label: string, play: () => Promise<void>) => Promise<void> | void
+
 export type StorybookAction = (label: string, control: HTMLElement, action: () => Promise<void>) => Promise<void>
 
-export const createPacedStoryAction = (
-  step: (label: string, play: () => Promise<void>) => Promise<void> | void,
-  { delayMultiplier = 1 } = {}
-): StorybookAction => {
-  const delay = MIN_ANIMATION_DELAY_MS * delayMultiplier
+export const createPacedStoryAction = (step: StoryStep, { delayMultiplier = 1 } = {}): StorybookAction => {
   return async (label, control, action) => {
     await step(label, async () => {
-      if (delay > 0) {
+      if (MIN_ANIMATION_DELAY_MS * delayMultiplier > 0) {
         control.scrollIntoView({ block: 'center', inline: 'nearest' })
-        await new Promise(resolve => setTimeout(resolve, delay))
+        await waitForStoryPlayback(delayMultiplier)
       }
       await action()
-      if (delay > 0) {
-        await new Promise(resolve => setTimeout(resolve, delay * 2))
-      }
+      await waitForStoryPlayback(delayMultiplier * 2)
     })
   }
 }
@@ -128,6 +142,12 @@ export const performAndAssert = async <T extends unknown>(
     if (extraAssert) extraAssert(after)
   })
 }
+
+export const createSteppedAssertion =
+  (step: StoryStep) =>
+  async <T>(...args: Parameters<typeof performAndAssert<T>>) => {
+    await step(args[0], () => performAndAssert(...args))
+  }
 
 // ============================================================================
 // ELEMENT WAITING UTILITIES

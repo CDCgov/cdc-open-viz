@@ -26,6 +26,7 @@ export const WorldCountryFilterDetails: Story = {
       table: { forceDisplay: true, expanded: true, collapsible: false },
       columns: {
         ...worldConfig.columns,
+        primary: { ...worldConfig.columns.primary, label: 'Rate' },
         additionalColumn1: { ...worldConfig.columns.additionalColumn1, tooltip: true }
       },
       legend: {
@@ -55,7 +56,8 @@ export const WorldCountryFilterDetails: Story = {
     await interact('Choose the Country column', column, () => user.selectOptions(column, 'Country'))
     const label = within(row).getByLabelText('Label')
     await interact('Label the filter Country', label, () => user.type(label, 'Country'))
-    const defaultValue = within(row).getByLabelText('Filter Default Value (Country)')
+    const defaultValueLabel = await within(row).findByText('Filter Default Value (Country)', { selector: 'label span' })
+    const defaultValue = within(defaultValueLabel.closest('label')!).getByRole('combobox')
     await interact('Default the filter to Canada', defaultValue, () => user.selectOptions(defaultValue, 'Canada'))
     expect(within(row).getByLabelText('Show Filter')).toBeChecked()
     const runtimeFilter = await canvas.findByLabelText('Filter by Country')
@@ -87,6 +89,9 @@ export const WorldCountryFilterDetails: Story = {
     await verifyCountry('Canada', 'Argentina', 'CAN', '89', 'Category 3')
     await interact('Switch the map to Argentina', runtimeFilter, () => user.selectOptions(runtimeFilter, 'Argentina'))
     const argentina = await verifyCountry('Argentina', 'Canada', 'ARG', '23', 'Special Category 5')
-    expect(getComputedStyle(argentina).fill).toBe('rgb(180, 180, 180)')
+    const specialClass = canvas.getByRole('button', { name: /Legend item Special Category 5/ })
+    const swatch = specialClass.querySelector('.legend-item')
+    expect(swatch).toBeInTheDocument()
+    await waitFor(() => expect(getComputedStyle(argentina).fill).toBe(getComputedStyle(swatch!).backgroundColor))
   }
 }

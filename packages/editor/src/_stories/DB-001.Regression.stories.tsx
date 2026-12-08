@@ -4,7 +4,7 @@ import {
   assertVisualizationRendered,
   findEditorAccordionButton,
   openEditorAccordion,
-  performAndAssert,
+  createSteppedAssertion,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
@@ -54,9 +54,10 @@ export const DB001: Story = {
       ...prepareRegressionCsv(CSV, 'data-bite-regression.csv', false)
     }
   },
-  play: async ({ canvasElement, mount }) => {
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const check = createSteppedAssertion(step)
     const originalConsoleError = console.error
     const consoleErrors: string[] = []
     const unhandledRejections: unknown[] = []
@@ -97,8 +98,8 @@ export const DB001: Story = {
       expect(style).toHaveValue('tp5')
       await replaceText(canvas.getByLabelText('Title'), 'Data Bite Regression')
       expect(await canvas.findByText('Data Bite Regression')).toBeVisible()
-      await performAndAssert(
-        'Show Title changes rendered title',
+      await check(
+        'Turn off Show Title and verify that the heading disappears',
         () => Boolean(canvas.queryByText('Data Bite Regression')),
         () => user.click(canvas.getByLabelText('Show Title')),
         (before, after) => before && !after
@@ -128,8 +129,8 @@ export const DB001: Story = {
       )
       for (const option of functionOptions) expect(option.label).toBe(option.value)
       for (const [dataFunctionName, dataColumnName, expectedMetric] of aggregateExpectations) {
-        await performAndAssert(
-          `${dataFunctionName} calculates selected numeric values`,
+        await check(
+          `Apply ${dataFunctionName} to ${dataColumnName} and verify the result is ${expectedMetric}`,
           () => ({
             selectedColumn: dataColumn.value,
             selectedFunction: dataFunction.value,
@@ -177,7 +178,7 @@ export const DB001: Story = {
         expect(normalize(canvasElement.querySelector('.cove-trend-arrow__label')?.textContent)).toBe('Decreasing')
       )
       const threshold = canvas.getByLabelText(/Threshold/) as HTMLInputElement
-      await performAndAssert(
+      await check(
         'Numeric threshold hides the down arrow',
         () => Boolean(canvasElement.querySelector('.cove-trend-arrow')),
         () => replaceText(threshold, '1000'),

@@ -4,7 +4,7 @@ import {
   assertVisualizationRendered,
   findEditorAccordionButton,
   openEditorAccordion,
-  performAndAssert,
+  createSteppedAssertion,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
@@ -40,9 +40,10 @@ export const WAFFLE001: Story = {
       ...prepareRegressionCsv(WAFFLE_CSV, 'waffle-chart-regression.csv', false)
     }
   },
-  play: async ({ canvasElement, mount }) => {
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const check = createSteppedAssertion(step)
     const originalConsoleError = console.error
     const consoleErrors: string[] = []
     const unhandledRejections: unknown[] = []
@@ -76,7 +77,7 @@ export const WAFFLE001: Story = {
           flag: Boolean(callout?.querySelector('.cdc-callout__flag'))
         }
       }
-      await performAndAssert(
+      await check(
         'TP5 Waffle enables white background style',
         tp5VisualState,
         () => user.click(tp5WhiteBackground),
@@ -88,7 +89,7 @@ export const WAFFLE001: Story = {
           !after.dataCallout &&
           !after.flag
       )
-      await performAndAssert(
+      await check(
         'TP5 Waffle restores the data callout style',
         tp5VisualState,
         () => user.click(tp5WhiteBackground),
@@ -105,7 +106,7 @@ export const WAFFLE001: Story = {
       await openEditorAccordion(canvasElement, 'General')
       const chartType = canvas.getByLabelText('Chart Type') as HTMLSelectElement
       expect(chartType).toHaveValue('TP5 Waffle')
-      await performAndAssert(
+      await check(
         'Standard Waffle renders nodes',
         () => ({ type: chartType.value, nodes: waffleNodes(canvasElement).length }),
         () => user.selectOptions(chartType, 'Waffle'),
@@ -133,8 +134,8 @@ export const WAFFLE001: Story = {
         ['Sum', '60%', 60]
       ] as const
       for (const [functionName, expectedMetric, expectedFilled] of numeratorFunctions) {
-        await performAndAssert(
-          `${functionName} calculates the exact Waffle numerator`,
+        await check(
+          `Apply ${functionName} and verify ${expectedMetric} with ${expectedFilled} filled cells`,
           () => ({
             functionName: dataFunction.value,
             metric: metric(canvasElement),
@@ -164,7 +165,7 @@ export const WAFFLE001: Story = {
         ['Participants', '≠', '10', '50%', 50]
       ] as const
       for (const [column, operator, comparison, expectedMetric, expectedFilled] of numeratorConditions) {
-        await performAndAssert(
+        await check(
           `${column} ${operator} ${comparison} calculates the exact Waffle numerator`,
           () => ({
             column: conditionalColumn.value,
@@ -205,7 +206,7 @@ export const WAFFLE001: Story = {
 
       // Representative chart settings change rendered structure and layout.
       await openEditorAccordion(canvasElement, 'Chart Settings')
-      await performAndAssert(
+      await check(
         'Square shape renders rectangles',
         () => ({
           rects: canvasElement.querySelectorAll('.cove-waffle-chart rect.cdc-waffle-chart__node').length,
@@ -214,7 +215,7 @@ export const WAFFLE001: Story = {
         () => user.selectOptions(canvas.getByLabelText('Shape'), 'square'),
         (before, after) => before.rects === 0 && before.circles === 100 && after.rects === 100 && after.circles === 0
       )
-      await performAndAssert(
+      await check(
         'Vertical layout changes the rendered Waffle class',
         () => Boolean(canvasElement.querySelector('.cove-waffle-chart--verical')),
         () => user.selectOptions(canvas.getByLabelText('Layout'), 'vertical'),
@@ -223,7 +224,7 @@ export const WAFFLE001: Story = {
 
       // Exact theme color and every standard Visual checkbox, each restored after verification.
       await openEditorAccordion(canvasElement, 'Visual')
-      await performAndAssert(
+      await check(
         'Purple theme sets exact node fill',
         () => waffleNodes(canvasElement).map(node => node.getAttribute('fill')?.toLowerCase()),
         () => user.click(canvas.getByRole('button', { name: 'theme-purple' })),
@@ -237,13 +238,13 @@ export const WAFFLE001: Story = {
         const checkbox = canvas.getByLabelText(label)
         const hasClass = () => body!.classList.contains(className)
         expect(hasClass(), `${label} should start ${initiallyPresent ? 'enabled' : 'disabled'}`).toBe(initiallyPresent)
-        await performAndAssert(
+        await check(
           `${label} toggles rendered treatment`,
           hasClass,
           () => user.click(checkbox),
           (before, after) => before === initiallyPresent && after === !initiallyPresent
         )
-        await performAndAssert(
+        await check(
           `${label} restores rendered treatment`,
           hasClass,
           () => user.click(checkbox),

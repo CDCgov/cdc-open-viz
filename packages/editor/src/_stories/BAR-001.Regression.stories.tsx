@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
   openEditorAccordion,
-  performAndAssert,
+  createSteppedAssertion,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
@@ -170,9 +170,10 @@ export const BAR001: Story = {
     }
   },
   parameters: { test: { timeout: 30000 } },
-  play: async ({ canvasElement, mount }) => {
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const check = createSteppedAssertion(step)
     const originalConsoleError = console.error
     const consoleErrors: string[] = []
     const unhandledRejections: unknown[] = []
@@ -201,8 +202,8 @@ export const BAR001: Story = {
       await openEditorAccordion(canvasElement, 'Data Series')
       const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(firstSeries)
-      await performAndAssert(
-        'Adding Cases leaves only Data Key missing',
+      await check(
+        'Add Cases and verify that only the data key is missing',
         () => ({
           alerts: requiredAlertText(canvasElement),
           chart: canvasElement.querySelector('.cove-visualization__body')
@@ -219,8 +220,8 @@ export const BAR001: Story = {
       await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
-      await performAndAssert(
-        'Quarter resolves requirements and renders four valid grouped bars',
+      await check(
+        'Select Quarter and verify that four grouped bars render',
         () => ({
           alerts: getRequiredAlerts(canvasElement).length,
           groups: canvasElement.querySelectorAll('g[class*="bar-group-"]').length
@@ -234,8 +235,8 @@ export const BAR001: Story = {
       await openEditorAccordion(canvasElement, 'Data Series')
       const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(secondSeries)
-      await performAndAssert(
-        'Hospitalizations renders two named series and eight meaningful grouped bars',
+      await check(
+        'Add Hospitalizations and verify that both series appear in the chart and legend',
         () => ({ state: regularState(canvasElement), labels: legendLabels(canvasElement) }),
         () => user.selectOptions(secondSeries, 'Hospitalizations'),
         (before, after) =>
@@ -255,8 +256,8 @@ export const BAR001: Story = {
       expect(Array.from(subtype.options, option => option.value)).toEqual(
         expect.arrayContaining(['regular', 'stacked'])
       )
-      await performAndAssert(
-        'Stacked replaces grouped structure while retaining eight bars',
+      await check(
+        'Switch to Stacked and verify that all eight bars are retained',
         () => ({ regular: regularState(canvasElement), stacked: stackedState(canvasElement) }),
         () => user.selectOptions(subtype, 'stacked'),
         (before, after) =>
@@ -268,8 +269,8 @@ export const BAR001: Story = {
           validGeometry(after.stacked.geometry) &&
           hasSpatialStacks(after.stacked.geometry)
       )
-      await performAndAssert(
-        'Standard restores grouped structure while retaining eight bars',
+      await check(
+        'Switch to Standard and verify that the grouped layout returns',
         () => ({ regular: regularState(canvasElement), stacked: stackedState(canvasElement) }),
         () => user.selectOptions(subtype, 'regular'),
         (before, after) =>
@@ -282,7 +283,7 @@ export const BAR001: Story = {
 
       const orientation = canvas.getByLabelText('Orientation') as HTMLSelectElement
       expect(Array.from(orientation.options, option => option.value)).toEqual(['vertical', 'horizontal'])
-      await performAndAssert(
+      await check(
         'Horizontal changes bar and axis structure',
         () => regularState(canvasElement),
         () => user.selectOptions(orientation, 'horizontal'),
@@ -296,7 +297,7 @@ export const BAR001: Story = {
           after.bottomAxisTicks === 0 &&
           after.leftAxisLines > 0
       )
-      await performAndAssert(
+      await check(
         'Vertical restores bar and axis structure',
         () => regularState(canvasElement),
         () => user.selectOptions(orientation, 'vertical'),
@@ -313,7 +314,7 @@ export const BAR001: Story = {
 
       const barStyle = canvas.getByLabelText(/bar style/i) as HTMLSelectElement
       expect(Array.from(barStyle.options, option => option.value)).toEqual(expect.arrayContaining(['flat', 'rounded']))
-      await performAndAssert(
+      await check(
         'Rounded replaces Flat rectangles with curved paths',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(barStyle, 'rounded'),
@@ -327,7 +328,7 @@ export const BAR001: Story = {
 
       const tipRounding = canvas.getByLabelText(/tip rounding/i) as HTMLSelectElement
       const standardTop = geometryData(regularState(canvasElement).geometry)
-      await performAndAssert(
+      await check(
         'Full rounds both ends of every regular Bar',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(tipRounding, 'full'),
@@ -337,7 +338,7 @@ export const BAR001: Story = {
           after.every(hasFullRounding) &&
           geometryData(after).join('|') !== geometryData(before).join('|')
       )
-      await performAndAssert(
+      await check(
         'Top restores positive-end-only rounding',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(tipRounding, 'top'),
@@ -348,7 +349,7 @@ export const BAR001: Story = {
       )
 
       const roundingStyle = canvas.getByLabelText(/rounding style/i) as HTMLSelectElement
-      await performAndAssert(
+      await check(
         'Shallow produces distinct valid rounded geometry',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(roundingStyle, 'shallow'),
@@ -358,7 +359,7 @@ export const BAR001: Story = {
           geometryData(after).join('|') !== geometryData(before).join('|')
       )
       const shallow = geometryData(regularState(canvasElement).geometry)
-      await performAndAssert(
+      await check(
         'Finger produces distinct valid rounded geometry',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(roundingStyle, 'finger'),
@@ -368,7 +369,7 @@ export const BAR001: Story = {
           geometryData(after).join('|') !== shallow.join('|') &&
           geometryData(after).join('|') !== standardTop.join('|')
       )
-      await performAndAssert(
+      await check(
         'Standard restores the original rounded geometry',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(roundingStyle, 'standard'),
