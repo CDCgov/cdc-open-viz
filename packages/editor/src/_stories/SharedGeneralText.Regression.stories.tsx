@@ -10,7 +10,7 @@ import waffleConfig from '../../../waffle-chart/examples/minimal-example.json'
 import CdcEditor from '../CdcEditor'
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Shared Scripts/General Text',
+  title: 'Regression Tests/Shared/General Text',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />

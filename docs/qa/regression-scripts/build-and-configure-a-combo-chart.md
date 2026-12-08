@@ -11,7 +11,7 @@ output.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Combo Chart`
+- Storybook area: `Regression Tests/Chart/Combo Chart`
 
 ## Test Data
 

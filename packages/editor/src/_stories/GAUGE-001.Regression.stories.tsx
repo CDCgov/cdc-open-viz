@@ -17,7 +17,7 @@ import {
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-gauge-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Misc Scripts/Gauge Chart Scripts',
+  title: 'Regression Tests/Misc/Gauge Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

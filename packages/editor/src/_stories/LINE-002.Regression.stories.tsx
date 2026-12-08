@@ -17,7 +17,7 @@ import {
 // Source regression: docs/qa/regression-scripts/configure-an-open-circle-special-line.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Line Chart',
+  title: 'Regression Tests/Chart/Line Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

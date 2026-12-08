@@ -11,7 +11,7 @@ tooltip, legend, and table remain synchronized.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Deviation Bar`
+- Storybook area: `Regression Tests/Chart/Deviation Bar`
 
 ## Test Data
 

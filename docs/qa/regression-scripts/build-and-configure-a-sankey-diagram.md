@@ -11,7 +11,7 @@ downstream highlighting in one editor session.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Sankey`
+- Storybook area: `Regression Tests/Chart/Sankey`
 
 ## Test Data
 

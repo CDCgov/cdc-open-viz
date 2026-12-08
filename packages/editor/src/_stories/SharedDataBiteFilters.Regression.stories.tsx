@@ -6,7 +6,7 @@ import CdcEditor from '../CdcEditor'
 import { addDataPointFilter, openFilterStoryPanel, verifyDataPointFilter } from './regressionFilters'
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Shared Scripts/Filters/Data Bite',
+  title: 'Regression Tests/Shared/Filters/Data Bite',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />

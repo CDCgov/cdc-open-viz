@@ -12,7 +12,7 @@ import { createNewMapConfig } from '../helpers/createNewMapConfig'
 type Story = StoryObj<typeof CdcMap>
 
 const mapMeta: Meta<typeof CdcMap> = {
-  title: 'Regression Tests/Shared Scripts/Filters/Map',
+  title: 'Regression Tests/Shared/Filters/Map',
   component: CdcMap,
   parameters: {
     layout: 'fullscreen'

@@ -16,7 +16,7 @@ import {
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-forecast-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Forecast Chart',
+  title: 'Regression Tests/Chart/Forecast Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

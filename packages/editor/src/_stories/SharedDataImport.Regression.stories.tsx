@@ -10,7 +10,7 @@ import {
 } from './regressionDataImport'
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Shared Scripts/Data Import',
+  title: 'Regression Tests/Shared/Data Import',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

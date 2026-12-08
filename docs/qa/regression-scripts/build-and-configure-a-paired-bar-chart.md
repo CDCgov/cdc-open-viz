@@ -11,7 +11,7 @@ palette, tooltip, and legend output remain observable and exact.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Paired Bar`
+- Storybook area: `Regression Tests/Chart/Paired Bar`
 
 ## Test Data
 

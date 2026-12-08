@@ -19,7 +19,7 @@ import {
 // Source regression: docs/qa/regression-scripts/world-map-regression.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Map Scripts/World Map',
+  title: 'Regression Tests/Map/World Map',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

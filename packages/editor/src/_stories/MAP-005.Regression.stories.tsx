@@ -20,7 +20,7 @@ import {
 // Source regression: docs/qa/regression-scripts/build-a-us-geocode-map.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Map Scripts/U.S. Geocode Map',
+  title: 'Regression Tests/Map/U.S. Geocode Map',
   component: CdcEditor,
   parameters: {
     layout: 'fullscreen'

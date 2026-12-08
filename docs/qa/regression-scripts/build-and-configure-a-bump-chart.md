@@ -11,7 +11,7 @@ settings, and records currently broken generic controls as deferred gaps instead
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Bump Chart`
+- Storybook area: `Regression Tests/Chart/Bump Chart`
 
 ## Test Data
 

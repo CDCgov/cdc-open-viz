@@ -19,7 +19,7 @@ import {
 import { SPARKLINE_CSV, getSparklineState } from './sparklineRegression'
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Shared Scripts/Filters/Chart',
+  title: 'Regression Tests/Shared/Filters/Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />

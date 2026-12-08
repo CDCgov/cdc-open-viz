@@ -11,7 +11,7 @@ visibility and color, and synchronized tooltip, legend, and table output.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Line Chart`
+- Storybook area: `Regression Tests/Chart/Line Chart`
 
 ## Test Data
 

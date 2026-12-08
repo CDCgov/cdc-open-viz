@@ -17,7 +17,7 @@ import {
 // Source regression: docs/qa/regression-scripts/build-a-standard-us-numeric-map.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Map Scripts/U.S. State or County Map',
+  title: 'Regression Tests/Map/U.S. State or County Map',
   component: CdcEditor,
   parameters: {
     layout: 'fullscreen'

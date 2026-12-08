@@ -20,7 +20,7 @@ import { addVisualizationFilter, openFilterStoryPanel } from './regressionFilter
 // Source regression: docs/qa/regression-scripts/area-chart-categorical-y-axis-and-ordered-filtering.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Shared Scripts/Filters/Chart',
+  title: 'Regression Tests/Shared/Filters/Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

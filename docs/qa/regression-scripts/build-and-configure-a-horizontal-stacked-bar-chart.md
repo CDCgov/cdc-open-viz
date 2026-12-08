@@ -11,7 +11,7 @@ output, and table data remain synchronized.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Horizontal Bar`
+- Storybook area: `Regression Tests/Chart/Horizontal Bar`
 
 ## Test Data
 

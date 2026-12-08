@@ -14,7 +14,7 @@ import {
 import { WAFFLE_CSV, expectMetricAndNodes, metric } from './waffleRegression'
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Shared Scripts/Filters/Waffle Chart',
+  title: 'Regression Tests/Shared/Filters/Waffle Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />

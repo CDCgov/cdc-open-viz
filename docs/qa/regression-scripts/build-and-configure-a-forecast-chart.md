@@ -11,7 +11,7 @@ an exact hover tooltip, and synchronized table data.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Forecast Chart`
+- Storybook area: `Regression Tests/Chart/Forecast Chart`
 
 ## Test Data
 

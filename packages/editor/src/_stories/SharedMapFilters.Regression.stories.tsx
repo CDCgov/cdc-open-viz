@@ -6,7 +6,7 @@ import CdcEditor from '../CdcEditor'
 import { addVisualizationFilter, openFilterStoryPanel } from './regressionFilters'
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Shared Scripts/Filters/Map',
+  title: 'Regression Tests/Shared/Filters/Map',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
