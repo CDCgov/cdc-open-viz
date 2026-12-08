@@ -18,7 +18,7 @@ import {
 // Source regression: docs/qa/regression-scripts/us-regional-map-regression.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Map Scripts',
+  title: 'Regression Tests/Map Scripts/U.S. Regional Map',
   component: CdcEditor,
   parameters: {
     layout: 'fullscreen'
