@@ -18,7 +18,7 @@ import { WAFFLE_CSV, expectMetricAndNodes, metric, waffleNodes } from './waffleR
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-waffle-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Misc/Waffle Chart',
+  title: 'Regression Tests/Waffle Chart/Waffle',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

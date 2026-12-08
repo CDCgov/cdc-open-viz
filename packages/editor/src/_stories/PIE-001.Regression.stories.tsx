@@ -30,7 +30,7 @@ import {
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-pie-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Misc/Chart',
+  title: 'Regression Tests/Chart/Pie Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }

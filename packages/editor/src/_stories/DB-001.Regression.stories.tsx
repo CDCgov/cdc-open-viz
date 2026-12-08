@@ -18,7 +18,7 @@ import {
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-data-bite.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Misc/Data Bite',
+  title: 'Regression Tests/Data Bite/Editor',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }
