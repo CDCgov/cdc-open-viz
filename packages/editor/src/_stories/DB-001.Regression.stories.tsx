@@ -353,23 +353,10 @@ export const DB001: Story = {
       await user.click(within(imageRule()).getByRole('button', { name: 'Remove' }))
       expect(canvas.getByText('There are currently no dynamic images.')).toBeVisible()
 
-      // Advanced Editor applies a rendered change.
-      const advancedToggle = canvasElement.querySelector<HTMLElement>('.advanced-toggle-link')
-      expect(advancedToggle).toBeVisible()
-      await user.click(advancedToggle!)
-      expect(canvas.getByRole('link', { name: /Get Help with Data Bite/ })).toBeVisible()
-      await user.dblClick(canvasElement.querySelector('#title_display') as HTMLElement)
-      await replaceText(canvasElement.querySelector('#title_textarea') as HTMLTextAreaElement, 'Advanced Data Bite')
-      await user.keyboard('{Enter}')
-      await user.click(canvas.getByRole('button', { name: 'Apply Configuration Changes' }))
-      expect(canvas.getByRole('heading', { name: 'Advanced Data Bite' })).toBeVisible()
-
       const allowlistedWarnings = consoleErrors.filter(
         message =>
-          (message.startsWith('Warning: A component is changing an uncontrolled input to be controlled.') &&
-            message.includes('DataPanel')) ||
-          (message.startsWith('Warning: An update to %s inside a test was not wrapped in act(...)') &&
-            message.includes('json-edit-react'))
+          message.startsWith('Warning: A component is changing an uncontrolled input to be controlled.') &&
+          message.includes('DataPanel')
       )
       const unexpectedConsoleErrors = consoleErrors.filter(message => !allowlistedWarnings.includes(message))
       expect(unexpectedConsoleErrors, `Unexpected console errors:\n${unexpectedConsoleErrors.join('\n')}`).toEqual([])

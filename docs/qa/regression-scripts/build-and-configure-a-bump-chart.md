@@ -107,10 +107,10 @@ The `BUMP001` story currently proves these working behaviors in one empty-editor
 - Region label persistence and removal; Note column label propagation into tooltip output;
 - Legend hide/show restoration; Filter add/configure/runtime-presence/remove; static footnote authoring/removal;
 - Pattern add/key/value/remove authoring while visible pattern rendering remains deferred;
-- Data Table hide/show restoration; authored annotation rendering/removal; and an Advanced Editor JSON title edit
-  that preserves the exact Bump geometry contract.
+- Data Table hide/show restoration and authored annotation rendering/removal.
 
-The shared Bump Title story verifies that a Note-backed markup variable renders in the title.
+The shared Markup Variables story verifies that a Note-backed variable renders in the title. The shared Advanced Editor
+story verifies that applying a JSON title edit preserves the exact Bump geometry.
 
 ## Final Acceptance Criteria
 
@@ -123,8 +123,8 @@ The shared Bump Title story verifies that a Note-backed markup variable renders 
 
 ## Persistence and Export Boundaries
 
-- The story retains one in-memory editor configuration throughout and verifies Advanced Editor can apply it without
-  losing Bump geometry.
+- The main story retains one in-memory editor configuration throughout. The shared Advanced Editor story verifies that
+  applying an edit preserves Bump geometry.
 - Reload persistence and CSV/image/download artifact contents are not asserted in this passing regression.
 
 ## Accessibility and Interaction Checks
@@ -141,3 +141,4 @@ The shared Bump Title story verifies that a Note-backed markup variable renders 
 - Breaking assertions were removed at human direction; no production fix is authorized by this script.
 - Automated story: `packages/editor/src/_stories/BUMP-001.Regression.stories.tsx`
 - Shared Markup Variables story: `packages/editor/src/_stories/SharedChartMarkupVariables.Regression.stories.tsx`
+- Shared Advanced Editor story: `packages/editor/src/_stories/SharedChartAdvancedEditor.Regression.stories.tsx`

@@ -8,6 +8,7 @@ import {
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { BUMP_CSV, BUMP_ROWS, assertBumpGeometry, bumpCircles, linePaths } from './bumpRegression'
 import {
   chooseVisualizationForImport,
   configureImportedVisualization,
@@ -26,25 +27,6 @@ export default meta
 type Story = StoryObj<typeof CdcEditor>
 type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
-
-const CSV = `Date,Alpha,Beta,Gamma,Note
-2024-01-01,1,2,3,Opening
-2024-02-01,2,1,3,Second
-2024-03-01,3,1,2,Third
-2024-04-01,2,3,1,Closing`
-
-const EXPECTED_ROWS = [
-  ['2024-01-01', '1', '2', '3', 'Opening'],
-  ['2024-02-01', '2', '1', '3', 'Second'],
-  ['2024-03-01', '3', '1', '2', 'Third'],
-  ['2024-04-01', '2', '3', '1', 'Closing']
-]
-
-const EXPECTED_POINTS = EXPECTED_ROWS.flatMap(([date, alpha, beta, gamma]) => [
-  { date, series: 'Alpha', rank: alpha },
-  { date, series: 'Beta', rank: beta },
-  { date, series: 'Gamma', rank: gamma }
-])
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
@@ -71,47 +53,6 @@ const expectPanelInventory = (root: HTMLElement, name: string, labels: string[])
   const panel = sectionPanel(root, name)
   const text = normalize(panel.textContent).toLowerCase()
   labels.forEach(label => expect(text, `${name} should expose ${label}`).toContain(label.toLowerCase()))
-}
-
-const linePaths = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<SVGPathElement>('g.line-chart-group path.visx-linepath'))
-
-const bumpCircles = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<SVGCircleElement>('circle[data-tooltip-id$="-bump"][data-tooltip-html]'))
-
-const assertBumpGeometry = (root: HTMLElement) => {
-  const paths = linePaths(root)
-  expect(paths).toHaveLength(3)
-  paths.forEach(path => {
-    expect(path.getAttribute('d')).toMatch(/^M.+L/)
-    expect(path.getTotalLength()).toBeGreaterThan(0)
-  })
-
-  const circles = bumpCircles(root)
-  expect(circles).toHaveLength(12)
-  const matched = EXPECTED_POINTS.map(point => {
-    const circle = circles.find(candidate => {
-      const tooltip = candidate.dataset.tooltipHtml || ''
-      return tooltip.includes(point.date) && tooltip.includes(`${point.series}: ${point.rank}`)
-    })
-    expect(circle, `Expected ${point.series} rank ${point.rank} on ${point.date}`).toBeTruthy()
-    return { ...point, circle: circle! }
-  })
-  expect(new Set(matched.map(point => point.circle)).size).toBe(12)
-  matched.forEach(({ rank, circle }) => {
-    expect(circle).toHaveAttribute('r', '10')
-    expect(circle.getAttribute('cx')).not.toBeNull()
-    expect(circle.getAttribute('cy')).not.toBeNull()
-    expect(Number.isFinite(Number(circle.getAttribute('cx')))).toBe(true)
-    expect(Number.isFinite(Number(circle.getAttribute('cy')))).toBe(true)
-    expect(circle.nextElementSibling?.tagName.toLowerCase()).toBe('text')
-    expect(normalize(circle.nextElementSibling?.textContent)).toBe(rank)
-  })
-  for (const date of EXPECTED_ROWS.map(row => row[0])) {
-    const rank1 = matched.find(point => point.date === date && point.rank === '1')!
-    const rank3 = matched.find(point => point.date === date && point.rank === '3')!
-    expect(Number(rank1.circle.getAttribute('cy'))).toBeLessThan(Number(rank3.circle.getAttribute('cy')))
-  }
 }
 
 const isRendered = (element: HTMLElement) => {
@@ -185,7 +126,7 @@ export const BUMP001: Story = {
     const user = userEvent.setup()
 
     await chooseVisualizationForImport(canvas, user, 'Line')
-    await uploadRegressionCsv(canvasElement, user, CSV, 'bump-chart-regression.csv')
+    await uploadRegressionCsv(canvasElement, user, BUMP_CSV, 'bump-chart-regression.csv')
 
     await waitFor(() => {
       for (const heading of ['Date', 'Alpha', 'Beta', 'Gamma', 'Note']) {
@@ -193,7 +134,7 @@ export const BUMP001: Story = {
       }
       const rows = Array.from(canvasElement.querySelectorAll('table.data-table tbody tr'))
       expect(rows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-        EXPECTED_ROWS
+        BUMP_ROWS
       )
     })
 
@@ -570,20 +511,5 @@ export const BUMP001: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[aria-label="Annotation text that reads: Peak rank"]')).toBeNull()
     )
-
-    const advancedToggle = canvasElement.querySelector<HTMLElement>('.advanced-toggle-link')
-    expect(advancedToggle).toBeVisible()
-    await user.click(advancedToggle!)
-    const apply = canvas.getByRole('button', { name: 'Apply Configuration Changes' })
-    expect(apply).toBeVisible()
-    expect(canvasElement.querySelector('.advanced-json-editor')).toBeVisible()
-    await user.dblClick(canvasElement.querySelector('#title_display') as HTMLElement)
-    await replaceText(user, canvasElement.querySelector('#title_textarea') as HTMLTextAreaElement, 'Advanced Bump')
-    await user.keyboard('{Enter}')
-    await user.click(apply)
-    await waitFor(() =>
-      expect(normalize(canvasElement.querySelector('.cove-title')?.textContent)).toBe('Advanced Bump')
-    )
-    await waitFor(() => assertBumpGeometry(canvasElement))
   }
 }

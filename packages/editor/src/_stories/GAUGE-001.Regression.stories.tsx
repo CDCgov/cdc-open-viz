@@ -326,24 +326,10 @@ export const GAUGE001: Story = {
       await user.click(canvas.getByLabelText('Value Above Message'))
       expect(canvasElement.querySelector('.type-waffle-chart')).toHaveClass('use-wrap')
 
-      // Advanced Editor.
-      const advancedToggle = canvasElement.querySelector<HTMLElement>('.advanced-toggle-link')!
-      await user.click(advancedToggle)
-      expect(canvas.getByRole('link', { name: /Get Help with Waffle Chart/ })).toBeVisible()
-      await user.dblClick(canvasElement.querySelector('#title_display') as HTMLElement)
-      await replaceText(canvasElement.querySelector('#title_textarea') as HTMLTextAreaElement, 'Advanced Gauge')
-      await user.keyboard('{Enter}')
-      await user.click(canvas.getByRole('button', { name: 'Apply Configuration Changes' }))
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cdc-callout__heading')?.textContent)).toBe('Advanced Gauge')
-      )
-
       const allowlistedWarnings = consoleErrors.filter(
         message =>
-          (message.startsWith('Warning: A component is changing an uncontrolled input to be controlled.') &&
-            message.includes('DataPanel')) ||
-          (message.startsWith('Warning: An update to %s inside a test was not wrapped in act(...)') &&
-            message.includes('json-edit-react'))
+          message.startsWith('Warning: A component is changing an uncontrolled input to be controlled.') &&
+          message.includes('DataPanel')
       )
       const unexpectedConsoleErrors = consoleErrors.filter(message => !allowlistedWarnings.includes(message))
       expect(unexpectedConsoleErrors, `Unexpected console errors:\n${unexpectedConsoleErrors.join('\n')}`).toEqual([])
