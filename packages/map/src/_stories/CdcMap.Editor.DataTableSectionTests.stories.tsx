@@ -1,15 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { within, userEvent, expect } from 'storybook/test'
+import { within, userEvent, expect, waitFor } from 'storybook/test'
 import CdcMap from '../CdcMap'
 import usaStateGradientConfig from './_mock/usa-state-gradient.json'
-import multiCountryConfig from './_mock/multi-country.json'
-import wastewaterMapSmallMultiplesConfig from './_mock/small_multiples/wastewater-map-small-multiples.json'
-import { performAndAssert, waitForEditor, waitForPresence, openAccordion } from '@cdc/core/helpers/testing'
+import { createPacedStoryAction, performAndAssert, waitForEditor, waitForPresence } from '@cdc/core/helpers/testing'
 
 type Story = StoryObj<typeof CdcMap>
 
 const mapMeta: Meta<typeof CdcMap> = {
-  title: 'Components/Templates/Map/Editor Tests',
+  title: 'Regression Tests/Shared/Data Table/Map',
   component: CdcMap,
   parameters: {
     layout: 'fullscreen'
@@ -34,62 +32,69 @@ export const DataTableSectionTests: Story = {
   args: {
     ...DEFAULT_ARGS
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
 
     await waitForEditor(canvas)
     await waitForPresence('.map-container', canvasElement)
 
-    await openAccordion(canvas, 'Data Table')
-
-    // ==========================================================================
-    // TEST: Data Table Title
-    // ==========================================================================
-    const dataTableTitleInput = canvasElement.querySelector('#dataTableTitle') as HTMLInputElement
-
-    await performAndAssert(
-      'Data Table Title → Set custom title',
-      () => {
-        const dataTableHeading = canvasElement.querySelector('.data-table-heading')
-        return {
-          titleText: dataTableHeading?.textContent?.trim() || ''
-        }
-      },
-      async () => {
-        await userEvent.clear(dataTableTitleInput)
-        await userEvent.type(dataTableTitleInput, 'State Population Data')
-      },
-      (before, after) => {
-        return after.titleText.includes('State Population Data')
-      }
-    )
-
-    // ==========================================================================
-    // TEST: Wrap Data Table Columns
-    // ==========================================================================
-    // First expand the data table if it's collapsed
-    const dataTableHeadingButton = canvasElement.querySelector('.data-table-heading') as HTMLElement
-    const isCollapsed = dataTableHeadingButton?.classList.contains('collapsed')
-    if (isCollapsed) {
-      await performAndAssert(
-        'Data Table → Expand for formatting checks',
-        () => ({
-          isCollapsed: dataTableHeadingButton.classList.contains('collapsed'),
-          hasTable: Boolean(canvasElement.querySelector('.data-table-container .data-table'))
-        }),
-        async () => {
-          await userEvent.click(dataTableHeadingButton)
-        },
-        (before, after) => before.isCollapsed && !after.isCollapsed && after.hasTable
-      )
+    const interact = createPacedStoryAction(step)
+    const check = async <T,>(...args: Parameters<typeof performAndAssert<T>>) => {
+      await step(args[0], () => performAndAssert(...args))
     }
+    const accordion = await canvas.findByRole('button', {
+      name: (name, element) =>
+        name === 'Data Table' && element?.getAttribute('data-accordion-component') === 'AccordionItemButton'
+    })
+    if (accordion.getAttribute('aria-expanded') !== 'true') {
+      await interact('Open the Data Table editor panel', accordion, () => userEvent.click(accordion))
+    }
+
+    const controls = within(accordion.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!)
+    const tableHeading = () => canvasElement.querySelector('.data-table-heading')
+    const table = () => canvasElement.querySelector('.data-table-container table.data-table')
+    const title = await controls.findByLabelText(/^Data Table Title/)
+    await interact('Name the table State Population Data', title, async () => {
+      await userEvent.clear(title)
+      await userEvent.type(title, 'State Population Data')
+      await waitFor(() => expect(tableHeading()).toHaveTextContent('State Population Data'))
+    })
+
+    expect(tableHeading()).toHaveClass('collapsed')
+    const expanded = controls.getByRole('checkbox', { name: /^Map loads with data table expanded/ })
+    await interact('Set the table to open expanded', expanded, async () => {
+      await userEvent.click(expanded)
+      expect(expanded).toBeChecked()
+    })
+
+    const show = controls.getByRole('checkbox', { name: /^Show Data Table/ })
+    await interact('Hide the supporting table', show, async () => {
+      await userEvent.click(show)
+      await waitFor(() => expect(tableHeading()).not.toBeInTheDocument())
+    })
+    await interact('Show the table with the new expansion setting', show, async () => {
+      await userEvent.click(show)
+      await waitFor(() => {
+        expect(tableHeading()).toHaveTextContent('State Population Data')
+        expect(tableHeading()).not.toHaveClass('collapsed')
+        expect(table()).toBeVisible()
+      })
+    })
+
+    const caption = controls.getByLabelText(/^Screen Reader Description/)
+    const description = 'Table showing <strong>state population data</strong> by region'
+    await interact('Describe the table for screen readers', caption, async () => {
+      await userEvent.clear(caption)
+      await userEvent.type(caption, description)
+      await waitFor(() => expect(table()?.querySelector('caption')).toHaveTextContent(description))
+    })
 
     const wrapColumnsCheckbox = Array.from(canvasElement.querySelectorAll('input[type="checkbox"]')).find(checkbox => {
       const label = checkbox.closest('label')
       return label?.textContent?.includes('WRAP DATA TABLE COLUMNS')
     }) as HTMLInputElement
 
-    await performAndAssert(
+    await check(
       'Wrap Columns → Toggle wrapping',
       () => {
         const dataTable = canvasElement.querySelector('.data-table')
@@ -110,37 +115,6 @@ export const DataTableSectionTests: Story = {
     )
 
     // ==========================================================================
-    // TEST: Show Data Table
-    // ==========================================================================
-    const showDataTableCheckbox = Array.from(canvasElement.querySelectorAll('input[type="checkbox"]')).find(
-      checkbox => {
-        const label = checkbox.closest('label')
-        return label?.textContent?.includes('Show Data Table') && !label?.textContent?.includes('Non Geographic')
-      }
-    ) as HTMLInputElement
-
-    await performAndAssert(
-      'Show Data Table → Hide data table',
-      () => {
-        const dataTableContainer = canvasElement.querySelector('.data-table-container')
-        const isVisible = dataTableContainer && window.getComputedStyle(dataTableContainer).display !== 'none'
-        return {
-          isVisible: Boolean(isVisible)
-        }
-      },
-      async () => {
-        await userEvent.click(showDataTableCheckbox)
-      },
-      (before, after) => {
-        // Should hide the data table
-        return before.isVisible && !after.isVisible
-      }
-    )
-
-    // Toggle it back on for the next test
-    await userEvent.click(showDataTableCheckbox)
-
-    // ==========================================================================
     // TEST: Show Non Geographic Data
     // ==========================================================================
     const showNonGeoDataCheckbox = Array.from(canvasElement.querySelectorAll('input[type="checkbox"]')).find(
@@ -150,7 +124,7 @@ export const DataTableSectionTests: Story = {
       }
     ) as HTMLInputElement
 
-    await performAndAssert(
+    await check(
       'Show Non Geographic Data → Toggle visibility',
       () => {
         const dataTable = canvasElement.querySelector('.data-table')
@@ -177,7 +151,7 @@ export const DataTableSectionTests: Story = {
       return label?.textContent?.includes('Index Column Header')
     }) as HTMLInputElement
 
-    await performAndAssert(
+    await check(
       'Index Column Header → Set custom header',
       () => {
         const dataTable = canvasElement.querySelector('.data-table')
@@ -196,33 +170,6 @@ export const DataTableSectionTests: Story = {
     )
 
     // ==========================================================================
-    // TEST: Screen Reader Description
-    // ==========================================================================
-    const screenReaderDescTextarea = Array.from(canvasElement.querySelectorAll('textarea')).find(textarea => {
-      const label = textarea.closest('label')
-      return label?.textContent?.includes('Screen Reader Description')
-    }) as HTMLTextAreaElement
-    expect(screenReaderDescTextarea).toBeTruthy()
-
-    await performAndAssert(
-      'Screen Reader Description → Preserve markup as literal caption text',
-      () => {
-        const dataTable = canvasElement.querySelector('.data-table')
-        const caption = dataTable?.querySelector('caption')
-        return {
-          captionText: caption?.textContent?.trim() || ''
-        }
-      },
-      async () => {
-        await userEvent.clear(screenReaderDescTextarea)
-        await userEvent.type(screenReaderDescTextarea, 'Table showing <strong>state population data</strong> by region')
-      },
-      (before, after) => {
-        return after.captionText.includes('Table showing <strong>state population data</strong> by region')
-      }
-    )
-
-    // ==========================================================================
     // TEST: Limit Table Height
     // ==========================================================================
     const limitHeightCheckbox = Array.from(canvasElement.querySelectorAll('input[type="checkbox"]')).find(checkbox => {
@@ -230,7 +177,7 @@ export const DataTableSectionTests: Story = {
       return label?.textContent?.includes('Limit Table Height')
     }) as HTMLInputElement
 
-    await performAndAssert(
+    await check(
       'Limit Table Height → Enable height limit',
       () => {
         // Check if the "Data Table Height" input field appears (conditional rendering)
@@ -259,7 +206,7 @@ export const DataTableSectionTests: Story = {
       return label?.textContent?.includes('Table Cell Min Width')
     }) as HTMLInputElement
 
-    await performAndAssert(
+    await check(
       'Table Cell Min Width → Set minimum width',
       () => {
         const dataTable = canvasElement.querySelector('.data-table')
@@ -286,7 +233,7 @@ export const DataTableSectionTests: Story = {
       checkbox => checkbox.closest('label')?.textContent?.includes('Fix First Column')
     ) as HTMLInputElement
 
-    await performAndAssert(
+    await check(
       'Fix First Column → Keep first column visible during horizontal scrolling',
       () => {
         const dataTable = canvasElement.querySelector('table.data-table')
@@ -315,7 +262,7 @@ export const DataTableSectionTests: Story = {
     }) as HTMLInputElement
 
     // First toggle it off, then back on
-    await performAndAssert(
+    await check(
       'Show Download CSV Link → Toggle off',
       () => {
         const downloadLink = canvasElement.querySelector(
@@ -334,7 +281,7 @@ export const DataTableSectionTests: Story = {
       }
     )
 
-    await performAndAssert(
+    await check(
       'Show Download CSV Link → Toggle back on',
       () => {
         const downloadLink = canvasElement.querySelector(
@@ -358,7 +305,7 @@ export const DataTableSectionTests: Story = {
     // ==========================================================================
     const downloadFilenameInput = await canvas.findByLabelText<HTMLInputElement>(/Download Filename/i)
 
-    await performAndAssert(
+    await check(
       'Download Filename → Set custom filename',
       () => ({ value: downloadFilenameInput.value }),
       async () => {
@@ -379,7 +326,7 @@ export const DataTableSectionTests: Story = {
     ) as HTMLInputElement
 
     // First toggle it off (move link above), then back on (move link below)
-    await performAndAssert(
+    await check(
       'Show Link Below Table → Toggle off (move above)',
       () => {
         const dataTableContainer = canvasElement.querySelector('.data-table-container')
@@ -401,7 +348,7 @@ export const DataTableSectionTests: Story = {
       }
     )
 
-    await performAndAssert(
+    await check(
       'Show Link Below Table → Toggle back on (move below)',
       () => {
         const dataTableContainer = canvasElement.querySelector('.data-table-container')
@@ -432,7 +379,7 @@ export const DataTableSectionTests: Story = {
       }
     ) as HTMLInputElement
 
-    await performAndAssert(
+    await check(
       'Enable Image Download → Enable button',
       () => {
         const downloadImgButton = Array.from(canvasElement.querySelectorAll('button')).find(
@@ -456,7 +403,7 @@ export const DataTableSectionTests: Story = {
 
     const includeHiddenTitleCheckbox = canvas.getByLabelText<HTMLInputElement>(/Include Hidden Map Title in Download/i)
 
-    await performAndAssert(
+    await check(
       'Include Hidden Map Title → Add export-only title',
       () => {
         const exportOnlyTitle = canvasElement.querySelector('[data-download-only]')
@@ -475,7 +422,3 @@ export const DataTableSectionTests: Story = {
     )
   }
 }
-
-// =================================================================================================
-// Visual Section Tests
-// =================================================================================================

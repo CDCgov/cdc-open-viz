@@ -190,11 +190,6 @@ const cornerRadii = (bar: SVGForeignObjectElement) => {
   }
 }
 
-const dataTableState = (root: HTMLElement) => {
-  const container = root.querySelector<HTMLElement>('.data-table-container')
-  return { visible: isRendered(container) }
-}
-
 const visibleTooltip = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.tooltip')).find(
     tooltip => normalize(tooltip.textContent) && isRendered(tooltip)
@@ -448,22 +443,6 @@ export const DEVIATION001: Story = {
     })
     await user.unhover(belowBar!)
 
-    await openSection(canvas, canvasElement, 'Data Table')
-    const showDataTable = canvas.getByRole('checkbox', { name: /^Show Data Table/i })
-    expect(canvasElement.querySelector('.data-table-container')).toBeVisible()
-    await performAndAssert(
-      'Hiding the data table makes its supporting output non-visible',
-      () => dataTableState(canvasElement),
-      () => user.click(showDataTable),
-      (before, after) => before.visible && !after.visible
-    )
-    const restoreDataTable = canvas.getByRole('checkbox', { name: /^Show Data Table/i })
-    await performAndAssert(
-      'Showing the data table restores visible supporting output',
-      () => dataTableState(canvasElement),
-      () => user.click(restoreDataTable),
-      (before, after) => !before.visible && after.visible
-    )
     const dataTableContainer = canvasElement.querySelector<HTMLElement>('.data-table-container')
     expect(dataTableContainer).toBeVisible()
     await user.click(within(dataTableContainer!).getByRole('button', { name: /Data Table/ }))

@@ -122,3 +122,4 @@ HTML-enabled legend text, location links, and representative Data Table, Interac
 - Screenshots may be retained as diagnostic evidence, but functional and semantic checks determine pass or failure.
 - Automated story: `packages/editor/src/_stories/MAP-003.Regression.stories.tsx`
 - Shared Legend story: `packages/editor/src/_stories/SharedMapLegend.Regression.stories.tsx`
+- Shared Data Table story: `packages/map/src/_stories/CdcMap.Editor.DataTableSectionTests.stories.tsx`

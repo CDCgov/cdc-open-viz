@@ -465,9 +465,6 @@ export const COMBO001: Story = {
     )
 
     expectExactLegend(canvasElement)
-    await openSection(canvas, canvasElement, 'Data Table')
-    const showDataTable = canvas.getByRole('checkbox', { name: /^Show Data Table/ })
-    expect(showDataTable).toBeChecked()
     const dataTableContainer = canvasElement.querySelector<HTMLElement>('.data-table-container')
     expect(dataTableContainer).toBeVisible()
     const tableToggle = within(dataTableContainer!).getByRole('button', { name: /Data Table/ })

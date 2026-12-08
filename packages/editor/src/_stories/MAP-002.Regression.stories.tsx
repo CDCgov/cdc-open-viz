@@ -311,8 +311,6 @@ export const MAP002: Story = {
         expect.stringContaining('Change: 0')
       )
 
-      const dataTableAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Data Table')
-      expect(getCheckbox(dataTableAccordion, 'Show Data Table')).toBeChecked()
       const dataTableHeading = canvasElement.querySelector<HTMLElement>('.data-table-heading')
       expect(dataTableHeading).toBeTruthy()
       if (dataTableHeading!.classList.contains('collapsed')) {

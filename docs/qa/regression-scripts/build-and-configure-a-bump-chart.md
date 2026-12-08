@@ -107,7 +107,7 @@ The `BUMP001` story currently proves these working behaviors in one empty-editor
 - Region label persistence and removal; Note column label propagation into tooltip output;
 - Filter add/configure/runtime-presence/remove; static footnote authoring/removal;
 - Pattern add/key/value/remove authoring while visible pattern rendering remains deferred;
-- Data Table hide/show restoration and authored annotation rendering/removal.
+- authored annotation rendering and removal.
 
 The shared Markup Variables story verifies that a Note-backed variable renders in the title. The shared Advanced Editor
 story verifies that applying a JSON title edit preserves the exact Bump geometry. The shared Legend story checks
@@ -145,3 +145,4 @@ the editor controls and hide/show restoration.
 - Shared Markup Variables story: `packages/editor/src/_stories/SharedChartMarkupVariables.Regression.stories.tsx`
 - Shared Advanced Editor story: `packages/editor/src/_stories/SharedChartAdvancedEditor.Regression.stories.tsx`
 - Shared Legend story: `packages/editor/src/_stories/SharedChartLegend.Regression.stories.tsx`
+- Shared Data Table story: `packages/editor/src/_stories/SharedChartDataTable.Regression.stories.tsx`

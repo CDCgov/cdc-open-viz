@@ -97,3 +97,4 @@ Delta,10,500
 - Automated story: `packages/editor/src/_stories/PIE-001.Regression.stories.tsx`
 - Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
 - Shared Legend story: `packages/editor/src/_stories/SharedChartLegend.Regression.stories.tsx`
+- Shared Data Table story: `packages/editor/src/_stories/SharedChartDataTable.Regression.stories.tsx`

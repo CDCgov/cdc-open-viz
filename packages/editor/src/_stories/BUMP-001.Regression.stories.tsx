@@ -432,21 +432,6 @@ export const BUMP001: Story = {
       ).toBeNull()
     )
 
-    await openSection(canvas, canvasElement, 'Data Table')
-    expectPanelInventory(canvasElement, 'Data Table', [
-      'Show Data Table',
-      'Table Title',
-      'Vertical',
-      'Search',
-      'Download'
-    ])
-    const show = canvas.getByRole('checkbox', { name: /^Show Data Table/ })
-    expect(canvasElement.querySelector('.data-table-container')).toBeVisible()
-    await user.click(show)
-    await waitFor(() => expect(canvasElement.querySelector('.data-table-container')).toBeNull())
-    await user.click(show)
-    await waitFor(() => expect(canvasElement.querySelector('.data-table-container')).toBeVisible())
-
     await openSection(canvas, canvasElement, 'Text Annotations')
     expectPanelInventory(canvasElement, 'Text Annotations', [
       'Show Annotation Dropdown',

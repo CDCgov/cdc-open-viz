@@ -20,7 +20,6 @@ import {
   getPieSegments,
   getRenderedCategories,
   getDataTable,
-  getDataTableRows,
   getPieCategoryPercentages,
   getTableCategoryPercentages,
   getPieCategoryColors,
@@ -408,29 +407,6 @@ export const PIE001: Story = {
           )
       )
 
-      // Data Table: rendered visibility is reversible and exact category/percentage pairing survives.
-      await openAccordion(canvas, 'Data Table')
-      await performAndAssert(
-        'Show Data Table hides the rendered table',
-        () => Boolean(canvasElement.querySelector('.data-table-container')),
-        () => user.click(canvas.getByRole('checkbox', { name: /^Show Data Table/ })),
-        (before, after) => before && !after
-      )
-      await performAndAssert(
-        'Show Data Table restores the rendered table',
-        () => Boolean(getDataTable(canvasElement)),
-        () => user.click(canvas.getByRole('checkbox', { name: /^Show Data Table/ })),
-        (before, after) => !before && after
-      )
-      const restoredTable = getDataTable(canvasElement)
-      expect(restoredTable).toBeVisible()
-      for (const { category, percentage } of expectedSegments) {
-        const row = getDataTableRows(canvasElement).find(candidate =>
-          normalize(candidate.textContent).includes(category)
-        )
-        expect(row, `Expected restored data-table row for ${category}`).toBeTruthy()
-        expect(row).toHaveTextContent(percentage)
-      }
       expect(getPieCategoryPercentages(canvasElement)).toEqual(expectedCategoryPercentages)
       expect(getTableCategoryPercentages(canvasElement)).toEqual(expectedCategoryPercentages)
 
@@ -464,42 +440,6 @@ export const PIE001: Story = {
       expect(getPieCategoryPercentages(canvasElement)).toEqual(expectedCategoryPercentages)
       expect(getTableCategoryPercentages(canvasElement)).toEqual(expectedCategoryPercentages)
       expect(getPieCategoryColors(canvasElement)).toEqual(baselineColors)
-
-      await openAccordion(canvas, 'Data Table')
-      await performAndAssert(
-        'Animated Donut data table hides without disturbing the rendered Donut',
-        () => ({
-          table: Boolean(getDataTable(canvasElement)),
-          pie: getPieCategoryPercentages(canvasElement),
-          outside: canvasElement.querySelectorAll('.pie-label--outside').length,
-          visible: isPieVisible(canvasElement)
-        }),
-        () => user.click(canvas.getByRole('checkbox', { name: /^Show Data Table/ })),
-        (before, after) =>
-          before.table &&
-          !after.table &&
-          JSON.stringify(after.pie) === JSON.stringify(expectedCategoryPercentages) &&
-          after.outside === 4 &&
-          after.visible
-      )
-      await performAndAssert(
-        'Animated Donut data table restores exact Pie/table parity',
-        () => ({
-          table: getTableCategoryPercentages(canvasElement),
-          pie: getPieCategoryPercentages(canvasElement),
-          colors: getPieCategoryColors(canvasElement),
-          outside: canvasElement.querySelectorAll('.pie-label--outside').length,
-          visible: isPieVisible(canvasElement)
-        }),
-        () => user.click(canvas.getByRole('checkbox', { name: /^Show Data Table/ })),
-        (before, after) =>
-          Object.keys(before.table).length === 0 &&
-          JSON.stringify(after.table) === JSON.stringify(expectedCategoryPercentages) &&
-          JSON.stringify(after.pie) === JSON.stringify(expectedCategoryPercentages) &&
-          JSON.stringify(after.colors) === JSON.stringify(baselineColors) &&
-          after.outside === 4 &&
-          after.visible
-      )
 
       expect(consoleErrors, `Unexpected console errors:\n${consoleErrors.join('\n')}`).toEqual([])
       expect(unhandledRejections, 'Unexpected unhandled rejections').toEqual([])

@@ -353,40 +353,14 @@ export const MAP003: Story = {
       expect(unifiedLegendText.replace(/\s+/g, '')).toContain('SpecialCategory5')
 
       const dataTableAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Data Table')
-      expect(getCheckbox(dataTableAccordion, 'Show Data Table')).toBeChecked()
-      const tableTitle = dataTableAccordion.querySelector<HTMLInputElement>('#dataTableTitle')!
-      const captionInput = Array.from(dataTableAccordion.querySelectorAll<HTMLTextAreaElement>('textarea')).find(
-        textarea => textarea.closest('label')?.textContent?.includes('Screen Reader Description')
-      )!
-      expect(tableTitle).toBeTruthy()
-      expect(captionInput).toBeTruthy()
-      await performAndAssert(
-        'Data table title updates the rendered heading',
-        () => canvasElement.querySelector('.data-table-heading')?.textContent?.trim() || '',
-        async () => {
-          await user.clear(tableTitle)
-          await user.type(tableTitle, 'World rate data')
-        },
-        (_before, after) => after.includes('World rate data')
-      )
-      await performAndAssert(
-        'Screen reader description updates the table caption',
-        () => canvasElement.querySelector('.data-table-container table.data-table caption')?.textContent?.trim() || '',
-        async () => user.type(captionInput, 'Country rates and categories'),
-        (_before, after) => after.includes('Country rates and categories')
-      )
-      const expandedCheckbox = getCheckbox(dataTableAccordion, 'Map loads with data table expanded')
-      if (!expandedCheckbox.checked) await user.click(expandedCheckbox)
       const searchCheckbox = getCheckbox(dataTableAccordion, 'Enable Search')
       if (!searchCheckbox.checked) await user.click(searchCheckbox)
       const tableHeading = canvasElement.querySelector<HTMLElement>('.data-table-heading')!
-      expect(tableHeading).toHaveTextContent('World rate data')
       if (tableHeading.classList.contains('collapsed')) await user.click(tableHeading)
       expect(tableHeading).not.toHaveClass('collapsed')
       await waitForPresence('.data-table-container table.data-table', canvasElement)
       const table = getTable(canvasElement)
       expect(table).toBeVisible()
-      expect(table.querySelector('caption')).toHaveTextContent('Country rates and categories')
       for (const heading of ['Location', 'Rate', 'Category']) {
         expect(within(table).getByRole('columnheader', { name: new RegExp(heading) })).toBeVisible()
       }
