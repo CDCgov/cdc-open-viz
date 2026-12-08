@@ -6,25 +6,23 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import countyTopology from '../../../map/src/components/UsaMap/data/cb_2019_us_county_20m.json'
+import { createNewMapConfig } from '@cdc/map/src/helpers/createNewMapConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  selectRegressionSample
-} from './regressionDataImport'
+import sampleCsv from '../components/DataImport/components/samples/valid-geo-point.csv?raw'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-a-us-geocode-map.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. Geocode Map',
   component: CdcEditor,
-  parameters: {
-    layout: 'fullscreen'
-  }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -117,10 +115,18 @@ const canvasSignature = (canvas: HTMLCanvasElement) => {
 const requiredFields = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.waiting-container strong')).map(field => normalize(field.textContent))
 
+const mapConfig = createNewMapConfig({ type: 'map' })
+
 export const MAP005: Story = {
   name: 'MAP-005 — Build a U.S. geocode map',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      ...mapConfig,
+      general: { ...mapConfig.general, geoType: 'us-county', type: 'us-geocode' },
+      ...prepareRegressionCsv(sampleCsv, 'supported-cities.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -156,19 +162,8 @@ export const MAP005: Story = {
     }
 
     try {
-      await chooseVisualizationForImport(canvas, user, 'U.S. Geocode')
-      await selectRegressionSample(canvas, canvasElement, user, 'United States: Geo Point Sample Data')
-
-      for (const heading of ['City', 'Longitude', 'Latitude', 'Value']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-
-      const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(verticalButton)
-
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
 
       const typeSection = await openEditorAccordion(canvasElement, 'Type')
       expect(labeled<HTMLSelectElement>(typeSection, 'Geography Subtype', 'select')).toHaveValue('us-county')

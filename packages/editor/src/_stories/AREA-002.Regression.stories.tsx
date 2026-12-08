@@ -4,17 +4,10 @@ import {
   assertVisualizationRendered,
   createPacedStoryAction,
   openEditorAccordion,
-  performAndAssert,
-  waitForAbsence,
-  waitForOptionsToPopulate,
-  waitForPresence
+  performAndAssert
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
 import { addVisualizationFilter, openFilterStoryPanel } from './regressionFilters'
 
 // Source regression: docs/qa/regression-scripts/area-chart-categorical-y-axis-and-ordered-filtering.md
@@ -22,38 +15,30 @@ import { addVisualizationFilter, openFilterStoryPanel } from './regressionFilter
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Shared/Filters/Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type User = ReturnType<typeof userEvent.setup>
 
-const CSV = `Quarter,Region,Cases
-Q1,East,12
-Q2,West,15
-Q3,East,18
-Q4,West,22`
+const data = [
+  { Quarter: 'Q1', Region: 'East', Cases: '12' },
+  { Quarter: 'Q2', Region: 'West', Cases: '15' },
+  { Quarter: 'Q3', Region: 'East', Cases: '18' },
+  { Quarter: 'Q4', Region: 'West', Cases: '22' }
+]
+
+const areaConfig = createNewChartConfig({
+  type: 'chart',
+  visualizationType: 'Area Chart',
+  data,
+  dataDescription: { horizontal: false, series: false },
+  series: [{ dataKey: 'Cases', name: 'Cases', type: 'Area Chart', axis: 'Left', tooltip: true }]
+})
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const getRequiredAlerts = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
-
-const requiredAlertText = (root: HTMLElement) =>
-  getRequiredAlerts(root)
-    .map(alert => normalize(alert.textContent))
-    .join('|')
-
-const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: string; field: string }>) => {
-  const alerts = getRequiredAlerts(root)
-  expect(alerts).toHaveLength(expected.length)
-  expected.forEach(({ section, field }) => {
-    const alert = alerts.find(candidate => candidate.textContent?.includes(`Missing field: ${field}.`))
-    expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
-    expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
-  })
-}
 
 const areaGeometry = (root: HTMLElement) => {
   const paths = Array.from(root.querySelectorAll<SVGPathElement>('g.area-chart > path'))
@@ -142,10 +127,13 @@ const moveFilterValueWithKeyboard = async (
 
 export const AREA002: Story = {
   name: 'AREA-002 — Categorical Y axis and ordered filtering',
-  args: { config: {} },
+  args: {
+    config: { ...areaConfig, formattedData: data, xAxis: { ...areaConfig.xAxis, dataKey: 'Quarter' } }
+  },
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
     const unhandledRejections: unknown[] = []
     const windowErrors: unknown[] = []
     const onRejection = (event: PromiseRejectionEvent) => unhandledRejections.push(event.reason)
@@ -155,62 +143,10 @@ export const AREA002: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await chooseVisualizationForImport(canvas, user, 'Area Chart')
-      await uploadRegressionCsv(canvasElement, user, CSV, 'area-chart-categorical-axis.csv')
-
-      await waitFor(() => {
-        for (const heading of ['Quarter', 'Region', 'Cases']) {
-          expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-        }
-        const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-        expect(
-          previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-        ).toEqual([
-          ['Q1', 'East', '12'],
-          ['Q2', 'West', '15'],
-          ['Q3', 'East', '18'],
-          ['Q4', 'West', '22']
-        ])
-      })
-
-      await user.click(canvas.getByRole('button', { name: /^Vertical/ }))
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-      await configureImportedVisualization(canvas, user)
-      await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
-      expectRequiredFields(canvasElement, [
-        { section: 'Data Series', field: 'Add Data Series' },
-        { section: 'Date/Category Axis', field: 'Data Key' }
-      ])
-      expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-
-      await openEditorAccordion(canvasElement, 'Data Series')
-      const dataSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(dataSeries)
-      await performAndAssert(
-        'Cases leaves only Data Key missing',
-        () => ({ alerts: requiredAlertText(canvasElement), geometry: areaGeometry(canvasElement) }),
-        () => user.selectOptions(dataSeries, 'Cases'),
-        (before, after) =>
-          before.alerts.includes('Add Data Series') &&
-          before.alerts.includes('Data Key') &&
-          !after.alerts.includes('Add Data Series') &&
-          after.alerts.includes('Data Key') &&
-          after.geometry.count === 0
-      )
-
-      await openEditorAccordion(canvasElement, 'Date/Category Axis')
-      const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(dataKey)
-      await performAndAssert(
-        'Quarter renders one valid Area path',
-        () => ({ alerts: getRequiredAlerts(canvasElement).length, geometry: areaGeometry(canvasElement) }),
-        () => user.selectOptions(dataKey, 'Quarter'),
-        (before, after) => before.alerts === 1 && after.alerts === 0 && isValidAreaGeometry(after.geometry)
-      )
-      await waitForAbsence('.chart-required-fields-alerts', canvasElement)
       await assertVisualizationRendered(canvasElement)
+      await waitFor(() => expect(isValidAreaGeometry(areaGeometry(canvasElement))).toBe(true))
 
-      await openEditorAccordion(canvasElement, 'Left Value Axis')
+      await openEditorAccordion(canvasElement, 'Left Value Axis', interact)
       const axisType = canvas.getByLabelText(/^Axis Type/) as HTMLSelectElement
       await performAndAssert(
         'Categorical Axis Type replaces numeric Y ticks',
@@ -251,7 +187,6 @@ export const AREA002: Story = {
         expect(isValidAreaGeometry(areaGeometry(canvasElement))).toBe(true)
       })
 
-      const interact = createPacedStoryAction(step)
       await openFilterStoryPanel(canvas, user, interact, 'Filters')
       const { row: filterRow, column: filterColumn } = await addVisualizationFilter(canvas, user, interact)
       await interact('Choose the Region column', filterColumn, () => user.selectOptions(filterColumn, 'Region'))

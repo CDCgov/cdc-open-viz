@@ -2,46 +2,44 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  createPacedStoryAction,
   openAccordion,
   openEditorAccordion,
-  performAndAssert,
-  waitForAbsence,
-  waitForOptionsToPopulate
+  performAndAssert
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/configure-an-open-circle-special-line.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Line Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type User = ReturnType<typeof userEvent.setup>
 
-const CSV = `Date,Observed,Goal,Status
-2026-03-01,40,35,final
-2026-03-08,44,38,provisional
-2026-03-15,42,41,final
-2026-03-22,49,45,provisional
-2026-03-29,52,48,final`
-
-const HEADINGS = ['Date', 'Observed', 'Goal', 'Status']
-const EXPECTED_ROWS = [
-  ['2026-03-01', '40', '35', 'final'],
-  ['2026-03-08', '44', '38', 'provisional'],
-  ['2026-03-15', '42', '41', 'final'],
-  ['2026-03-22', '49', '45', 'provisional'],
-  ['2026-03-29', '52', '48', 'final']
+const data = [
+  { Date: '2026-03-01', Observed: '40', Goal: '35', Status: 'final' },
+  { Date: '2026-03-08', Observed: '44', Goal: '38', Status: 'provisional' },
+  { Date: '2026-03-15', Observed: '42', Goal: '41', Status: 'final' },
+  { Date: '2026-03-22', Observed: '49', Goal: '45', Status: 'provisional' },
+  { Date: '2026-03-29', Observed: '52', Goal: '48', Status: 'final' }
 ]
+
+const lineConfig = createNewChartConfig({
+  type: 'chart',
+  visualizationType: 'Line',
+  data,
+  dataDescription: { horizontal: false, series: true, singleRow: true },
+  series: ['Observed', 'Goal'].map(dataKey => ({ dataKey, name: dataKey, type: 'Line', axis: 'Left', tooltip: true }))
+})
+
+const dateFormat = '%Y-%m-%d'
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
@@ -158,47 +156,29 @@ const expectEffectCircles = (
 
 export const LINE002: Story = {
   name: 'LINE-002 — Configure an open-circle Special Line',
-  args: { config: {} },
+  args: {
+    config: {
+      ...lineConfig,
+      formattedData: data,
+      xAxis: {
+        ...lineConfig.xAxis,
+        type: 'date-time',
+        dataKey: 'Date',
+        dateParseFormat: dateFormat,
+        dateDisplayFormat: dateFormat
+      },
+      tooltips: { ...lineConfig.tooltips, dateDisplayFormat: dateFormat },
+      table: { ...lineConfig.table, defaultSort: { column: 'Date', sortDirection: 'desc' } }
+    }
+  },
   parameters: { test: { timeout: 120000 } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
 
-    await chooseVisualizationForImport(canvas, user, 'Line')
-    await uploadRegressionCsv(canvasElement, user, CSV, 'line-open-circle-regression.csv')
-
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(5))
-    HEADINGS.forEach(heading =>
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    )
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    await user.click(canvas.getByRole('button', { name: /^Vertical/ }))
-    await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
-    await user.click(canvas.getByRole('button', { name: /^Single Row/ }))
-    await configureImportedVisualization(canvas, user)
-
-    await openEditorAccordion(canvasElement, 'Data Series')
-    let addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(addSeries)
-    await user.selectOptions(addSeries, 'Observed')
-    addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(addSeries)
-    await user.selectOptions(addSeries, 'Goal')
-
-    const axisPanel = within(await openEditorAccordion(canvasElement, 'Date/Category Axis'))
-    await user.selectOptions(axisPanel.getByRole('combobox', { name: /^Data Scaling Type/ }), 'date-time')
-    const dataKey = axisPanel.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(dataKey)
-    await user.selectOptions(dataKey, 'Date')
-    await replaceText(user, axisPanel.getByRole('textbox', { name: /^Date Parse Format/i }), '%Y-%m-%d')
-    await replaceText(user, axisPanel.getByRole('textbox', { name: /^AXIS DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
-    await replaceText(user, axisPanel.getByRole('textbox', { name: /^HOVER DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
-    await waitForAbsence('.chart-required-fields-alerts', canvasElement)
     await assertVisualizationRendered(canvasElement)
+    const dataSeriesPanel = within(await openEditorAccordion(canvasElement, 'Data Series', interact))
     await waitFor(() => expect(linePaths(canvasElement)).toHaveLength(2))
 
     const baselinePaths = pathState(canvasElement)
@@ -218,7 +198,6 @@ export const LINE002: Story = {
     expect(effectCircleState(canvasElement)).toEqual([])
     expect(specialLegendState(canvasElement)).toEqual([])
 
-    const dataSeriesPanel = within(await openEditorAccordion(canvasElement, 'Data Series'))
     await performAndAssert(
       'Adding a Special Line reveals Effect Data 1 without changing line output',
       () => ({ paths: pathIdentity(canvasElement), effectPresent: hasEffectEditor(canvasElement) }),

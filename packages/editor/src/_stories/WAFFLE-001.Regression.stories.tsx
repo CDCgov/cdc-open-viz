@@ -5,15 +5,12 @@ import {
   findEditorAccordionButton,
   openEditorAccordion,
   performAndAssert,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 import { WAFFLE_CSV, expectMetricAndNodes, filledNodeCount, metric, waffleNodes } from './waffleRegression'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-waffle-chart.md
@@ -21,13 +18,12 @@ import { WAFFLE_CSV, expectMetricAndNodes, filledNodeCount, metric, waffleNodes 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Waffle Chart/Waffle',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-
-const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
 const replaceText = async (input: HTMLElement, value: string) => {
   await userEvent.clear(input)
@@ -36,8 +32,15 @@ const replaceText = async (input: HTMLElement, value: string) => {
 
 export const WAFFLE001: Story = {
   name: 'WAFFLE-001 — Build and configure a Waffle Chart',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      type: 'waffle-chart',
+      visualizationType: 'TP5 Waffle',
+      orientation: null,
+      ...prepareRegressionCsv(WAFFLE_CSV, 'waffle-chart-regression.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -56,29 +59,8 @@ export const WAFFLE001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      // Chooser and deterministic Data Import.
-      await chooseVisualizationForImport(canvas, user, 'Waffle Chart')
-      await uploadRegressionCsv(canvasElement, user, WAFFLE_CSV, 'waffle-chart-regression.csv')
-
-      for (const heading of ['Region', 'Year', 'Participants', 'Report Date', 'Optional']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = canvasElement.querySelectorAll('table.data-table tbody tr')
-      expect(previewRows).toHaveLength(4)
-      expect(
-        Array.from(previewRows, row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-      ).toEqual([
-        ['North', '2024', '20', '2026-01-15', 'Present'],
-        ['South', '2024', '15', '2026-02-20', ''],
-        ['North', '2025', '10', '2026-03-01', 'Zero'],
-        ['West', '2025', '15', '2026-04-10', '']
-      ])
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
       for (const section of ['General', 'Data', 'Chart Settings', 'Visual', 'Markup Variables']) {
         expect(findEditorAccordionButton(canvasElement, section)).toBeVisible()
       }

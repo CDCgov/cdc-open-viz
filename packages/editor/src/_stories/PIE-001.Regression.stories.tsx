@@ -5,15 +5,13 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 import {
   PIE_CSV,
   expectedSegments,
@@ -31,7 +29,8 @@ import {
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Pie Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -89,8 +88,13 @@ const replaceText = async (input: HTMLElement, value: string, user: ReturnType<t
 
 export const PIE001: Story = {
   name: 'PIE-001 — Build and configure a Pie Chart',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Pie', orientation: 'Pie' }),
+      ...prepareRegressionCsv(PIE_CSV, 'pie-chart-regression.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -109,30 +113,8 @@ export const PIE001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      // Select Pie and import deterministic local data.
-      await chooseVisualizationForImport(canvas, user, 'Pie')
-
-      await uploadRegressionCsv(canvasElement, user, PIE_CSV, 'pie-chart-regression.csv')
-
-      await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
-      for (const heading of ['Category', 'Value', 'Alternate']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = canvasElement.querySelectorAll('table.data-table tbody tr')
-      expect(previewRows).toHaveLength(4)
-      expect(within(previewRows[0] as HTMLElement).getByText('Alpha')).toBeVisible()
-      expect(within(previewRows[0] as HTMLElement).getByText('40')).toBeVisible()
-      expect(within(previewRows[0] as HTMLElement).getByText('2500.25')).toBeVisible()
-      expect(within(previewRows[3] as HTMLElement).getByText('Delta')).toBeVisible()
-      expect(within(previewRows[3] as HTMLElement).getByText('10')).toBeVisible()
-      expect(within(previewRows[3] as HTMLElement).getByText('500')).toBeVisible()
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
         { section: 'Data Format', field: 'Data Column' },

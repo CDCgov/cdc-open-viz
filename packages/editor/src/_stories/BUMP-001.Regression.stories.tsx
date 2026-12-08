@@ -6,23 +6,22 @@ import {
   getEditorAccordionPanel,
   openEditorAccordion,
   performAndAssert,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import { BUMP_CSV, BUMP_ROWS, assertBumpGeometry, bumpCircles, linePaths } from './bumpRegression'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { BUMP_CSV, assertBumpGeometry, bumpCircles, linePaths } from './bumpRegression'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-bump-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Bump Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -82,33 +81,18 @@ const replaceText = async (user: User, control: HTMLElement, value: string) => {
 
 export const BUMP001: Story = {
   name: 'BUMP-001 — Build and configure a Bump Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Line', orientation: 'vertical' }),
+      ...prepareRegressionCsv(BUMP_CSV, 'bump-chart-regression.csv', true)
+    }
+  },
   parameters: { test: { timeout: 120000 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await chooseVisualizationForImport(canvas, user, 'Line')
-    await uploadRegressionCsv(canvasElement, user, BUMP_CSV, 'bump-chart-regression.csv')
-
-    await waitFor(() => {
-      for (const heading of ['Date', 'Alpha', 'Beta', 'Gamma', 'Note']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const rows = Array.from(canvasElement.querySelectorAll('table.data-table tbody tr'))
-      expect(rows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-        BUMP_ROWS
-      )
-    })
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    const yes = canvas.getByRole('button', { name: 'Yes', exact: true })
-    await user.click(yes)
-    const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-    await user.click(singleRow)
-
-    await configureImportedVisualization(canvas, user)
+    await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
       { section: 'Data Series', field: 'Add Data Series' },

@@ -1,28 +1,24 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fireEvent, userEvent, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  createPacedStoryAction,
   openEditorAccordion,
   performAndAssert,
-  waitForAbsence,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewMapConfig } from '@cdc/map/src/helpers/createNewMapConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  selectRegressionSample
-} from './regressionDataImport'
+import data from '../components/DataImport/components/samples/valid-region-data.json'
 
 // Source regression: docs/qa/regression-scripts/us-regional-map-regression.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. Regional Map',
   component: CdcEditor,
-  parameters: {
-    layout: 'fullscreen'
-  }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -42,12 +38,6 @@ const REGION_VALUES = {
   'Region 10': '12'
 } as const
 const REGION_NAMES = Object.keys(REGION_VALUES) as Array<keyof typeof REGION_VALUES>
-
-const getColumnSelect = (columnsAccordion: HTMLElement, target: 'map-geography' | 'map-data-column') => {
-  const select = columnsAccordion.querySelector<HTMLSelectElement>(`[data-required-field-control="${target}"]`)
-  expect(select).toBeTruthy()
-  return select!
-}
 
 const findRegionGroup = (canvasElement: HTMLElement, regionName: string) => {
   const escapedName = regionName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -139,14 +129,29 @@ const getSelectByLabel = (scope: HTMLElement, label: string) => {
   return select!
 }
 
+const mapConfig = createNewMapConfig({ type: 'map', data })
+const primaryColumn = 'Current Week Positivity'
+
 export const MAP002: Story = {
   name: 'US Regional Map Regression',
   args: {
-    config: {}
+    config: {
+      ...mapConfig,
+      formattedData: data,
+      dataDescription: { horizontal: false, series: false },
+      general: { ...mapConfig.general, geoType: 'us-region', type: 'data' },
+      columns: {
+        ...mapConfig.columns,
+        geo: { ...mapConfig.columns.geo, name: 'State' },
+        primary: { ...mapConfig.columns.primary, name: primaryColumn, label: primaryColumn }
+      },
+      legend: { ...mapConfig.legend, type: 'category' }
+    }
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
     const consoleErrors: unknown[][] = []
     const unhandledRejections: unknown[] = []
     const originalConsoleError = console.error
@@ -160,59 +165,19 @@ export const MAP002: Story = {
     window.addEventListener('unhandledrejection', recordUnhandledRejection)
 
     try {
-      await chooseVisualizationForImport(canvas, user, 'United States (HHS Regions)')
-      await selectRegressionSample(canvas, canvasElement, user, 'United States: Region')
-
-      for (const heading of ['Current Week Positivity', 'State', 'Change']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(10)
-
-      const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(verticalButton)
-
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
-
-      const typeAccordion = await openEditorAccordion(canvasElement, 'Type')
-      const regionTypeButton = within(typeAccordion).getByRole('button', { name: /U\.S\. Region/ })
-      expect(regionTypeButton).toHaveClass('active')
-      const mapTypeSelect = within(typeAccordion)
-        .getAllByLabelText(/Map Type/, { selector: 'select' })
-        .find(select => Array.from((select as HTMLSelectElement).options).some(option => option.value === 'navigation'))
-      expect(mapTypeSelect).toHaveValue('data')
-      const categoricalRadio = typeAccordion.querySelector<HTMLInputElement>('input[type="radio"][value="category"]')!
-      expect(categoricalRadio).toBeTruthy()
-      await user.click(categoricalRadio)
-      expect(categoricalRadio).toBeChecked()
-
-      let columnsAccordion = await openEditorAccordion(canvasElement, 'Columns')
-      const geographySelect = getColumnSelect(columnsAccordion, 'map-geography')
-      await waitForOptionsToPopulate(geographySelect)
-      await user.selectOptions(geographySelect, 'State')
-      expect(canvas.queryByRole('button', { name: 'Open Columns and focus Geography' })).not.toBeInTheDocument()
-
-      const dataColumnSelect = getColumnSelect(columnsAccordion, 'map-data-column')
-      await waitForOptionsToPopulate(dataColumnSelect)
-      await performAndAssert(
-        'Categorical data column renders all regional values',
-        () => ({
-          regionNames: REGION_NAMES.filter(region => findRegionGroup(canvasElement, region)),
-          legendOrder: getLegendOrder(canvasElement),
-          region1Tooltip: findRegionGroup(canvasElement, 'Region 1')?.getAttribute('data-tooltip-html') || ''
-        }),
-        async () => user.selectOptions(dataColumnSelect, 'Current Week Positivity'),
-        (_before, after) =>
-          after.regionNames.join('|') === REGION_NAMES.join('|') &&
-          after.legendOrder.join('|') === EXPECTED_LEGEND_ORDER.join('|') &&
-          after.region1Tooltip.includes('Current Week Positivity: 20')
-      )
-      await waitForAbsence('.map-required-fields-alerts', canvasElement)
-      await waitForPresence('.map-container', canvasElement)
+      await mount()
       await assertVisualizationRendered(canvasElement)
+      await waitFor(() => {
+        expect(canvasElement.querySelector('.map-required-fields-alerts')).not.toBeInTheDocument()
+        expect(REGION_NAMES.filter(region => findRegionGroup(canvasElement, region))).toEqual(REGION_NAMES)
+        expect(getLegendOrder(canvasElement)).toEqual(EXPECTED_LEGEND_ORDER)
+        expect(getRegionGroup(canvasElement, 'Region 1')).toHaveAttribute(
+          'data-tooltip-html',
+          expect.stringContaining('Current Week Positivity: 20')
+        )
+      })
 
-      columnsAccordion = await openEditorAccordion(canvasElement, 'Columns')
+      let columnsAccordion = await openEditorAccordion(canvasElement, 'Columns', interact)
       const dataSectionToggle = columnsAccordion.querySelector<HTMLElement>(
         '[data-required-field-subsection="map-data-section"]'
       )!

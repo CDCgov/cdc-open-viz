@@ -6,22 +6,21 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-horizontal-stacked-bar-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Horizontal Bar',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -275,31 +274,23 @@ const numericAxisLabels = (labels: string[]) => labels.map(label => Number(label
 
 export const HBAR001: Story = {
   name: 'HBAR-001 — Build and configure a Horizontal Stacked Bar Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...createNewChartConfig({
+        type: 'chart',
+        visualizationType: 'Bar',
+        orientation: 'horizontal',
+        visualizationSubType: 'stacked'
+      }),
+      ...prepareRegressionCsv(CSV, 'horizontal-stacked-bar-regression.csv', true)
+    }
+  },
   parameters: { test: { timeout: 120000 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await chooseVisualizationForImport(canvas, user, 'Horizontal Bar (Stacked)')
-    await uploadRegressionCsv(canvasElement, user, CSV, 'horizontal-stacked-bar-regression.csv')
-
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(3))
-    HEADINGS.forEach(heading =>
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    )
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
-    const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-    await user.click(singleRow)
-
-    await configureImportedVisualization(canvas, user)
+    await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
       { section: 'Data Series', field: 'Add Data Series' },

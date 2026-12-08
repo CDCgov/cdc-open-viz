@@ -5,22 +5,21 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-multi-series-bar-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Bar Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -159,11 +158,19 @@ const hasFullRounding = (bar: ReturnType<typeof pathGeometry>[number]) =>
   bar.quadraticYValues.some(value => approximatelyEqual(value, bar.y)) &&
   bar.quadraticYValues.some(value => approximatelyEqual(value, bar.y + bar.height))
 
+const chartConfig = createNewChartConfig({ type: 'chart', visualizationType: 'Bar', orientation: 'vertical' })
+
 export const BAR001: Story = {
   name: 'BAR-001 — Build and configure a multi-series Bar Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...chartConfig,
+      xAxis: { ...chartConfig.xAxis, maxTickRotation: 45 },
+      ...prepareRegressionCsv(CSV, 'multi-series-bar-chart.csv', true)
+    }
+  },
   parameters: { test: { timeout: 30000 } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -182,29 +189,8 @@ export const BAR001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await chooseVisualizationForImport(canvas, user, 'Bar')
-      await uploadRegressionCsv(canvasElement, user, CSV, 'multi-series-bar-chart.csv')
-
-      await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
-      for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-      expect(
-        previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-      ).toEqual([
-        ['Q1', '120', '80'],
-        ['Q2', '180', '110'],
-        ['Q3', '150', '95'],
-        ['Q4', '220', '140']
-      ])
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
-      await user.click(canvas.getByRole('button', { name: /^Single Row/ }))
-
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
         { section: 'Data Series', field: 'Add Data Series' },

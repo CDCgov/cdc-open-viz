@@ -6,15 +6,13 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 import { SPARKLINE_CSV, getSparklineState } from './sparklineRegression'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-sparkline.md
@@ -22,7 +20,8 @@ import { SPARKLINE_CSV, getSparklineState } from './sparklineRegression'
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Sparkline',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -61,8 +60,13 @@ const requiredAlertText = (root: HTMLElement) =>
 
 export const SPARK001: Story = {
   name: 'SPARK-001 — Build and configure a Sparkline',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Line', orientation: 'vertical' }),
+      ...prepareRegressionCsv(SPARKLINE_CSV, 'sparkline-regression.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -81,28 +85,8 @@ export const SPARK001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      // Choose Line and import deterministic local data.
-      await chooseVisualizationForImport(canvas, user, 'Line')
-
-      await uploadRegressionCsv(canvasElement, user, SPARKLINE_CSV, 'sparkline-regression.csv')
-
-      await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
-      for (const heading of ['Time Period', 'Outreach Participants', 'Group']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr')
-      expect(normalize(previewRows[0].textContent)).toContain('01/01/2016')
-      expect(normalize(previewRows[0].textContent)).toContain('10')
-      expect(normalize(previewRows[0].textContent)).toContain('A')
-      expect(normalize(previewRows[5].textContent)).toContain('06/01/2016')
-      expect(normalize(previewRows[5].textContent)).toContain('25')
-      expect(normalize(previewRows[5].textContent)).toContain('B')
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
         { section: 'Data Series', field: 'Add Data Series' },

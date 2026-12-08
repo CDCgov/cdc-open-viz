@@ -2,28 +2,24 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  createPacedStoryAction,
   openEditorAccordion,
   performAndAssert,
-  waitForAbsence,
-  waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import { getColorContrast } from '@cdc/core/helpers/cove/accessibility'
 import { PATTERN_COLOR_DARK, PATTERN_COLOR_LIGHT } from '@cdc/core/helpers/patternColors'
 import oregonTopology from '@cdc/map/src/_stories/_mock/oregon-topojson.json'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  selectRegressionSample
-} from './regressionDataImport'
+import { createStateMapRegressionConfig } from './stateMapRegression'
 
 // Source regression: docs/qa/regression-scripts/build-a-standard-us-categorical-map.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. State or County Map',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -46,12 +42,6 @@ const isVisibleThroughAncestors = (element: Element | null, root: HTMLElement) =
     current = current.parentElement
   }
   return Boolean(element)
-}
-
-const columnSelect = (section: HTMLElement, target: 'map-geography' | 'map-data-column') => {
-  const select = section.querySelector<HTMLSelectElement>(`[data-required-field-control="${target}"]`)
-  expect(select).toBeTruthy()
-  return select!
 }
 
 const geography = (root: HTMLElement, name: string) => {
@@ -89,10 +79,10 @@ const geographyFill = (group: SVGGElement) => {
 
 export const MAP008: Story = {
   name: 'MAP-008 — Build a standard US categorical map',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  args: { config: createStateMapRegressionConfig('Location') },
+  play: async ({ canvasElement, mount, step }) => {
     const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
     const originalFetch = window.fetch
     const fetchInputs: string[] = []
     const originalConsoleError = console.error
@@ -116,65 +106,19 @@ export const MAP008: Story = {
       window.addEventListener('unhandledrejection', onRejection)
       window.addEventListener('error', onWindowError)
 
-      await chooseVisualizationForImport(canvas, user, 'United States (State- or County-Level)')
-      await selectRegressionSample(canvas, canvasElement, user, 'United States: State Sample Data')
-
-      for (const heading of ['STATE', 'Rate', 'Location', 'URL']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
-
-      let typeSection = await openEditorAccordion(canvasElement, 'Type')
-      expect(within(typeSection).getByRole('button', { name: /United States/ })).toHaveClass('active')
-      expect(within(typeSection).getByLabelText('Geography Subtype')).toHaveValue('us')
-      const mapType = within(typeSection)
-        .getAllByLabelText(/Map Type/, { selector: 'select' })
-        .find(select => Array.from((select as HTMLSelectElement).options).some(option => option.value === 'navigation'))
-      expect(mapType).toHaveValue('data')
-      const categorical = within(typeSection).getByRole('radio', { name: 'Categorical' })
-      await user.click(categorical)
-      expect(categorical).toBeChecked()
-
-      const columnsSection = await openEditorAccordion(canvasElement, 'Columns')
-      const geographySelect = columnSelect(columnsSection, 'map-geography')
-      await waitForOptionsToPopulate(geographySelect)
-      await user.selectOptions(geographySelect, 'STATE')
-      expect(geographySelect).toHaveValue('STATE')
-
-      const dataSelect = columnSelect(columnsSection, 'map-data-column')
-      await waitForOptionsToPopulate(dataSelect)
-      await waitForPresence('.map-required-fields-alerts', canvasElement)
-      await performAndAssert(
-        'Location renders the five categorical legend values',
-        () => ({
-          labels: legendLabels(canvasElement),
-          alabamaTooltip: canvasElement
-            .querySelector<SVGGElement>('g[data-name="Alabama"] > g.geo-group')
-            ?.getAttribute('data-tooltip-html')
-        }),
-        async () => user.selectOptions(dataSelect, 'Location'),
-        (_before, after) =>
-          CATEGORIES.every(category => after.labels.includes(category)) &&
-          Boolean(after.alabamaTooltip?.includes('Location: Vehicle'))
-      )
-      expect(dataSelect).toHaveValue('Location')
-      await waitForAbsence('.map-required-fields-alerts', canvasElement)
-      await waitForPresence('.map-container', canvasElement)
+      await mount()
       await assertVisualizationRendered(canvasElement)
-
-      typeSection = await openEditorAccordion(canvasElement, 'Type')
-      expect(within(typeSection).getByRole('radio', { name: 'Categorical' })).toBeChecked()
-
-      expect(legendLabels(canvasElement)).toHaveLength(CATEGORIES.length)
-      expect(new Set(legendLabels(canvasElement))).toEqual(new Set(CATEGORIES))
-      expect(canvasElement.querySelectorAll('.legend-container linearGradient stop')).toHaveLength(5)
+      await waitForPresence('g[data-name="Alabama"] > g.geo-group', canvasElement)
+      await waitFor(() => {
+        const labels = legendLabels(canvasElement)
+        expect(labels).toHaveLength(CATEGORIES.length)
+        expect(new Set(labels)).toEqual(new Set(CATEGORIES))
+        expect(canvasElement.querySelectorAll('.legend-container linearGradient stop')).toHaveLength(5)
+      })
 
       const alabama = geography(canvasElement, 'Alabama')
+      expect(alabama).toHaveAttribute('data-tooltip-html', expect.stringContaining('Location: Vehicle'))
+      expect(canvasElement.querySelector('.map-required-fields-alerts')).not.toBeInTheDocument()
       const colorado = geography(canvasElement, 'Colorado')
       const alaska = geography(canvasElement, 'Alaska')
       const oregon = geography(canvasElement, 'Oregon')
@@ -193,8 +137,9 @@ export const MAP008: Story = {
       expect(geographyFill(alaska)).toBe(workColor)
       expect(geographyFill(alaska)).not.toBe(geographyFill(alabama))
 
-      const layersSection = await openEditorAccordion(canvasElement, 'Custom Map Layers')
-      await user.click(within(layersSection).getByRole('button', { name: 'Add Map Layer' }))
+      const layersSection = await openEditorAccordion(canvasElement, 'Custom Map Layers', interact)
+      const addMapLayer = within(layersSection).getByRole('button', { name: 'Add Map Layer' })
+      await interact('Add a custom map layer', addMapLayer, () => user.click(addMapLayer))
       const layerButton = within(layersSection).getByRole('button', { name: 'Layer 1: New Custom Layer' })
       await user.click(layerButton)
       const layerItem = layerButton.closest<HTMLElement>('.map-layers-list')!
@@ -259,8 +204,9 @@ export const MAP008: Story = {
           JSON.stringify(after.stateFills) === JSON.stringify(stateFillsBeforeOverlay)
       )
 
-      const patternsSection = await openEditorAccordion(canvasElement, 'Pattern Settings')
-      await user.click(within(patternsSection).getByRole('button', { name: 'Add Geo Pattern' }))
+      const patternsSection = await openEditorAccordion(canvasElement, 'Pattern Settings', interact)
+      const addGeoPattern = within(patternsSection).getByRole('button', { name: 'Add Geo Pattern' })
+      await interact('Add a geographic pattern', addGeoPattern, () => user.click(addGeoPattern))
       const patternButton = within(patternsSection).getByRole('button', { name: 'Select Column' })
       await user.click(patternButton)
       const patternItem = patternButton.closest<HTMLElement>('.series-item')

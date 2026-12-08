@@ -81,6 +81,8 @@ Zero,0,0,Stable,2026-03-01,Zero,1,2
 ## Notes
 
 - The main story exercises the chooser-to-settings workflow.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/DB-001.Regression.stories.tsx`
 - Shared Markup Variables story: `packages/editor/src/_stories/SharedDataBiteMarkupVariables.Regression.stories.tsx`
 - Shared Advanced Editor story: `packages/editor/src/_stories/SharedDataBiteAdvancedEditor.Regression.stories.tsx`

@@ -77,4 +77,6 @@ mappings, marker appearance, tooltip interaction, and state drill-down settings 
 ## Notes
 
 - This is a focused geocode workflow, not exhaustive coverage of shared Map editor settings.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/MAP-005.Regression.stories.tsx`

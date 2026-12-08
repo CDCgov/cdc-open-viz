@@ -5,23 +5,23 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import countyTopology from '../../../map/src/components/UsaMap/data/cb_2019_us_county_20m.json'
+import { createNewMapConfig } from '@cdc/map/src/helpers/createNewMapConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  selectRegressionSample
-} from './regressionDataImport'
+import sampleCsv from '../components/DataImport/components/samples/valid-county-data.csv?raw'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-a-multi-state-map.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. State Map',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -63,10 +63,12 @@ const selectedStateOutlines = (root: HTMLElement) =>
 const unselectedStateOutlines = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<SVGGElement>('g.single-state.unselected'))
 
+const mapConfig = createNewMapConfig({ type: 'map' })
+
 export const MAP007: Story = {
   name: 'MAP-007 — Build a multi-state map',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: { config: { ...mapConfig, ...prepareRegressionCsv(sampleCsv, 'valid-county-data.csv', false) } },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -106,24 +108,8 @@ export const MAP007: Story = {
     }
 
     try {
-      await chooseVisualizationForImport(canvas, user, 'U.S. State')
-      await selectRegressionSample(canvas, canvasElement, user, 'United States: County Sample Data')
-
-      for (const heading of [
-        'FIPS Codes',
-        'County',
-        'Public Health Jurisdiction',
-        'Percent Vaccinated',
-        'Vaccination Coverage Group'
-      ]) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-
-      const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(verticalButton)
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
 
       let typeSection = await openEditorAccordion(canvasElement, 'Type')
       expect(within(typeSection).getByRole('button', { name: 'U.S. State' })).toHaveClass('active')

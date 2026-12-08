@@ -72,4 +72,6 @@ state selector and unselected-state visibility behavior unique to single-state m
 ## Notes
 
 - Dedicated map stories cover zoom behavior; this regression stays focused on the complete authoring workflow.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/MAP-006.Regression.stories.tsx`

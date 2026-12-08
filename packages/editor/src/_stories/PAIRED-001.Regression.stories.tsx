@@ -5,22 +5,21 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-paired-bar-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Paired Bar',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -32,7 +31,6 @@ North,80,40
 Central,50,70
 South,65,30`
 
-const HEADINGS = ['Region', 'Reported', 'Expected']
 const EXPECTED_ROWS = [
   ['North', '80', '40'],
   ['Central', '50', '70'],
@@ -232,31 +230,18 @@ const rowGaps = (bars: ReturnType<typeof semanticBars>) => {
 
 export const PAIRED001: Story = {
   name: 'PAIRED-001 — Build and configure a Paired Bar Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Paired Bar', orientation: 'horizontal' }),
+      ...prepareRegressionCsv(CSV, 'paired-bar-regression.csv', true)
+    }
+  },
   parameters: { test: { timeout: 120000 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await chooseVisualizationForImport(canvas, user, 'Paired Bar')
-    await uploadRegressionCsv(canvasElement, user, CSV, 'paired-bar-regression.csv')
-
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(3))
-    HEADINGS.forEach(heading =>
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    )
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
-    const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-    await user.click(singleRow)
-
-    await configureImportedVisualization(canvas, user)
+    await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
       { section: 'Data Series', field: 'Exactly 2 Data Series' },

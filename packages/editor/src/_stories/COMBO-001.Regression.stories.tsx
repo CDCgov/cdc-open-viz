@@ -2,37 +2,26 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  createPacedStoryAction,
   getEditorAccordionPanel,
   openEditorAccordion,
-  performAndAssert,
-  waitForAbsence,
-  waitForOptionsToPopulate,
-  waitForPresence
+  performAndAssert
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-combo-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Combo Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type User = ReturnType<typeof userEvent.setup>
-
-const CSV = `Quarter,Cases,Rate
-Q1,120,1200
-Q2,180,1600
-Q3,150,1400
-Q4,220,2000`
 
 const EXPECTED_ROWS = [
   ['Q1', '120', '1200'],
@@ -43,25 +32,16 @@ const EXPECTED_ROWS = [
 const EXPECTED_CASES = ['120', '180', '150', '220']
 const EXPECTED_RATE = ['1200', '1600', '1400', '2000']
 
+const data = EXPECTED_ROWS.map(([Quarter, Cases, Rate]) => ({ Quarter, Cases, Rate }))
+const comboConfig = createNewChartConfig({
+  type: 'chart',
+  visualizationType: 'Combo',
+  orientation: 'vertical',
+  data,
+  dataDescription: { horizontal: false, series: true, singleRow: true }
+})
+
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const getRequiredAlerts = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
-
-const requiredAlertText = (root: HTMLElement) =>
-  getRequiredAlerts(root)
-    .map(alert => normalize(alert.textContent))
-    .join('|')
-
-const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: string; field: string }>) => {
-  const alerts = getRequiredAlerts(root)
-  expect(alerts).toHaveLength(expected.length)
-  expected.forEach(({ section, field }) => {
-    const alert = alerts.find(candidate => candidate.textContent?.includes(`Missing field: ${field}.`))
-    expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
-    expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
-  })
-}
 
 const chartBody = (root: HTMLElement) => {
   const body = root.querySelector<HTMLElement>('.cove-visualization__body')
@@ -251,93 +231,32 @@ const visibleTooltipText = (root: HTMLElement) =>
 
 export const COMBO001: Story = {
   name: 'COMBO-001 — Build and configure a Combo Chart',
-  args: { config: {} },
-  parameters: { test: { timeout: 60000 } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const user = userEvent.setup()
-
-    await chooseVisualizationForImport(canvas, user, 'Combo Chart')
-    await uploadRegressionCsv(canvasElement, user, CSV, 'combo-chart-regression.csv')
-
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
-    for (const heading of ['Quarter', 'Cases', 'Rate']) {
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
+  args: {
+    config: {
+      ...comboConfig,
+      formattedData: data,
+      series: ['Cases', 'Rate'].map(dataKey => ({ dataKey, type: 'Bar', axis: 'Left', tooltip: true })),
+      xAxis: { ...comboConfig.xAxis, dataKey: 'Quarter' }
     }
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    await user.click(canvas.getByRole('button', { name: 'Yes', exact: true }))
-    await user.click(canvas.getByRole('button', { name: /^Single Row/ }))
-
-    await configureImportedVisualization(canvas, user)
-    await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
-    expectRequiredFields(canvasElement, [
-      { section: 'Data Series', field: 'Add Data Series' },
-      { section: 'Date/Category Axis', field: 'Data Key' }
-    ])
-    expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-
-    await openEditorAccordion(canvasElement, 'Data Series')
-    const addCases = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(addCases)
-    await performAndAssert(
-      'Adding Cases leaves only Data Key missing',
-      () => ({
-        alerts: requiredAlertText(canvasElement),
-        chart: canvasElement.querySelector('.cove-visualization__body')
-      }),
-      () => user.selectOptions(addCases, 'Cases'),
-      (before, after) =>
-        before.alerts.includes('Add Data Series') &&
-        before.alerts.includes('Data Key') &&
-        !after.alerts.includes('Add Data Series') &&
-        after.alerts.includes('Data Key') &&
-        after.chart === null
-    )
-
-    await openEditorAccordion(canvasElement, 'Date/Category Axis')
-    const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(dataKey)
-    await performAndAssert(
-      'Quarter resolves requirements and renders four Cases bars only',
-      () => ({ alerts: getRequiredAlerts(canvasElement).length, geometry: geometryState(canvasElement) }),
-      () => user.selectOptions(dataKey, 'Quarter'),
-      (before, after) =>
-        before.alerts === 1 &&
-        after.alerts === 0 &&
-        after.geometry.barCount === 4 &&
-        after.geometry.barsValid &&
-        after.geometry.lineCount === 0
-    )
-    await waitForAbsence('.chart-required-fields-alerts', canvasElement)
+  },
+  parameters: { test: { timeout: 60000 } },
+  play: async ({ canvasElement, step }) => {
+    const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
     await assertVisualizationRendered(canvasElement)
-    expect(rightAxisState(canvasElement).present).toBe(false)
-
-    await openEditorAccordion(canvasElement, 'Data Series')
-    const addRate = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(addRate)
-    await performAndAssert(
-      'Rate initially adds a second Bar series',
-      () => ({ geometry: geometryState(canvasElement), legend: legendLabels(canvasElement) }),
-      () => user.selectOptions(addRate, 'Rate'),
-      (before, after) =>
-        before.geometry.barCount === 4 &&
-        before.geometry.barsValid &&
-        before.geometry.casesValues.join('|') === EXPECTED_CASES.join('|') &&
-        before.geometry.rateValues.length === 0 &&
-        after.geometry.barCount === 8 &&
-        after.geometry.barsValid &&
-        after.geometry.casesValues.join('|') === EXPECTED_CASES.join('|') &&
-        after.geometry.rateValues.join('|') === EXPECTED_RATE.join('|') &&
-        after.geometry.lineCount === 0 &&
-        after.legend.join('|') === 'Cases|Rate' &&
-        new Set(after.legend).size === 2
-    )
+    await openEditorAccordion(canvasElement, 'Data Series', interact)
+    await waitFor(() => {
+      expect(canvasElement.querySelector('.chart-required-fields-alerts')).not.toBeInTheDocument()
+      expect(geometryState(canvasElement)).toMatchObject({
+        barCount: 8,
+        barsValid: true,
+        casesValues: EXPECTED_CASES,
+        rateValues: EXPECTED_RATE,
+        lineCount: 0
+      })
+      expect(rightAxisState(canvasElement).present).toBe(false)
+      expectExactLegend(canvasElement)
+    })
 
     let rateItem = await openSeries(canvasElement, 'Rate', user)
     let seriesType = seriesSelect(rateItem, 'Series Type')

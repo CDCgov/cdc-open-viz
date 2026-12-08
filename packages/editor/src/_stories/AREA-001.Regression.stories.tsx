@@ -5,22 +5,21 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-an-area-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Area Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -65,8 +64,13 @@ const legendLabels = (root: HTMLElement) => legendItems(root).map(item => normal
 
 export const AREA001: Story = {
   name: 'AREA-001 — Build and configure an Area Chart',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Area Chart', orientation: 'vertical' }),
+      ...prepareRegressionCsv(CSV, 'area-chart-regression.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -85,31 +89,8 @@ export const AREA001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      // Select Area Chart and import deterministic local data.
-      await chooseVisualizationForImport(canvas, user, 'Area Chart')
-
-      await uploadRegressionCsv(canvasElement, user, CSV, 'area-chart-regression.csv')
-
-      await waitFor(() => {
-        for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
-          expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-        }
-        const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-        expect(
-          previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-        ).toEqual([
-          ['Q1', '12', '3'],
-          ['Q2', '18', '5'],
-          ['Q3', '15', '4'],
-          ['Q4', '22', '7']
-        ])
-      })
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
         { section: 'Data Series', field: 'Add Data Series' },

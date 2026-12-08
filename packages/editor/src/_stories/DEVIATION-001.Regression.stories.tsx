@@ -6,22 +6,21 @@ import {
   openEditorAccordion,
   performAndAssert,
   waitForAbsence,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-deviation-bar-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Deviation Bar',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -224,29 +223,18 @@ const expectTargetGeometry = (root: HTMLElement) => {
 
 export const DEVIATION001: Story = {
   name: 'DEVIATION-001 — Build and configure a Deviation Bar chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Deviation Bar', orientation: 'horizontal' }),
+      ...prepareRegressionCsv(CSV, 'deviation-bar-regression.csv', false)
+    }
+  },
   parameters: { test: { timeout: 90000 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await chooseVisualizationForImport(canvas, user, 'Deviation Bar')
-    await uploadRegressionCsv(canvasElement, user, CSV, 'deviation-bar-regression.csv')
-
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(3))
-    for (const heading of ['Category', 'Score']) {
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    }
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-
-    await configureImportedVisualization(canvas, user)
+    await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
       { section: 'Data Series', field: 'Exactly 1 Data Series' },

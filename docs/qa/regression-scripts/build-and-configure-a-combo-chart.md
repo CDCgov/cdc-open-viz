@@ -29,7 +29,7 @@ The deliberately different Cases and Rate scales make the right-axis assignment 
 
 ## Preconditions
 
-- Start the single `COMBO001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete the entire workflow in one continuing editor session.
 
@@ -79,5 +79,6 @@ The deliberately different Cases and Rate scales make the right-axis assignment 
   accessible names. The automated story scopes each select through its visible label and owning series item as a
   role/DOM fallback pending a product fix.
 - No production-code change is authorized by this script.
+- The automated story opens with `Cases` and `Rate` mapped as bars, then tests the Line conversion and right axis.
 - Automated story: `packages/editor/src/_stories/COMBO-001.Regression.stories.tsx`
 - Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

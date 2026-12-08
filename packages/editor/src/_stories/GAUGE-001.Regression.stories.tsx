@@ -5,22 +5,20 @@ import {
   findEditorAccordionButton,
   openEditorAccordion,
   performAndAssert,
+  waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-gauge-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Waffle Chart/Gauge',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
@@ -51,8 +49,15 @@ const replaceText = async (input: HTMLElement, value: string) => {
 
 export const GAUGE001: Story = {
   name: 'GAUGE-001 — Build and configure a Gauge Chart',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      type: 'waffle-chart',
+      visualizationType: 'TP5 Gauge',
+      orientation: null,
+      ...prepareRegressionCsv(CSV, 'gauge-regression.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -71,21 +76,8 @@ export const GAUGE001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await chooseVisualizationForImport(canvas, user, 'Gauge Chart')
-      await uploadRegressionCsv(canvasElement, user, CSV, 'gauge-regression.csv')
-      for (const heading of ['Category', 'Current', 'Previous', 'Denominator', 'Status', 'Report Date', 'Optional']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(3))
-      const previewRows = canvasElement.querySelectorAll('table.data-table tbody tr')
-      expect(normalize(previewRows[0].textContent)).toContain('Total')
-      expect(normalize(previewRows[1].textContent)).toContain('Other')
-      expect(normalize(previewRows[2].textContent)).toContain('Stable')
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-      await configureImportedVisualization(canvas, user)
+      await mount()
+      await waitForEditor(canvas)
       for (const section of ['General', 'Data', 'Visual', 'Markup Variables']) {
         expect(findEditorAccordionButton(canvasElement, section)).toBeVisible()
       }

@@ -31,7 +31,7 @@ Goal is continuous. Observed has one two-point segment and two isolated values, 
 
 ## Preconditions
 
-- Start the single `LINE001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete the entire workflow in one continuing editor session.
 - Do not modify production Chart or Editor behavior to satisfy this regression.
@@ -76,5 +76,7 @@ Goal is continuous. Observed has one two-point segment and two isolated values, 
 - Line Weight, end-label color matching, and symbol-limit behavior are intentionally excluded because their current contracts are misleading.
 - Isolated-point sizing is intentionally excluded because disabling emphasis does not currently match ordinary point size.
 - Special/preliminary lines, filters, labels, confidence intervals, and Line Race remain outside this focused workflow.
+- The automated story opens with `Observed` and `Goal` mapped to `Date`, then tests point symbols, missing-value gaps,
+  tooltips, and the rendered table.
 - Automated story: `packages/editor/src/_stories/LINE-001.Regression.stories.tsx`
 - Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

@@ -29,7 +29,7 @@ The four chronological rows create three crossing rank series, twelve rank nodes
 
 ## Preconditions
 
-- Start the single `BUMP001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete setup and every settings section in the same continuing editor session; do not reload, remount, or inject a
   prebuilt configuration between sections.
@@ -140,6 +140,8 @@ the editor controls and hide/show restoration.
 
 - The integrated workflow covers representative Bump settings.
 - Breaking assertions were removed at human direction; no production fix is authorized by this script.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/BUMP-001.Regression.stories.tsx`
 - Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
 - Shared Markup Variables story: `packages/editor/src/_stories/SharedChartMarkupVariables.Regression.stories.tsx`

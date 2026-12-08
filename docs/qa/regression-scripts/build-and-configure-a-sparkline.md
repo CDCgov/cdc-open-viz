@@ -94,5 +94,7 @@ Time Period,Outreach Participants,Group
   exhaustive palette, pattern, annotation, and axis settings.
 - Spark Line intentionally does not support Legend, Data Table, Donut, Super Title, legacy Footnotes, labels-on-data,
   or Animate Visualization controls.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/SPARK-001.Regression.stories.tsx`
 - Shared required-field navigation: `packages/editor/src/_stories/SharedChartRequiredFields.Regression.stories.tsx`

@@ -78,5 +78,7 @@ Q4,220,140,22,C-220
 
 - Series Column Settings, Confidence Keys, Dynamic Category, Preliminary Data, and Data Table integration are
   intentionally deferred to focused regressions.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/BAR-002.Regression.stories.tsx`
 - Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

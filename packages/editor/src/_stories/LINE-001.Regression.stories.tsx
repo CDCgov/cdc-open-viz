@@ -2,39 +2,24 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  getEditorAccordionPanel,
+  createPacedStoryAction,
   openEditorAccordion,
-  performAndAssert,
-  waitForAbsence,
-  waitForOptionsToPopulate,
-  waitForPresence
+  performAndAssert
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
-import {
-  chooseVisualizationForImport,
-  configureImportedVisualization,
-  uploadRegressionCsv
-} from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-line-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Chart/Line Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type User = ReturnType<typeof userEvent.setup>
-
-const CSV = `Date,Observed,Goal
-2026-01-01,12,15
-2026-01-08,18,17
-2026-01-15,,19
-2026-01-22,25,21
-2026-01-29,,23
-2026-02-05,30,25`
 
 const HEADINGS = ['Date', 'Observed', 'Goal']
 const EXPECTED_ROWS = [
@@ -46,33 +31,16 @@ const EXPECTED_ROWS = [
   ['2026-02-05', '30', '25']
 ]
 
+const data = EXPECTED_ROWS.map(([Date, Observed, Goal]) => ({ Date, Observed, Goal }))
+const dateFormat = '%Y-%m-%d'
+const lineConfig = createNewChartConfig({
+  type: 'chart',
+  visualizationType: 'Line',
+  data,
+  dataDescription: { horizontal: false, series: true, singleRow: true }
+})
+
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const replaceText = async (user: User, control: HTMLElement, value: string) => {
-  await user.clear(control)
-  await user.type(control, value)
-}
-
-const requiredAlerts = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
-
-const requiredAlertText = (root: HTMLElement) =>
-  requiredAlerts(root)
-    .map(alert => normalize(alert.textContent))
-    .join('|')
-
-const expectRequiredFields = (root: HTMLElement) => {
-  const expected = [
-    { section: 'Data Series', field: 'Add Data Series' },
-    { section: 'Date/Category Axis', field: 'Data Key' }
-  ]
-  expect(requiredAlerts(root)).toHaveLength(expected.length)
-  expected.forEach(({ section, field }) => {
-    const alert = requiredAlerts(root).find(candidate => candidate.textContent?.includes(`Missing field: ${field}.`))
-    expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
-    expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
-  })
-}
 
 const linePaths = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<SVGPathElement>('g.line-chart-group path.visx-linepath'))
@@ -218,67 +186,29 @@ const dateAxisLabels = (root: HTMLElement) =>
 
 export const LINE001: Story = {
   name: 'LINE-001 — Build and configure a Line Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...lineConfig,
+      formattedData: data,
+      series: ['Observed', 'Goal'].map(dataKey => ({ dataKey, type: 'Line', axis: 'Left', tooltip: true })),
+      xAxis: {
+        ...lineConfig.xAxis,
+        type: 'date-time',
+        dataKey: 'Date',
+        dateParseFormat: dateFormat,
+        dateDisplayFormat: dateFormat
+      },
+      tooltips: { ...lineConfig.tooltips, dateDisplayFormat: dateFormat },
+      table: { ...lineConfig.table, defaultSort: { column: 'Date', sortDirection: 'desc' } }
+    }
+  },
   parameters: { test: { timeout: 120000 } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await chooseVisualizationForImport(canvas, user, 'Line')
-    await uploadRegressionCsv(canvasElement, user, CSV, 'line-chart-regression.csv')
+    const interact = createPacedStoryAction(step)
 
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
-    HEADINGS.forEach(heading =>
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    )
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-    await user.click(yesSeries)
-    const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-    await user.click(singleRow)
-
-    await configureImportedVisualization(canvas, user)
-    await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
-    expectRequiredFields(canvasElement)
-    expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-
-    await openEditorAccordion(canvasElement, 'Data Series')
-    const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(addSeries)
-    await performAndAssert(
-      'Adding Observed leaves only Data Key missing',
-      () => requiredAlertText(canvasElement),
-      () => user.selectOptions(addSeries, 'Observed'),
-      (before, after) =>
-        before.includes('Add Data Series') &&
-        before.includes('Data Key') &&
-        !after.includes('Add Data Series') &&
-        after.includes('Data Key')
-    )
-    await user.selectOptions(addSeries, 'Goal')
-    for (const series of ['Observed', 'Goal']) {
-      const seriesHeading = within(getEditorAccordionPanel(canvasElement, 'Data Series'))
-        .getAllByRole('button', { name: `move ${series}` })
-        .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
-      expect(seriesHeading, `Expected retained ${series} series`).toBeVisible()
-    }
-
-    const axisPanel = within(await openEditorAccordion(canvasElement, 'Date/Category Axis'))
-    const scalingType = axisPanel.getByRole('combobox', { name: /^Data Scaling Type/ }) as HTMLSelectElement
-    await user.selectOptions(scalingType, 'date-time')
-    const dataKey = axisPanel.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(dataKey)
-    await user.selectOptions(dataKey, 'Date')
-    await replaceText(user, axisPanel.getByRole('textbox', { name: /^Date Parse Format/i }), '%Y-%m-%d')
-    await replaceText(user, axisPanel.getByRole('textbox', { name: /^AXIS DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
-    await replaceText(user, axisPanel.getByRole('textbox', { name: /^HOVER DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
-    await waitForAbsence('.chart-required-fields-alerts', canvasElement)
     await assertVisualizationRendered(canvasElement)
     await waitFor(() => expect(linePaths(canvasElement)).toHaveLength(2))
     expectValidLinePaths(canvasElement)
@@ -290,8 +220,9 @@ export const LINE001: Story = {
       expect(labels).toContain('2026-02-05')
     })
     expect(legendLabels(canvasElement)).toEqual(['Observed', 'Goal'])
+    expect(canvasElement.querySelector('.chart-required-fields-alerts')).not.toBeInTheDocument()
 
-    const visualPanel = within(await openEditorAccordion(canvasElement, 'Visual'))
+    const visualPanel = within(await openEditorAccordion(canvasElement, 'Visual', interact))
     const symbols = visualPanel.getByRole('combobox', { name: /^Line Datapoint Symbols/ })
     const style = visualPanel.getByRole('combobox', { name: /^Line Datapoint Style/ })
     const color = visualPanel.getByRole('combobox', { name: /^Line Datapoint Color/ })

@@ -88,4 +88,6 @@ pattern.
 ## Notes
 
 - Category sorting and legend toggling have focused coverage elsewhere and are outside this workflow regression.
+- The automated story opens with the U.S. state sample mapped to `STATE` and `Location`, then tests map layers,
+  geographic patterns, and tooltips.
 - Automated story: `packages/editor/src/_stories/MAP-008.Regression.stories.tsx`

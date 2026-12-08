@@ -221,6 +221,32 @@ export const UploadHorizontalCsv: Story = {
   }
 }
 
+export const ConfigureSankeyWithoutDataDesigner: Story = {
+  args: { config: {} },
+  play: async context => {
+    const { canvasElement, step } = context
+    const flow = importFlow(context)
+    await flow.start('Sankey Diagram')
+
+    const columns = ['Source', 'Target', 'People']
+    const rows = [
+      ['Referral', 'Screened', '100'],
+      ['Screened', 'Eligible', '80']
+    ]
+    const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
+    await step('Upload and preview the Sankey CSV', async () => {
+      const table = await uploadRegressionCsv(canvasElement, flow.user, csv, 'sankey.csv')
+      assertPreview(table as HTMLElement, columns, rows)
+      expect(flow.canvas.queryByText('Data Orientation')).not.toBeInTheDocument()
+    })
+
+    await flow.configure()
+    for (const field of ['Source Column', 'Target Column', 'Value Column']) {
+      expect(await flow.canvas.findByRole('button', { name: `Open Sankey and focus ${field}` })).toBeVisible()
+    }
+  }
+}
+
 export const UseSingleSeriesMapSample: Story = {
   args: { config: {} },
   play: async context => {

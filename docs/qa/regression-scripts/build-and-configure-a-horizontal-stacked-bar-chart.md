@@ -29,7 +29,7 @@ adjacency, and equal stack endpoints observable without relying on DOM order.
 
 ## Preconditions
 
-- Start the single `HBAR001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete the entire workflow in one continuing editor session.
 
@@ -72,5 +72,7 @@ adjacency, and equal stack endpoints observable without relying on DOM order.
 - Regular-horizontal transitions and rounded styles remain covered by BAR-001; series lifecycle and ranking remain covered by BAR-002.
 - Negative stacks, Bar Race, lollipop, patterns, confidence intervals, filters, and exhaustive shared panels are outside this regression.
 - No production-code change is authorized by this script.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/HBAR-001.Regression.stories.tsx`
 - Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
