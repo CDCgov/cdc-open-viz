@@ -121,3 +121,4 @@ HTML-enabled legend text, location links, and representative Data Table, Interac
   value of at least `1000` is required for that distinct formatting assertion.
 - Screenshots may be retained as diagnostic evidence, but functional and semantic checks determine pass or failure.
 - Automated story: `packages/editor/src/_stories/MAP-003.Regression.stories.tsx`
+- Shared Legend story: `packages/editor/src/_stories/SharedMapLegend.Regression.stories.tsx`

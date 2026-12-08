@@ -362,28 +362,6 @@ export const MAP002: Story = {
           after.buttonCount === 9 &&
           after.order.join('|') === EXPECTED_LEGEND_ORDER.join('|')
       )
-      const legendTitleInput = within(legendAccordion).getByLabelText('Legend Title')
-      const legendDescriptionInput = within(legendAccordion).getByLabelText('Legend Description')
-      await performAndAssert(
-        'Legend title markup renders strong text',
-        () => canvasElement.querySelector('[aria-label="Map Legend"] h3 strong')?.textContent || '',
-        async () => {
-          await user.clear(legendTitleInput)
-          await user.type(legendTitleInput, '<strong>Current week positivity</strong>')
-        },
-        (_before, after) => after === 'Current week positivity'
-      )
-      await performAndAssert(
-        'Legend description markup renders emphasized text',
-        () => canvasElement.querySelector('[aria-label="Map Legend"] p em')?.textContent || '',
-        async () => {
-          await user.clear(legendDescriptionInput)
-          await user.type(legendDescriptionInput, '<em>Values from lowest to highest</em>')
-        },
-        (_before, after) => after === 'Values from lowest to highest'
-      )
-      expect(canvasElement.querySelector('[aria-label="Map Legend"]')?.textContent).not.toMatch(/<(strong|em)\b/i)
-
       const categorySortSelect = getSelectByLabel(legendAccordion, 'Category Sort')
       await performAndAssert(
         'Category sort exposes the authored order',

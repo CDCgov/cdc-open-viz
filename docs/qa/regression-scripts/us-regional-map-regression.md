@@ -100,3 +100,4 @@ Interactivity and Visual settings.
   error remains a failure.
 - Screenshots may be retained as diagnostic evidence, but functional and semantic checks determine pass or failure.
 - Automated story: `packages/editor/src/_stories/MAP-002.Regression.stories.tsx`
+- Shared Legend story: `packages/editor/src/_stories/SharedMapLegend.Regression.stories.tsx`

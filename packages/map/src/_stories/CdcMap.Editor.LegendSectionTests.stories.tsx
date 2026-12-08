@@ -8,7 +8,7 @@ import { performAndAssert, waitForEditor, waitForPresence, openAccordion } from 
 type Story = StoryObj<typeof CdcMap>
 
 const mapMeta: Meta<typeof CdcMap> = {
-  title: 'Components/Templates/Map/Editor Tests',
+  title: 'Regression Tests/Shared/Legend/Map',
   component: CdcMap,
   parameters: {
     layout: 'fullscreen'

@@ -413,30 +413,6 @@ export const BUMP001: Story = {
     await replaceText(user, within(configuredNoteItem!).getByRole('textbox', { name: 'Label' }), 'Context')
     await waitFor(() => expect(bumpCircles(canvasElement)[0].dataset.tooltipHtml).toContain('Context: Opening'))
 
-    await openSection(canvas, canvasElement, 'Legend')
-    expectPanelInventory(canvasElement, 'Legend', [
-      'Position',
-      'Legend Style',
-      'Legend Group By',
-      'Legend Behavior',
-      'Reverse Labels',
-      'Hide Legend Box',
-      'Single Row Legend',
-      'Hide Legend',
-      'Title',
-      'Legend Description',
-      'Unified Legend'
-    ])
-    const hide = canvas
-      .getAllByRole('checkbox', { name: /^Hide Legend/ })
-      .find(control => control.getAttribute('name') === 'hide')
-    expect(hide, 'Expected Hide Legend checkbox').toBeTruthy()
-    expect(canvasElement.querySelector('.legend-container')).toBeVisible()
-    await user.click(hide!)
-    await waitFor(() => expect(canvasElement.querySelector('.legend-container')).toBeNull())
-    await user.click(hide!)
-    await waitFor(() => expect(canvasElement.querySelector('.legend-container')).toBeVisible())
-
     expect(accordionButton(canvasElement, 'Filters')).toBeVisible()
 
     await openSection(canvas, canvasElement, 'Footnotes')

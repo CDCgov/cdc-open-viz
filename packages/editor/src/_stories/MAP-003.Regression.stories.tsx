@@ -345,21 +345,6 @@ export const MAP003: Story = {
       await user.unhover(coteDIvoire)
 
       const legendAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Legend')
-      const legendTitle = within(legendAccordion).getByLabelText('Legend Title')
-      const legendDescription = within(legendAccordion).getByLabelText('Legend Description')
-      await performAndAssert(
-        'Legend title markup renders strong text',
-        () => canvasElement.querySelector('[aria-label="Map Legend"] h3 strong')?.textContent || '',
-        async () => user.type(legendTitle, '<strong>World rate ranges</strong>'),
-        (_before, after) => after === 'World rate ranges'
-      )
-      await performAndAssert(
-        'Legend description markup renders emphasized text',
-        () => canvasElement.querySelector('[aria-label="Map Legend"] p em')?.textContent || '',
-        async () => user.type(legendDescription, '<em>Five quantile classes plus special category</em>'),
-        (_before, after) => after === 'Five quantile classes plus special category'
-      )
-      expect(canvasElement.querySelector('[aria-label="Map Legend"]')?.textContent).not.toMatch(/<(strong|em)\b/i)
       const unifiedLegend = getCheckbox(legendAccordion, 'Unified Legend')
       await user.click(unifiedLegend)
       expect(unifiedLegend).toBeChecked()

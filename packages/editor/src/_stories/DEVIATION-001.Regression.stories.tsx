@@ -205,19 +205,6 @@ const cornerRadii = (bar: SVGForeignObjectElement) => {
   }
 }
 
-const legendState = (root: HTMLElement) => {
-  const container = root.querySelector<HTMLElement>('.legend-container')
-  return {
-    visible: isRendered(container),
-    labels: container && isRendered(container) ? legendLabels(root) : [],
-    visibleItems: container
-      ? Array.from(container.querySelectorAll<HTMLElement>('.legend-item[class*="legend-text--"]')).filter(item =>
-          isRendered(item)
-        ).length
-      : 0
-  }
-}
-
 const dataTableState = (root: HTMLElement) => {
   const container = root.querySelector<HTMLElement>('.data-table-container')
   return { visible: isRendered(container) }
@@ -477,36 +464,6 @@ export const DEVIATION001: Story = {
       expect(normalize(tooltip?.textContent)).toMatch(/(?:^|\s)20(?:\s|$)/)
     })
     await user.unhover(belowBar!)
-
-    await openSection(canvas, canvasElement, 'Legend')
-    expect(legendLabels(canvasElement)).toEqual(['Below Goal', 'Above Goal'])
-    const reverseLabels = canvas.getByRole('checkbox', { name: /^Reverse Labels$/i })
-    await performAndAssert(
-      'Reverse Labels reverses the semantic legend order',
-      () => legendLabels(canvasElement),
-      () => user.click(reverseLabels),
-      (before, after) => before.join('|') === 'Below Goal|Above Goal' && after.join('|') === 'Above Goal|Below Goal'
-    )
-    const hideLegend = canvas
-      .getAllByRole('checkbox', { name: /^Hide Legend/i })
-      .find(control => control.getAttribute('name') === 'hide')
-    expect(hideLegend, 'Expected Hide Legend checkbox').toBeTruthy()
-    await performAndAssert(
-      'Hide Legend makes the rendered legend non-visible',
-      () => legendState(canvasElement),
-      () => user.click(hideLegend!),
-      (before, after) => before.visible && before.visibleItems === 2 && !after.visible && after.visibleItems === 0
-    )
-    await performAndAssert(
-      'Showing the legend restores visible reversed Goal labels',
-      () => legendState(canvasElement),
-      () => user.click(hideLegend!),
-      (before, after) =>
-        !before.visible &&
-        after.visible &&
-        after.visibleItems === 2 &&
-        after.labels.join('|') === 'Above Goal|Below Goal'
-    )
 
     await openSection(canvas, canvasElement, 'Data Table')
     const showDataTable = canvas.getByRole('checkbox', { name: /^Show Data Table/i })

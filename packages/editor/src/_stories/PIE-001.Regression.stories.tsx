@@ -109,12 +109,6 @@ const replaceText = async (input: HTMLElement, value: string, user: ReturnType<t
   if (value) await user.type(input, value)
 }
 
-const pasteText = async (input: HTMLElement, value: string, user: ReturnType<typeof userEvent.setup>) => {
-  await user.clear(input)
-  await user.click(input)
-  await user.paste(value)
-}
-
 export const PIE001: Story = {
   name: 'PIE-001 — Build and configure a Pie Chart',
   args: { config: {} },
@@ -433,66 +427,6 @@ export const PIE001: Story = {
             ({ category }) =>
               after.categories.includes(category) && after.legend.includes(category) && after.table.includes(category)
           )
-      )
-
-      // Legend: bottom placement, hide, and full restoration.
-      await openAccordion(canvas, 'Legend')
-      await performAndAssert(
-        'Legend Description parses supported HTML',
-        () => {
-          const description = canvasElement.querySelector<HTMLElement>(
-            '[role="region"][aria-label="legend"] p.cove-prose'
-          )
-          return {
-            text: normalize(description?.textContent),
-            emphasis: normalize(description?.querySelector('em')?.textContent)
-          }
-        },
-        () =>
-          pasteText(
-            canvas.getByLabelText(/^Legend Description/, { selector: 'textarea' }),
-            '<em>Stable category colors</em>',
-            user
-          ),
-        (_before, after) => after.text === 'Stable category colors' && after.emphasis === 'Stable category colors'
-      )
-      expect(canvasElement.querySelector('[role="region"][aria-label="legend"]')?.textContent).not.toMatch(/<em\b/i)
-      const hideLegend = canvas
-        .getAllByRole('checkbox', { name: /^Hide Legend/ })
-        .find(control => control.getAttribute('name') === 'hide')
-      expect(hideLegend, 'Expected Hide Legend checkbox').toBeTruthy()
-      await performAndAssert(
-        'Right position establishes the regression baseline',
-        () => Array.from(canvasElement.querySelector('.legend-container')?.classList || []),
-        () => user.selectOptions(canvas.getByRole('combobox', { name: /^Position/ }), 'right'),
-        (before, after) => !before.includes('right') && after.includes('right')
-      )
-      await performAndAssert(
-        'Bottom position moves the rendered legend',
-        () => Array.from(canvasElement.querySelector('.legend-container')?.classList || []),
-        () => user.selectOptions(canvas.getByRole('combobox', { name: /^Position/ }), 'bottom'),
-        (before, after) => before.includes('right') && after.includes('bottom') && !after.includes('right')
-      )
-      await performAndAssert(
-        'Hide Legend removes the rendered legend',
-        () => Boolean(canvasElement.querySelector('.legend-container')),
-        () => user.click(hideLegend!),
-        (before, after) => before && !after
-      )
-      await performAndAssert(
-        'Showing the legend restores its bottom placement',
-        () => ({
-          present: Boolean(canvasElement.querySelector('.legend-container')),
-          bottom: canvasElement.querySelector('.legend-container')?.classList.contains('bottom') || false
-        }),
-        () => user.click(hideLegend!),
-        (before, after) => !before.present && after.present && after.bottom
-      )
-      await performAndAssert(
-        'Right position restores the original rendered legend placement',
-        () => Array.from(canvasElement.querySelector('.legend-container')?.classList || []),
-        () => user.selectOptions(canvas.getByRole('combobox', { name: /^Position/ }), 'right'),
-        (before, after) => before.includes('bottom') && after.includes('right') && !after.includes('bottom')
       )
 
       // Data Table: rendered visibility is reversible and exact category/percentage pairing survives.
