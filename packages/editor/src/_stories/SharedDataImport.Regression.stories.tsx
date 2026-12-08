@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { performAndAssert } from '@cdc/core/helpers/testing'
+import {
+  assertRequiredFieldNavigation,
+  createPacedStoryAction,
+  waitForAbsence,
+  waitForOptionsToPopulate,
+  waitForPresence
+} from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
 import {
   chooseVisualizationForImport,
@@ -17,122 +23,262 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
-type User = ReturnType<typeof userEvent.setup>
+type PlayContext = Parameters<NonNullable<Story['play']>>[0]
 
-const selectSeriesAnswer = async (canvas: Canvas, user: User, answer: 'Yes' | 'No') => {
-  const selected = canvas.getByRole('button', { name: answer, exact: true })
-  const other = canvas.getByRole('button', { name: answer === 'Yes' ? 'No' : 'Yes', exact: true })
-  expect(selected).toBeVisible()
-  expect(other).toBeVisible()
-  await performAndAssert(
-    `${answer} becomes the selected multiple-series answer`,
-    () => ({ selected: selected.style.backgroundColor, other: other.style.backgroundColor }),
-    async () => {
-      await user.click(selected)
-      await user.unhover(selected)
-    },
-    (before, after) =>
-      before.selected === before.other && after.selected === 'rgb(1, 93, 170)' && after.other === 'rgb(0, 52, 93)'
+const configureName = { name: 'Configure your visualization' }
+const lineRows = [
+  ['2026-01-01', '12', '20'],
+  ['2026-02-01', '15', '21']
+]
+
+const rowValues = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('cell', { hidden: true })
+    .map(cell => cell.textContent?.trim())
+
+const assertPreview = (table: HTMLElement, columns: string[], rows: string[][]) => {
+  expect(table).toBeVisible()
+  const preview = within(table)
+  expect(preview.getAllByRole('columnheader', { hidden: true }).map(header => header.textContent?.trim())).toEqual(
+    columns
   )
+  expect(preview.getAllByRole('row', { hidden: true }).slice(1).map(rowValues)).toEqual(rows)
+}
+
+const importFlow = ({ canvasElement, step }: PlayContext) => {
+  const canvas = within(canvasElement)
+  const user = userEvent.setup()
+  const interact = createPacedStoryAction(step)
+
+  const start = async (visualization: string) => {
+    expect(canvas.getByText('2. Import Data')).toHaveClass('disabled')
+    const chooser = await canvas.findByRole('button', { name: visualization })
+    await interact(`Start a ${visualization} visualization`, chooser, async () => {
+      await chooseVisualizationForImport(canvas, user, visualization)
+      expect(canvas.getByText('2. Import Data')).toHaveClass('active')
+    })
+  }
+
+  const describeLayout = async (orientation: 'Vertical' | 'Horizontal', answer: 'Yes' | 'No') => {
+    expect(canvas.queryByRole('button', configureName)).not.toBeInTheDocument()
+    const layout = canvas.getByRole('button', { name: new RegExp(`^${orientation}`) })
+    await interact(`Choose ${orientation.toLowerCase()} data`, layout, async () => {
+      await user.click(layout)
+      expect(layout).toHaveClass('active')
+    })
+    const series = canvas.getByRole('button', { name: answer })
+    await interact(answer === 'Yes' ? 'Describe multiple series' : 'Describe a single series', series, async () => {
+      await user.click(series)
+      await user.unhover(series)
+      const other = canvas.getByRole('button', { name: answer === 'Yes' ? 'No' : 'Yes' })
+      expect(series.style.backgroundColor).toBe('rgb(1, 93, 170)')
+      expect(other.style.backgroundColor).toBe('rgb(0, 52, 93)')
+    })
+  }
+
+  const configure = async () => {
+    const button = await canvas.findByRole('button', configureName)
+    expect(button).toBeEnabled()
+    await interact('Configure the imported visualization', button, async () => {
+      await configureImportedVisualization(canvas, user)
+      expect(canvas.getByText('3. Configure')).toHaveClass('active')
+    })
+  }
+
+  const select = (label: string, control: HTMLElement, value: string) =>
+    interact(label, control, () => user.selectOptions(control, value))
+
+  return { canvas, user, interact, start, describeLayout, configure, select }
+}
+
+const importLineCsv = async (context: PlayContext, csv: string, columns: string[], rows: string[][]) => {
+  const { canvasElement, step } = context
+  const flow = importFlow(context)
+  await flow.start('Line')
+  await step('Upload the CSV and verify the data preview', async () => {
+    const table = await uploadRegressionCsv(canvasElement, flow.user, csv, 'line.csv')
+    expect(flow.canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
+    assertPreview(table as HTMLElement, columns, rows)
+  })
+  return flow
+}
+
+const completeLineMapping = async (context: PlayContext, flow: ReturnType<typeof importFlow>, category: string) => {
+  const { canvasElement } = context
+  const { canvas, select } = flow
+  await waitForPresence('.chart-required-fields-alerts', canvasElement)
+  await assertRequiredFieldNavigation(context, 'Data Series', 'Add Data Series', 'data-series')
+  const series = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
+  await waitForOptionsToPopulate(series)
+  await select('Add Observed from the imported data', series, 'Observed')
+  await select('Add Goal from the imported data', series, 'Goal')
+
+  await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
+  const axis = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
+  await waitForOptionsToPopulate(axis)
+  await select('Map the dates to the category axis', axis, category)
+
+  await waitForAbsence('.chart-required-fields-alerts', canvasElement)
+  await context.step('Verify both lines and their imported values', async () => {
+    await waitFor(() => {
+      const lines = Array.from(canvasElement.querySelectorAll<SVGPathElement>('g.line-chart-group path.visx-linepath'))
+      expect(lines).toHaveLength(2)
+      lines.forEach(line => {
+        expect(line).toBeVisible()
+        expect(line.getAttribute('d')).toMatch(/^M[^L]+L/)
+      })
+      expect(lines[0].getAttribute('d')).not.toBe(lines[1].getAttribute('d'))
+      const table = canvasElement.querySelector('.cove-visualization__body table.data-table')
+      const headings = Array.from(table?.querySelectorAll('thead th') ?? [], th =>
+        th.querySelector(':scope > span:first-child')?.textContent?.trim()
+      )
+      expect(headings).toEqual([category, 'Observed', 'Goal'])
+      const rows = Array.from(table?.querySelectorAll('tbody tr') ?? [], row =>
+        Array.from(row.querySelectorAll('td'), cell => cell.textContent?.trim())
+      )
+      expect(rows).toEqual(lineRows)
+    })
+  })
 }
 
 export const UploadMultiSeriesCsv: Story = {
   args: { config: {} },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const user = userEvent.setup()
-    const configureName = { name: 'Configure your visualization' }
+  play: async context => {
+    const columns = ['Date', 'Observed', 'Goal']
+    const csv = [columns, ...lineRows].map(row => row.join(',')).join('\n')
+    const flow = await importLineCsv(context, csv, columns, lineRows)
+    await flow.describeLayout('Vertical', 'Yes')
 
-    expect(canvas.getByText('2. Import Data')).toHaveClass('disabled')
-    await chooseVisualizationForImport(canvas, user, 'Line')
-    expect(canvas.getByText('2. Import Data')).toHaveClass('active')
-    const table = await uploadRegressionCsv(
-      canvasElement,
-      user,
-      'Date,Observed,Goal\n2026-01-01,12,20\n2026-02-01,15,21',
-      'line.csv'
+    const singleRow = flow.canvas.getByRole('button', { name: /^Single Row/ })
+    await flow.interact('Use one row per date', singleRow, async () => {
+      await flow.user.click(singleRow)
+      expect(singleRow).toHaveClass('active')
+      expect(flow.canvas.getByRole('button', { name: /^Multiple Rows/ })).not.toHaveClass('active')
+    })
+    await flow.configure()
+    await completeLineMapping(context, flow, 'Date')
+  }
+}
+
+const designerSelect = (canvas: ReturnType<typeof within>, question: RegExp) =>
+  within(canvas.getByText(question).parentElement!).getByRole('combobox')
+
+export const UploadMultiRowCsv: Story = {
+  args: { config: {} },
+  play: async context => {
+    const columns = ['Date', 'Measure', 'Value']
+    const rows = lineRows.flatMap(([date, observed, goal]) => [
+      [date, 'Observed', observed],
+      [date, 'Goal', goal]
+    ])
+    const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
+    const flow = await importLineCsv(context, csv, columns, rows)
+    await flow.describeLayout('Vertical', 'Yes')
+
+    const multipleRows = flow.canvas.getByRole('button', { name: /^Multiple Rows/ })
+    await flow.interact('Use multiple rows per date', multipleRows, async () => {
+      await flow.user.click(multipleRows)
+      expect(multipleRows).toHaveClass('active')
+    })
+    await flow.select(
+      'Identify Measure as the series field',
+      designerSelect(flow.canvas, /represents which series/),
+      'Measure'
     )
-    expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
-    expect(table).toBeVisible()
-    const preview = within(table as HTMLElement)
-    expect(preview.getAllByRole('columnheader', { hidden: true }).map(header => header.textContent?.trim())).toEqual([
-      'Date',
-      'Observed',
-      'Goal'
-    ])
-    expect(
-      preview
-        .getAllByRole('row', { hidden: true })
-        .slice(1)
-        .map(row =>
-          within(row)
-            .getAllByRole('cell', { hidden: true })
-            .map(cell => cell.textContent)
-        )
-    ).toEqual([
-      ['2026-01-01', '12', '20'],
-      ['2026-02-01', '15', '21']
-    ])
-    expect(canvas.queryByRole('button', configureName)).not.toBeInTheDocument()
+    await flow.select(
+      'Identify Date as the category field',
+      designerSelect(flow.canvas, /values for the category\/date axis/),
+      'Date'
+    )
+    await flow.select(
+      'Identify Value as the numeric field',
+      designerSelect(flow.canvas, /represent the numeric value/),
+      'Value'
+    )
+    await flow.configure()
+    await completeLineMapping(context, flow, 'Date')
+  }
+}
 
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    await selectSeriesAnswer(canvas, user, 'Yes')
-
-    const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-    await user.click(singleRow)
-    expect(singleRow).toHaveClass('active')
-    expect(canvas.getByRole('button', { name: /^Multiple Rows/ })).not.toHaveClass('active')
-    const configure = await canvas.findByRole('button', configureName)
-    expect(configure).toBeVisible()
-    expect(configure).toBeEnabled()
-
-    await configureImportedVisualization(canvas, user)
-    expect(canvas.getByText('3. Configure')).toHaveClass('active')
-    expect(await canvas.findByRole('button', { name: 'Open Data Series and focus Add Data Series' })).toBeVisible()
+export const UploadHorizontalCsv: Story = {
+  args: { config: {} },
+  play: async context => {
+    const columns = ['Measure', ...lineRows.map(([date]) => date)]
+    const rows = [
+      ['Observed', ...lineRows.map(([, observed]) => observed)],
+      ['Goal', ...lineRows.map(([, , goal]) => goal)]
+    ]
+    const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
+    const flow = await importLineCsv(context, csv, columns, rows)
+    await flow.describeLayout('Horizontal', 'Yes')
+    await flow.select(
+      'Identify Measure as the series field',
+      designerSelect(flow.canvas, /represents which series/),
+      'Measure'
+    )
+    await flow.configure()
+    await completeLineMapping(context, flow, 'key')
   }
 }
 
 export const UseSingleSeriesMapSample: Story = {
   args: { config: {} },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const user = userEvent.setup()
-    await chooseVisualizationForImport(canvas, user, 'United States (State- or County-Level)')
-    expect(canvas.getByText('2. Import Data')).toHaveClass('active')
+  play: async context => {
+    const { canvasElement, step } = context
+    const flow = importFlow(context)
+    const { canvas, user, interact, select } = flow
+    await flow.start('United States (State- or County-Level)')
 
     const sampleName = 'United States: State Sample Data'
-    expect(await canvas.findByRole('button', { name: sampleName, exact: true })).toBeVisible()
-    const table = await selectRegressionSample(canvas, canvasElement, user, sampleName)
-    expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
-    expect(table).toBeVisible()
-    const preview = within(table as HTMLElement)
-    expect(preview.getAllByRole('columnheader', { hidden: true }).map(header => header.textContent?.trim())).toEqual([
-      'STATE',
-      'Rate',
-      'Location',
-      'URL'
-    ])
-    const alabama = preview.getByText('Alabama', { exact: true }).closest('tr')!
-    expect(
-      within(alabama)
-        .getAllByRole('cell', { hidden: true })
-        .map(cell => cell.textContent)
-    ).toEqual(['Alabama', '130', 'Vehicle', 'https://www.cdc.gov/'])
+    const sample = await canvas.findByRole('button', { name: sampleName })
+    await interact('Load and preview the U.S. state sample', sample, async () => {
+      const table = (await selectRegressionSample(canvas, canvasElement, user, sampleName)) as HTMLElement
+      expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
+      expect(table).toBeVisible()
+      const preview = within(table)
+      expect(preview.getAllByRole('columnheader', { hidden: true }).map(header => header.textContent?.trim())).toEqual([
+        'STATE',
+        'Rate',
+        'Location',
+        'URL'
+      ])
+      expect(rowValues(preview.getByText('Alabama', { exact: true }).closest('tr')!)).toEqual([
+        'Alabama',
+        '130',
+        'Vehicle',
+        'https://www.cdc.gov/'
+      ])
+    })
 
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    await selectSeriesAnswer(canvas, user, 'No')
+    await flow.describeLayout('Vertical', 'No')
     expect(canvas.queryByRole('button', { name: /^Single Row/ })).not.toBeInTheDocument()
-    const configure = await canvas.findByRole('button', { name: 'Configure your visualization' })
-    expect(configure).toBeVisible()
-    expect(configure).toBeEnabled()
+    await flow.configure()
 
-    await configureImportedVisualization(canvas, user)
-    expect(canvas.getByText('3. Configure')).toHaveClass('active')
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Columns', exact: true })).toBeVisible())
+    await waitForPresence('.map-required-fields-alerts', canvasElement)
+    await assertRequiredFieldNavigation(context, 'Columns', 'Geography', 'map-geography', 'map-columns')
+    const geography = canvasElement.querySelector<HTMLSelectElement>('[data-required-field-control="map-geography"]')!
+    await waitForOptionsToPopulate(geography)
+    await select('Map STATE to Geography', geography, 'STATE')
+    await assertRequiredFieldNavigation(context, 'Columns', 'Data Column', 'map-data-column', 'map-columns')
+    const rate = canvasElement.querySelector<HTMLSelectElement>('[data-required-field-control="map-data-column"]')!
+    await waitForOptionsToPopulate(rate)
+    await select('Map Rate to the data column', rate, 'Rate')
+
+    await waitForAbsence('.map-required-fields-alerts', canvasElement)
+    await step('Verify the map uses the imported state rates', async () => {
+      await waitFor(() => {
+        for (const [state, value] of [
+          ['Alabama', '130'],
+          ['Alaska', '40']
+        ]) {
+          const region = canvasElement.querySelector(`g[data-name="${state}"] > g.geo-group`)
+          expect(region).toBeVisible()
+          expect(region).toHaveAttribute(
+            'data-tooltip-html',
+            expect.stringMatching(new RegExp(`Rate: ${value}(?:<|$)`))
+          )
+        }
+      })
+    })
   }
 }
