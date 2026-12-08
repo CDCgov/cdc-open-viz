@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  getEditorAccordionPanel,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -25,7 +26,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Quarter,Cases,Rate
@@ -44,25 +44,6 @@ const EXPECTED_CASES = ['120', '180', '150', '220']
 const EXPECTED_RATE = ['1200', '1600', '1400', '2000']
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
 
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
@@ -187,7 +168,7 @@ const expectExactLegend = (root: HTMLElement) => {
 }
 
 const seriesToggle = (root: HTMLElement, name: string) =>
-  within(sectionPanel(root, 'Data Series'))
+  within(getEditorAccordionPanel(root, 'Data Series'))
     .getAllByRole('button', { name: `move ${name}` })
     .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
 
@@ -301,7 +282,7 @@ export const COMBO001: Story = {
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const addCases = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addCases)
     await performAndAssert(
@@ -319,7 +300,7 @@ export const COMBO001: Story = {
         after.chart === null
     )
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
     await performAndAssert(
@@ -337,7 +318,7 @@ export const COMBO001: Story = {
     await assertVisualizationRendered(canvasElement)
     expect(rightAxisState(canvasElement).present).toBe(false)
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const addRate = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addRate)
     await performAndAssert(
@@ -454,7 +435,7 @@ export const COMBO001: Story = {
     expect(seriesType).toHaveValue('Line')
     expect(isSolidLine(linePaths(canvasElement)[0])).toBe(true)
 
-    await openSection(canvas, canvasElement, 'Right Value Axis')
+    await openEditorAccordion(canvasElement, 'Right Value Axis')
     const rightLabel = canvasElement.querySelector<HTMLInputElement>('#input-yAxis-none-rightLabel')
     expect(rightLabel, 'Expected Right Value Axis label control').toBeTruthy()
     await performAndAssert(
@@ -484,7 +465,7 @@ export const COMBO001: Story = {
     expect(hasExactSeriesValue(visibleTooltipText(canvasElement), 'Cases', '1200')).toBe(false)
     await user.unhover(q1Cases!)
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     rateItem = await openSeries(canvasElement, 'Rate', user)
     seriesType = seriesSelect(rateItem, 'Series Type')
     await performAndAssert(

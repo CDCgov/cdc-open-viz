@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
   openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate
@@ -24,7 +25,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Date,Observed,Goal,Status
@@ -44,25 +44,6 @@ const EXPECTED_ROWS = [
 ]
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
 
 const replaceText = async (user: User, control: HTMLElement, value: string) => {
   await user.clear(control)
@@ -200,7 +181,7 @@ export const LINE002: Story = {
     await user.click(canvas.getByRole('button', { name: /^Single Row/ }))
     await configureImportedVisualization(canvas, user)
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     let addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addSeries)
     await user.selectOptions(addSeries, 'Observed')
@@ -208,8 +189,7 @@ export const LINE002: Story = {
     await waitForOptionsToPopulate(addSeries)
     await user.selectOptions(addSeries, 'Goal')
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
-    const axisPanel = within(sectionPanel(canvasElement, 'Date/Category Axis'))
+    const axisPanel = within(await openEditorAccordion(canvasElement, 'Date/Category Axis'))
     await user.selectOptions(axisPanel.getByRole('combobox', { name: /^Data Scaling Type/ }), 'date-time')
     const dataKey = axisPanel.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
@@ -238,8 +218,7 @@ export const LINE002: Story = {
     expect(effectCircleState(canvasElement)).toEqual([])
     expect(specialLegendState(canvasElement)).toEqual([])
 
-    await openSection(canvas, canvasElement, 'Data Series')
-    const dataSeriesPanel = within(sectionPanel(canvasElement, 'Data Series'))
+    const dataSeriesPanel = within(await openEditorAccordion(canvasElement, 'Data Series'))
     await performAndAssert(
       'Adding a Special Line reveals Effect Data 1 without changing line output',
       () => ({ paths: pathIdentity(canvasElement), effectPresent: hasEffectEditor(canvasElement) }),

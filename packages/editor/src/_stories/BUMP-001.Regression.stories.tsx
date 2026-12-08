@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  findEditorAccordionButton,
+  getEditorAccordionPanel,
+  openEditorAccordion,
   performAndAssert,
   waitForOptionsToPopulate,
   waitForPresence
@@ -25,32 +27,12 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
-
 const expectPanelInventory = (root: HTMLElement, name: string, labels: string[]) => {
-  const panel = sectionPanel(root, name)
+  const panel = getEditorAccordionPanel(root, name)
   const text = normalize(panel.textContent).toLowerCase()
   labels.forEach(label => expect(text, `${name} should expose ${label}`).toContain(label.toLowerCase()))
 }
@@ -134,12 +116,12 @@ export const BUMP001: Story = {
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-    await openSection(canvas, canvasElement, 'General')
+    await openEditorAccordion(canvasElement, 'General')
     const chartType = canvas.getByRole('combobox', { name: /^Chart Type/ }) as HTMLSelectElement
     await user.selectOptions(chartType, 'Bump Chart')
     expect(chartType).toHaveValue('Bump Chart')
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addSeries)
     await performAndAssert(
@@ -153,7 +135,7 @@ export const BUMP001: Story = {
         after.includes('Data Key')
     )
     const expectVisibleSeries = (series: string) => {
-      const seriesHeading = within(sectionPanel(canvasElement, 'Data Series'))
+      const seriesHeading = within(getEditorAccordionPanel(canvasElement, 'Data Series'))
         .getAllByRole('button', { name: `move ${series}` })
         .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
       expect(seriesHeading, `Expected retained ${series} series`).toBeVisible()
@@ -164,14 +146,14 @@ export const BUMP001: Story = {
     }
     for (const series of ['Alpha', 'Beta', 'Gamma']) expectVisibleSeries(series)
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     expect(canvas.getByRole('combobox', { name: /^Data Scaling Type/ })).toHaveValue('date-time')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
     await user.selectOptions(dataKey, 'Date')
     await replaceText(user, canvas.getByRole('textbox', { name: /^Date Parse Format/ }), '%Y-%m-%d')
     await replaceText(user, canvas.getByRole('textbox', { name: /^AXIS DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
-    await openSection(canvas, canvasElement, 'Columns')
+    await openEditorAccordion(canvasElement, 'Columns')
     await user.click(canvas.getByRole('button', { name: 'Add Configuration' }))
     const columnSelects = canvas.getAllByRole('combobox', { name: /^Column$/ }) as HTMLSelectElement[]
     const noteColumn = columnSelects[columnSelects.length - 1]
@@ -185,7 +167,7 @@ export const BUMP001: Story = {
     const noteTooltip = within(noteItem!).getByRole('checkbox', { name: 'Show in tooltip' })
     if (!noteTooltip.matches(':checked')) await user.click(noteTooltip)
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     await replaceText(user, canvas.getByRole('textbox', { name: /^HOVER DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
     await waitFor(() => expect(bumpCircles(canvasElement)[0].dataset.tooltipHtml).toContain('2024-01-01'))
 
@@ -203,7 +185,7 @@ export const BUMP001: Story = {
 
     // Continue in the same editor session, in panel order. Working settings have
     // observable assertions; known broken/no-op controls are documented in the source script.
-    await openSection(canvas, canvasElement, 'General')
+    await openEditorAccordion(canvasElement, 'General')
     expectPanelInventory(canvasElement, 'General', [
       'Chart Type',
       'Chart Height',
@@ -226,10 +208,10 @@ export const BUMP001: Story = {
       (_before, after) => after === 'Ranked outcomes'
     )
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     expectPanelInventory(canvasElement, 'Data Series', ['Add Data Series'])
     for (const series of ['Alpha', 'Beta', 'Gamma']) {
-      const itemToggle = within(sectionPanel(canvasElement, 'Data Series'))
+      const itemToggle = within(getEditorAccordionPanel(canvasElement, 'Data Series'))
         .getAllByRole('button', { name: `move ${series}` })
         .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
       expect(itemToggle, `Expected ${series} series editor`).toBeTruthy()
@@ -249,7 +231,7 @@ export const BUMP001: Story = {
       ])
     }
 
-    const alphaToggle = within(sectionPanel(canvasElement, 'Data Series'))
+    const alphaToggle = within(getEditorAccordionPanel(canvasElement, 'Data Series'))
       .getAllByRole('button', { name: 'move Alpha' })
       .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')!
     if (alphaToggle.getAttribute('aria-expanded') !== 'true') await user.click(alphaToggle)
@@ -282,7 +264,7 @@ export const BUMP001: Story = {
     await user.click(currentAlphaTable!)
     expect(currentAlphaTable).toBeChecked()
 
-    const currentAlphaToggle = within(sectionPanel(canvasElement, 'Data Series'))
+    const currentAlphaToggle = within(getEditorAccordionPanel(canvasElement, 'Data Series'))
       .getAllByRole('button', { name: 'move Alpha' })
       .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')!
     if (currentAlphaToggle.getAttribute('aria-expanded') !== 'true') await user.click(currentAlphaToggle)
@@ -296,7 +278,7 @@ export const BUMP001: Story = {
     await user.selectOptions(alphaLineType, 'curveLinear')
     await waitFor(() => expect(linePaths(canvasElement)[0].getAttribute('d')).toBe(alphaPathBefore))
 
-    const gammaToggle = within(sectionPanel(canvasElement, 'Data Series'))
+    const gammaToggle = within(getEditorAccordionPanel(canvasElement, 'Data Series'))
       .getAllByRole('button', { name: 'move Gamma' })
       .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')!
     if (gammaToggle.getAttribute('aria-expanded') !== 'true') await user.click(gammaToggle)
@@ -308,7 +290,7 @@ export const BUMP001: Story = {
     await user.selectOptions(canvas.getByRole('combobox', { name: /^Add Data Series/ }), 'Gamma')
     await waitFor(() => assertBumpGeometry(canvasElement))
 
-    await openSection(canvas, canvasElement, 'Left Value Axis')
+    await openEditorAccordion(canvasElement, 'Left Value Axis')
     expectPanelInventory(canvasElement, 'Left Value Axis', [
       'Axis Type',
       'Label',
@@ -322,7 +304,7 @@ export const BUMP001: Story = {
       'Smallest axis maximum',
       'Add Padding'
     ])
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     expectPanelInventory(canvasElement, 'Date/Category Axis', [
       'Data Scaling Type',
       'Manual Ticks',
@@ -359,7 +341,7 @@ export const BUMP001: Story = {
       expect(restored).toEqual(chronological)
     })
 
-    await openSection(canvas, canvasElement, 'Regions')
+    await openEditorAccordion(canvasElement, 'Regions')
     expectPanelInventory(canvasElement, 'Regions', ['Add Region'])
     await user.click(canvas.getByRole('button', { name: 'Add Region' }))
     expectPanelInventory(canvasElement, 'Regions', [
@@ -371,16 +353,18 @@ export const BUMP001: Story = {
     ])
     await performAndAssert(
       'Region authoring persists into its item heading',
-      () => normalize(sectionPanel(canvasElement, 'Regions').textContent),
+      () => normalize(getEditorAccordionPanel(canvasElement, 'Regions').textContent),
       () => replaceText(user, canvas.getByRole('textbox', { name: 'Region Label' }), 'Opening period'),
       (_before, after) => after.includes('Opening period')
     )
-    await user.click(within(sectionPanel(canvasElement, 'Regions')).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(within(sectionPanel(canvasElement, 'Regions')).queryByText('Opening period')).toBeNull())
+    await user.click(within(getEditorAccordionPanel(canvasElement, 'Regions')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() =>
+      expect(within(getEditorAccordionPanel(canvasElement, 'Regions')).queryByText('Opening period')).toBeNull()
+    )
 
-    await openSection(canvas, canvasElement, 'Columns')
+    await openEditorAccordion(canvasElement, 'Columns')
     expectPanelInventory(canvasElement, 'Columns', ['Add Configuration'])
-    const noteToggle = within(sectionPanel(canvasElement, 'Columns'))
+    const noteToggle = within(getEditorAccordionPanel(canvasElement, 'Columns'))
       .getAllByRole('button', { name: 'move Note' })
       .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
     if (noteToggle?.getAttribute('aria-expanded') !== 'true') await user.click(noteToggle!)
@@ -392,22 +376,26 @@ export const BUMP001: Story = {
     await replaceText(user, within(configuredNoteItem!).getByRole('textbox', { name: 'Label' }), 'Context')
     await waitFor(() => expect(bumpCircles(canvasElement)[0].dataset.tooltipHtml).toContain('Context: Opening'))
 
-    expect(accordionButton(canvasElement, 'Filters')).toBeVisible()
+    expect(findEditorAccordionButton(canvasElement, 'Filters')).toBeVisible()
 
-    await openSection(canvas, canvasElement, 'Footnotes')
+    await openEditorAccordion(canvasElement, 'Footnotes')
     expectPanelInventory(canvasElement, 'Footnotes', ['Add Static Footnote'])
     await user.click(canvas.getByRole('button', { name: 'Add Static Footnote' }))
-    const footnoteToggle = within(sectionPanel(canvasElement, 'Footnotes'))
+    const footnoteToggle = within(getEditorAccordionPanel(canvasElement, 'Footnotes'))
       .getAllByRole('button', { name: /move Footnote 1/ })
       .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
     await user.click(footnoteToggle!)
     const footnoteText = canvas.getByRole('textbox', { name: 'Text' })
     await replaceText(user, footnoteText, 'Rank source')
     expect(footnoteText).toHaveValue('Rank source')
-    await user.click(within(sectionPanel(canvasElement, 'Footnotes')).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(within(sectionPanel(canvasElement, 'Footnotes')).queryByText('Footnote 1')).toBeNull())
+    await user.click(
+      within(getEditorAccordionPanel(canvasElement, 'Footnotes')).getByRole('button', { name: 'Delete' })
+    )
+    await waitFor(() =>
+      expect(within(getEditorAccordionPanel(canvasElement, 'Footnotes')).queryByText('Footnote 1')).toBeNull()
+    )
 
-    await openSection(canvas, canvasElement, 'Visual')
+    await openEditorAccordion(canvasElement, 'Visual')
     expectPanelInventory(canvasElement, 'Visual', [
       'Header Theme',
       'Chart Color Palette',
@@ -417,22 +405,24 @@ export const BUMP001: Story = {
       'Tooltip Opacity',
       'No Data Message'
     ])
-    await openSection(canvas, canvasElement, 'Pattern Settings')
+    await openEditorAccordion(canvasElement, 'Pattern Settings')
     expectPanelInventory(canvasElement, 'Pattern Settings', ['Add Pattern'])
     await user.click(canvas.getByRole('button', { name: /^Add Pattern/ }))
     await user.selectOptions(canvas.getByRole('combobox', { name: 'Data Key' }), 'Alpha')
     await replaceText(user, canvas.getByRole('textbox', { name: 'Data Value' }), '1')
-    expect(within(sectionPanel(canvasElement, 'Pattern Settings')).getByText('Alpha: 1')).toBeVisible()
+    expect(within(getEditorAccordionPanel(canvasElement, 'Pattern Settings')).getByText('Alpha: 1')).toBeVisible()
     await user.click(
-      within(sectionPanel(canvasElement, 'Pattern Settings')).getByRole('button', { name: 'Remove Pattern' })
+      within(getEditorAccordionPanel(canvasElement, 'Pattern Settings')).getByRole('button', { name: 'Remove Pattern' })
     )
     await waitFor(() =>
       expect(
-        within(sectionPanel(canvasElement, 'Pattern Settings')).queryByRole('button', { name: 'Remove Pattern' })
+        within(getEditorAccordionPanel(canvasElement, 'Pattern Settings')).queryByRole('button', {
+          name: 'Remove Pattern'
+        })
       ).toBeNull()
     )
 
-    await openSection(canvas, canvasElement, 'Text Annotations')
+    await openEditorAccordion(canvasElement, 'Text Annotations')
     expectPanelInventory(canvasElement, 'Text Annotations', [
       'Show Annotation Dropdown',
       'Mobile Annotations',
@@ -446,7 +436,9 @@ export const BUMP001: Story = {
       expect(canvasElement.querySelectorAll('[aria-label="Annotation text that reads: Peak rank"]')).toHaveLength(1)
     )
     await user.click(
-      within(sectionPanel(canvasElement, 'Text Annotations')).getByRole('button', { name: 'Delete Annotation' })
+      within(getEditorAccordionPanel(canvasElement, 'Text Annotations')).getByRole('button', {
+        name: 'Delete Annotation'
+      })
     )
     await waitFor(() =>
       expect(canvasElement.querySelector('[aria-label="Annotation text that reads: Peak rank"]')).toBeNull()

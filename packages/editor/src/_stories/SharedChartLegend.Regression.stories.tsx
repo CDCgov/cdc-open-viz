@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { parseCsvWithQuotes } from '@cdc/core/helpers/parseCsvWithQuotes'
-import { createPacedStoryAction, waitForEditor } from '@cdc/core/helpers/testing'
+import { createPacedStoryAction, openEditorAccordion, waitForEditor } from '@cdc/core/helpers/testing'
 import deviationConfig from '../../../chart/examples/feature/deviation/planet-deviation-config.json'
 import pieConfig from '../../../chart/src/_stories/_mock/pie_with_data.json'
 import CdcEditor from '../CdcEditor'
@@ -27,11 +27,7 @@ const openLegend = async ({ canvasElement, step }: PlayContext) => {
 
   await waitForEditor(canvas)
   await waitFor(() => expect(legend()).toBeVisible())
-  const accordion = await canvas.findByRole('button', { name: 'Legend' })
-  if (accordion.getAttribute('aria-expanded') !== 'true') {
-    await interact('Open the Legend panel', accordion, () => user.click(accordion))
-  }
-  const panel = accordion.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
+  const panel = await openEditorAccordion(canvasElement, 'Legend', interact)
   const controls = within(panel)
   const hide = await controls.findByRole('checkbox', { name: /^Hide Legend(?! Box)/i })
 

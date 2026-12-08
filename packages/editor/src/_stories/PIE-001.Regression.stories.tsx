@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -141,7 +141,7 @@ export const PIE001: Story = {
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
       // Complete Data Column first.
-      await openAccordion(canvas, 'Data Format')
+      await openEditorAccordion(canvasElement, 'Data Format')
       const dataColumn = canvas.getByRole('combobox', { name: /^Data Column/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataColumn)
       expect(Array.from(dataColumn.options).map(option => option.value)).toEqual(
@@ -163,7 +163,7 @@ export const PIE001: Story = {
       expectRequiredFields(canvasElement, [{ section: 'Segments', field: 'Segment Labels' }])
 
       // Complete Segment Labels; the final required selection must produce the Pie.
-      await openAccordion(canvas, 'Segments')
+      await openEditorAccordion(canvasElement, 'Segments')
       const segmentLabels = canvas.getByRole('combobox', { name: /^Segment Labels/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(segmentLabels)
       await performAndAssert(
@@ -211,7 +211,7 @@ export const PIE001: Story = {
       expect(Object.values(baselineColors).every(Boolean)).toBe(true)
 
       // Expose paired category/percentage labels in the rendered Pie.
-      await openAccordion(canvas, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const displayLabels = canvas.getByRole('checkbox', { name: /^Display Category and Percentage Labels/ })
       await performAndAssert(
         'Category and percentage labels pair every segment with its exact percentage',
@@ -267,7 +267,7 @@ export const PIE001: Story = {
       )
 
       // Data Format: alternate geometry, data labeling, and number formatting.
-      await openAccordion(canvas, 'Data Format')
+      await openEditorAccordion(canvasElement, 'Data Format')
       const alternateColumn = canvas.getByRole('combobox', { name: /^Data Column/ })
       await performAndAssert(
         'Alternate data changes rendered Pie geometry',
@@ -362,7 +362,7 @@ export const PIE001: Story = {
       )
 
       // Segments: data order remains stable; Gamma exclusion is reversible.
-      await openAccordion(canvas, 'Segments')
+      await openEditorAccordion(canvasElement, 'Segments')
       expect(canvas.getByRole('combobox', { name: /^Segment Order/ })).toHaveValue('data')
       expect(getRenderedCategories(canvasElement)).toEqual(['Alpha', 'Beta', 'Gamma', 'Delta'])
       await user.click(canvas.getByRole('checkbox', { name: /^Exclude one or more values/ }))
@@ -411,7 +411,7 @@ export const PIE001: Story = {
       expect(getTableCategoryPercentages(canvasElement)).toEqual(expectedCategoryPercentages)
 
       // Repeat the high-risk interactions in Donut mode with animation enabled.
-      await openAccordion(canvas, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       await performAndAssert(
         'Donut replay moves all four labels outside while preserving exact data and colors',
         () => ({
@@ -430,7 +430,7 @@ export const PIE001: Story = {
           JSON.stringify(after.colors) === JSON.stringify(baselineColors)
       )
 
-      await openAccordion(canvas, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       const animateVisualization = canvas.getByRole('checkbox', { name: /^Animate Visualization/ })
       expect(animateVisualization).not.toBeChecked()
       await user.click(animateVisualization)

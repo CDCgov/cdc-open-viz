@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -28,7 +28,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 
 const CATEGORIES = ['Vehicle', 'Work', 'Home', 'School', 'NA']
 const OREGON_FILL = '#00ffff'
@@ -47,18 +46,6 @@ const isVisibleThroughAncestors = (element: Element | null, root: HTMLElement) =
     current = current.parentElement
   }
   return Boolean(element)
-}
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-  return accordionButton(root, name)!.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
 }
 
 const columnSelect = (section: HTMLElement, target: 'map-geography' | 'map-data-column') => {
@@ -142,7 +129,7 @@ export const MAP008: Story = {
 
       await configureImportedVisualization(canvas, user)
 
-      let typeSection = await openSection(canvas, canvasElement, 'Type')
+      let typeSection = await openEditorAccordion(canvasElement, 'Type')
       expect(within(typeSection).getByRole('button', { name: /United States/ })).toHaveClass('active')
       expect(within(typeSection).getByLabelText('Geography Subtype')).toHaveValue('us')
       const mapType = within(typeSection)
@@ -153,7 +140,7 @@ export const MAP008: Story = {
       await user.click(categorical)
       expect(categorical).toBeChecked()
 
-      const columnsSection = await openSection(canvas, canvasElement, 'Columns')
+      const columnsSection = await openEditorAccordion(canvasElement, 'Columns')
       const geographySelect = columnSelect(columnsSection, 'map-geography')
       await waitForOptionsToPopulate(geographySelect)
       await user.selectOptions(geographySelect, 'STATE')
@@ -180,7 +167,7 @@ export const MAP008: Story = {
       await waitForPresence('.map-container', canvasElement)
       await assertVisualizationRendered(canvasElement)
 
-      typeSection = await openSection(canvas, canvasElement, 'Type')
+      typeSection = await openEditorAccordion(canvasElement, 'Type')
       expect(within(typeSection).getByRole('radio', { name: 'Categorical' })).toBeChecked()
 
       expect(legendLabels(canvasElement)).toHaveLength(CATEGORIES.length)
@@ -206,7 +193,7 @@ export const MAP008: Story = {
       expect(geographyFill(alaska)).toBe(workColor)
       expect(geographyFill(alaska)).not.toBe(geographyFill(alabama))
 
-      const layersSection = await openSection(canvas, canvasElement, 'Custom Map Layers')
+      const layersSection = await openEditorAccordion(canvasElement, 'Custom Map Layers')
       await user.click(within(layersSection).getByRole('button', { name: 'Add Map Layer' }))
       const layerButton = within(layersSection).getByRole('button', { name: 'Layer 1: New Custom Layer' })
       await user.click(layerButton)
@@ -272,7 +259,7 @@ export const MAP008: Story = {
           JSON.stringify(after.stateFills) === JSON.stringify(stateFillsBeforeOverlay)
       )
 
-      const patternsSection = await openSection(canvas, canvasElement, 'Pattern Settings')
+      const patternsSection = await openEditorAccordion(canvasElement, 'Pattern Settings')
       await user.click(within(patternsSection).getByRole('button', { name: 'Add Geo Pattern' }))
       const patternButton = within(patternsSection).getByRole('button', { name: 'Select Column' })
       await user.click(patternButton)

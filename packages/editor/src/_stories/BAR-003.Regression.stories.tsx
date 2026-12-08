@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -191,20 +191,20 @@ export const BAR003: Story = {
       ])
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-      await openAccordion(canvas, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(firstSeries)
       await user.selectOptions(firstSeries, 'Cases')
       expect(requiredAlertText(canvasElement)).not.toContain('Add Data Series')
 
-      await openAccordion(canvas, 'Date/Category Axis')
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
       await user.selectOptions(dataKey, 'Quarter')
       await waitForAbsence('.chart-required-fields-alerts', canvasElement)
       await assertVisualizationRendered(canvasElement)
 
-      await openAccordion(canvas, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       expect(canvas.getByRole('button', { name: 'Data Series', exact: true })).toHaveAttribute('aria-expanded', 'true')
       const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(secondSeries)
@@ -276,7 +276,7 @@ export const BAR003: Story = {
       const dataSeriesAccordion = canvas.getByRole('button', { name: 'Data Series', exact: true })
       await user.click(dataSeriesAccordion)
       expect(dataSeriesAccordion).toHaveAttribute('aria-expanded', 'false')
-      await openAccordion(canvas, 'Legend')
+      await openEditorAccordion(canvasElement, 'Legend')
       expect(canvas.getByRole('button', { name: 'Legend', exact: true })).toHaveAttribute('aria-expanded', 'true')
       const behavior = canvas.getByLabelText('Legend Behavior (When clicked)') as HTMLSelectElement
       await user.selectOptions(behavior, 'highlight')

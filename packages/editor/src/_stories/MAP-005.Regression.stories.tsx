@@ -3,7 +3,7 @@ import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { geoAlbersUsaTerritories } from 'd3-composite-projections'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -30,25 +30,12 @@ const meta: Meta<typeof CdcEditor> = {
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type Config = Record<string, any>
-type Canvas = ReturnType<typeof within>
 
 const ALBUQUERQUE = { longitude: -106.650421, latitude: 35.084385 }
 const BOSTON = { longitude: -71.058884, latitude: 42.360081 }
 const TOPOLOGY_URL = 'https://www.cdc.gov/TemplatePackage/contrib/data/county-topography/'
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-  return accordionButton(root, name)!.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
-}
 
 const labeled = <T extends HTMLElement>(scope: HTMLElement, label: string, selector: string): T => {
   const control = Array.from(scope.querySelectorAll<T>(selector)).find(element => {
@@ -183,7 +170,7 @@ export const MAP005: Story = {
 
       await configureImportedVisualization(canvas, user)
 
-      const typeSection = await openSection(canvas, canvasElement, 'Type')
+      const typeSection = await openEditorAccordion(canvasElement, 'Type')
       expect(labeled<HTMLSelectElement>(typeSection, 'Geography Subtype', 'select')).toHaveValue('us-county')
       const mapType = Array.from(typeSection.querySelectorAll<HTMLSelectElement>('select')).find(element =>
         Array.from(element.options).some(option => option.value === 'us-geocode')
@@ -194,7 +181,7 @@ export const MAP005: Story = {
         expect(requiredFields(canvasElement)).toEqual(['Latitude', 'Longitude'])
       })
 
-      const columnsSection = await openSection(canvas, canvasElement, 'Columns')
+      const columnsSection = await openEditorAccordion(canvasElement, 'Columns')
       const geography = columnsSection.querySelector<HTMLSelectElement>(
         '[data-required-field-control="map-geography"]'
       )!
@@ -206,7 +193,7 @@ export const MAP005: Story = {
         expect(requiredFields(canvasElement)).toEqual(['Latitude', 'Longitude'])
       })
 
-      const mappedColumnsSection = await openSection(canvas, canvasElement, 'Columns')
+      const mappedColumnsSection = await openEditorAccordion(canvasElement, 'Columns')
       const dataColumn = mappedColumnsSection.querySelector<HTMLSelectElement>(
         '[data-required-field-control="map-data-column"]'
       )!
@@ -222,7 +209,7 @@ export const MAP005: Story = {
       await waitForOptionsToPopulate(latitude)
       await user.selectOptions(latitude, 'Latitude')
 
-      const longitudeColumnsSection = await openSection(canvas, canvasElement, 'Columns')
+      const longitudeColumnsSection = await openEditorAccordion(canvasElement, 'Columns')
       const longitude = labeled<HTMLSelectElement>(longitudeColumnsSection, 'Longitude Column', 'select')
       await waitForOptionsToPopulate(longitude)
       await user.selectOptions(longitude, 'Longitude')
@@ -243,7 +230,7 @@ export const MAP005: Story = {
 
       expect(Number(latestConfig.visual.geoCodeCircleSize)).toBe(8)
       const initialMarker = await waitFor(() => markerPixels(mapCanvas(canvasElement)))
-      const visualSection = await openSection(canvas, canvasElement, 'Visual')
+      const visualSection = await openEditorAccordion(canvasElement, 'Visual')
       const defaultCityStyle = labeled<HTMLSelectElement>(visualSection, 'Default City Style', 'select')
       await performAndAssert(
         'Default geocode markers change from circles to stars',
@@ -283,7 +270,7 @@ export const MAP005: Story = {
           after.marker.matchingColor > starAtEight.matchingColor
       )
 
-      const interactivitySection = await openSection(canvas, canvasElement, 'Interactivity')
+      const interactivitySection = await openEditorAccordion(canvasElement, 'Interactivity')
       const detailDisplay = labeled<HTMLSelectElement>(interactivitySection, 'Detail displays on', 'select')
       expect(detailDisplay).toHaveValue('hover')
 
@@ -333,7 +320,7 @@ export const MAP005: Story = {
       expect(canvasElement.querySelector('[aria-label="Map Legend"]')).toHaveTextContent('Reporting sites')
       expect(canvasElement.querySelector('[aria-label="Map Legend"] .visx-glyph-star')).toBeVisible()
 
-      const finalColumnsSection = await openSection(canvas, canvasElement, 'Columns')
+      const finalColumnsSection = await openEditorAccordion(canvasElement, 'Columns')
       expect(
         finalColumnsSection.querySelector<HTMLSelectElement>('[data-required-field-control="map-geography"]')
       ).toHaveValue('City')

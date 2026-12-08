@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { openAccordion, waitForEditor } from '@cdc/core/helpers/testing'
+import { openEditorAccordion, waitForEditor } from '@cdc/core/helpers/testing'
 import pieConfig from '../../../chart/src/_stories/_mock/pie_with_data.json'
 import sparkLineConfig from '../../../chart/examples/sparkline.json'
 import dataBiteConfig from '../../../data-bite/examples/tp5-style.json'
@@ -23,9 +23,7 @@ const editGeneralText = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   const user = userEvent.setup()
   await waitForEditor(canvas)
-  const general = await canvas.findByRole('button', { name: 'General', exact: true })
-  if (general.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, '^General$')
-  const panel = general.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
+  const panel = await openEditorAccordion(canvasElement, 'General')
   const controls = within(panel)
 
   const edit = async (

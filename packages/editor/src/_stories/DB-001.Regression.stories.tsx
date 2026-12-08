@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  findEditorAccordionButton,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -25,7 +26,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Category,Current,Previous,Status,Report Date,Optional,Function Value,Mode Value
@@ -40,17 +40,6 @@ const MATCHED_IMAGE =
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 const metric = (root: HTMLElement) => normalize(root.querySelector('.cdc-callout__value, .bite-value')?.textContent)
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
 const replaceText = async (input: HTMLElement, value: string) => {
   await userEvent.clear(input)
   if (value) await userEvent.type(input, value)
@@ -105,12 +94,12 @@ export const DB001: Story = {
       await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
       await configureImportedVisualization(canvas, user)
       for (const section of ['General', 'Data', 'Visual', 'Data-Driven Colors', 'Markup Variables']) {
-        expect(accordionButton(canvasElement, section)).toBeVisible()
+        expect(findEditorAccordionButton(canvasElement, section)).toBeVisible()
       }
       expect(canvas.queryByRole('button', { name: /^Images?$/ })).not.toBeInTheDocument()
 
       // Required fields first so every General assertion targets rendered output.
-      await openSection(canvas, canvasElement, 'Data')
+      await openEditorAccordion(canvasElement, 'Data')
       const dataColumn = canvas.getByLabelText('Data Column') as HTMLSelectElement
       const dataFunction = canvas.getByLabelText('Data Function') as HTMLSelectElement
       await waitForOptionsToPopulate(dataColumn)
@@ -121,7 +110,7 @@ export const DB001: Story = {
       expect(metric(canvasElement)).toBe('1,234%')
 
       // General.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const style = canvas.getByLabelText('Data Bite Style') as HTMLSelectElement
       expect(style).toHaveValue('tp5')
       await replaceText(canvas.getByLabelText('Title'), 'Data Bite Regression')
@@ -135,7 +124,7 @@ export const DB001: Story = {
       await user.click(canvas.getByLabelText('Show Title'))
 
       // Data aggregation, formatting, and zero handling.
-      await openSection(canvas, canvasElement, 'Data')
+      await openEditorAccordion(canvasElement, 'Data')
       const suffix = canvas.getByLabelText('Suffix')
       await replaceText(suffix, '')
       const aggregateExpectations = [
@@ -239,7 +228,7 @@ export const DB001: Story = {
       await user.selectOptions(canvas.getByLabelText('Trend Mode'), '')
       await user.selectOptions(dataFunction, 'Mean (Average)')
       // TP5 Visual output.
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       await user.click(canvas.getByLabelText('Use White Background Style'))
       expect(canvasElement.querySelector('.cove-visualization__body')).toHaveClass('white-background-style')
       expect(canvasElement.querySelector('.cdc-callout__flag')).not.toBeInTheDocument()
@@ -259,7 +248,7 @@ export const DB001: Story = {
       expect(canvasElement.querySelector('.cdc-callout__value-circle')).not.toBeInTheDocument()
 
       // Data-driven mapped color, custom active color, and scoped custom removal.
-      await openSection(canvas, canvasElement, 'Data-Driven Colors')
+      await openEditorAccordion(canvasElement, 'Data-Driven Colors')
       await user.selectOptions(canvas.getByLabelText(/Color Column/), 'Status')
       const colorRows = () => Array.from(canvasElement.querySelectorAll<HTMLElement>('.cove-accordion__panel-row'))
       const highColorRow = () =>
@@ -285,11 +274,11 @@ export const DB001: Story = {
       expect(callout).not.toHaveClass('cdc-callout--data-color')
 
       // Standard Visual: every setting changes rendered output.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       await user.selectOptions(style, 'title')
       expect(await canvas.findByRole('button', { name: /^Image$/ })).toBeVisible()
       expect(canvas.queryByRole('button', { name: 'Data-Driven Colors' })).not.toBeInTheDocument()
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       await replaceText(canvas.getByLabelText('Bite Font Size'), '42')
       await waitFor(() =>
         expect((canvasElement.querySelector('.bite-value') as HTMLElement).style.fontSize).toBe('42px')
@@ -316,7 +305,7 @@ export const DB001: Story = {
       expect(body).toHaveClass('component--hide-background-color')
 
       // Images: none, static, matching one-condition rule, two-condition match, and fallback.
-      await openSection(canvas, canvasElement, 'Image')
+      await openEditorAccordion(canvasElement, 'Image')
       const display = canvas.getByLabelText('Image Display Type')
       expect(canvasElement.querySelector('.bite-image')).not.toBeInTheDocument()
       await user.selectOptions(display, 'static')

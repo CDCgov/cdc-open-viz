@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -241,7 +241,7 @@ export const SANKEY001: Story = {
 
     expectRequiredFields(canvasElement, ['Source Column', 'Target Column', 'Value Column'])
     expect(diagram(canvasElement)).toBeNull()
-    await openAccordion(canvas, '^Sankey$')
+    await openEditorAccordion(canvasElement, 'Sankey')
 
     const source = canvas.getByLabelText('Source Column') as HTMLSelectElement
     await waitForOptionsToPopulate(source)

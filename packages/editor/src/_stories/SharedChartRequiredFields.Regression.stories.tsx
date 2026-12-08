@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertRequiredFieldNavigation,
   createPacedStoryAction,
-  openAccordion,
+  openEditorAccordion,
   waitForEditor,
   waitForPresence
 } from '@cdc/core/helpers/testing'
@@ -36,7 +36,7 @@ export const SparkLineNavigationAfterChartTypeChange: Story = {
     const interact = createPacedStoryAction(step)
     await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts', canvasElement)
-    await openAccordion(canvas, '^General$')
+    await openEditorAccordion(canvasElement, 'General')
 
     const chartType = canvas.getByRole('combobox', { name: /^Chart Type/ })
     await interact('Change the chart type to Spark Line', chartType, () =>

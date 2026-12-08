@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  getEditorAccordionPanel,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -25,7 +26,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Date,Observed,Goal
@@ -47,25 +47,6 @@ const EXPECTED_ROWS = [
 ]
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
 
 const replaceText = async (user: User, control: HTMLElement, value: string) => {
   await user.clear(control)
@@ -267,7 +248,7 @@ export const LINE001: Story = {
     expectRequiredFields(canvasElement)
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addSeries)
     await performAndAssert(
@@ -282,14 +263,13 @@ export const LINE001: Story = {
     )
     await user.selectOptions(addSeries, 'Goal')
     for (const series of ['Observed', 'Goal']) {
-      const seriesHeading = within(sectionPanel(canvasElement, 'Data Series'))
+      const seriesHeading = within(getEditorAccordionPanel(canvasElement, 'Data Series'))
         .getAllByRole('button', { name: `move ${series}` })
         .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
       expect(seriesHeading, `Expected retained ${series} series`).toBeVisible()
     }
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
-    const axisPanel = within(sectionPanel(canvasElement, 'Date/Category Axis'))
+    const axisPanel = within(await openEditorAccordion(canvasElement, 'Date/Category Axis'))
     const scalingType = axisPanel.getByRole('combobox', { name: /^Data Scaling Type/ }) as HTMLSelectElement
     await user.selectOptions(scalingType, 'date-time')
     const dataKey = axisPanel.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
@@ -311,8 +291,7 @@ export const LINE001: Story = {
     })
     expect(legendLabels(canvasElement)).toEqual(['Observed', 'Goal'])
 
-    await openSection(canvas, canvasElement, 'Visual')
-    const visualPanel = within(sectionPanel(canvasElement, 'Visual'))
+    const visualPanel = within(await openEditorAccordion(canvasElement, 'Visual'))
     const symbols = visualPanel.getByRole('combobox', { name: /^Line Datapoint Symbols/ })
     const style = visualPanel.getByRole('combobox', { name: /^Line Datapoint Style/ })
     const color = visualPanel.getByRole('combobox', { name: /^Line Datapoint Color/ })

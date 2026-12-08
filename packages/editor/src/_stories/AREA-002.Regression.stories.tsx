@@ -3,7 +3,7 @@ import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
   createPacedStoryAction,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -27,7 +27,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Quarter,Region,Cases
@@ -37,17 +36,6 @@ Q3,East,18
 Q4,West,22`
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
 
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
@@ -195,7 +183,7 @@ export const AREA002: Story = {
       ])
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-      await openSection(canvas, canvasElement, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       const dataSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataSeries)
       await performAndAssert(
@@ -210,7 +198,7 @@ export const AREA002: Story = {
           after.geometry.count === 0
       )
 
-      await openSection(canvas, canvasElement, 'Date/Category Axis')
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
       await performAndAssert(
@@ -222,7 +210,7 @@ export const AREA002: Story = {
       await waitForAbsence('.chart-required-fields-alerts', canvasElement)
       await assertVisualizationRendered(canvasElement)
 
-      await openSection(canvas, canvasElement, 'Left Value Axis')
+      await openEditorAccordion(canvasElement, 'Left Value Axis')
       const axisType = canvas.getByLabelText(/^Axis Type/) as HTMLSelectElement
       await performAndAssert(
         'Categorical Axis Type replaces numeric Y ticks',
@@ -236,9 +224,9 @@ export const AREA002: Story = {
       )
 
       await user.click(canvas.getByRole('button', { name: 'Add Axis Category' }))
-      await openSection(canvas, canvasElement, 'Left Value Axis')
+      await openEditorAccordion(canvasElement, 'Left Value Axis')
       await user.click(canvas.getByRole('button', { name: 'Add Axis Category' }))
-      await openSection(canvas, canvasElement, 'Left Value Axis')
+      await openEditorAccordion(canvasElement, 'Left Value Axis')
       await waitFor(() => expect(axisCategoryRows(canvasElement)).toHaveLength(2))
       const categories = axisCategoryRows(canvasElement)
       const firstHeight = inputForVisibleLabel(categories[0], 'Category Height')

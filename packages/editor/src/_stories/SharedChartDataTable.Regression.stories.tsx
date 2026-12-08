@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { parseCsvWithQuotes } from '@cdc/core/helpers/parseCsvWithQuotes'
-import { createPacedStoryAction, waitForEditor } from '@cdc/core/helpers/testing'
+import { createPacedStoryAction, openEditorAccordion, waitForEditor } from '@cdc/core/helpers/testing'
 import pieConfig from '../../../chart/src/_stories/_mock/pie_with_data.json'
 import CdcEditor from '../CdcEditor'
 import {
@@ -45,15 +45,7 @@ export const ChartTableControls: Story = {
     const user = userEvent.setup()
     const interact = createPacedStoryAction(step)
     await waitForEditor(canvas)
-    const accordion = await canvas.findByRole('button', {
-      name: (name, element) =>
-        name === 'Data Table' && element?.getAttribute('data-accordion-component') === 'AccordionItemButton'
-    })
-    if (accordion.getAttribute('aria-expanded') !== 'true') {
-      await interact('Open the Data Table editor panel', accordion, () => user.click(accordion))
-    }
-
-    const controls = within(accordion.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!)
+    const controls = within(await openEditorAccordion(canvasElement, 'Data Table', interact))
     const toggle = await controls.findByRole('checkbox', { name: /^Show Data Table/ })
     expect(controls.getByRole('checkbox', { name: /^Show Vertical Data/ })).toBeVisible()
     expect(controls.getByRole('checkbox', { name: /^Enable Search/ })).toBeVisible()

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { createPacedStoryAction, waitForEditor } from '@cdc/core/helpers/testing'
+import { createPacedStoryAction, openEditorAccordion, waitForEditor } from '@cdc/core/helpers/testing'
 import regionalConfig from '../../../map/examples/default-usa-regions.json'
 import worldConfig from '../../../map/examples/gallery/world.json'
 import CdcEditor from '../CdcEditor'
@@ -23,17 +23,14 @@ const authorLegendMarkup =
     const interact = createPacedStoryAction(step)
     await waitForEditor(canvas)
     const legend = await canvas.findByLabelText('Map Legend')
-    const accordion = await canvas.findByRole('button', { name: 'Legend' })
-    if (accordion.getAttribute('aria-expanded') !== 'true') {
-      await interact('Open the Legend panel', accordion, () => user.click(accordion))
-    }
-    const titleInput = await canvas.findByLabelText('Legend Title')
+    const controls = within(await openEditorAccordion(canvasElement, 'Legend', interact))
+    const titleInput = await controls.findByLabelText('Legend Title')
     await interact('Add bold text to the legend title', titleInput, async () => {
       await user.clear(titleInput)
       await user.type(titleInput, `<strong>${title}</strong>`)
       await waitFor(() => expect(legend.querySelector('h3 strong')).toHaveTextContent(title))
     })
-    const descriptionInput = await canvas.findByLabelText('Legend Description')
+    const descriptionInput = await controls.findByLabelText('Legend Description')
     await interact('Add emphasized text to the legend description', descriptionInput, async () => {
       await user.clear(descriptionInput)
       await user.type(descriptionInput, `<em>${description}</em>`)

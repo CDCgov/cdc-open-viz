@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -25,7 +25,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 
 const CSV = `Quarter,Cases,Hospitalizations
 Q1,12,3
@@ -34,17 +33,6 @@ Q3,15,4
 Q4,22,7`
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
 
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
@@ -130,7 +118,7 @@ export const AREA001: Story = {
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
       // Add the first series; Data Key remains the sole requirement.
-      await openSection(canvas, canvasElement, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(firstSeries)
       await performAndAssert(
@@ -147,7 +135,7 @@ export const AREA001: Story = {
       expectRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
 
       // Completing the category axis renders exactly one valid Area path.
-      await openSection(canvas, canvasElement, 'Date/Category Axis')
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
       await performAndAssert(
@@ -161,7 +149,7 @@ export const AREA001: Story = {
       await assertVisualizationRendered(canvasElement)
 
       // Adding the second series produces a second path and named legend output.
-      await openSection(canvas, canvasElement, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(secondSeries)
       await performAndAssert(
@@ -181,7 +169,7 @@ export const AREA001: Story = {
       for (const item of legendItems(canvasElement)) expect(item).toBeVisible()
 
       // The Area-specific curve control must change both rendered path geometries.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const lineType = canvas.getByRole('combobox', { name: /^Stacked Area Chart Line Type/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(lineType)
       await performAndAssert(

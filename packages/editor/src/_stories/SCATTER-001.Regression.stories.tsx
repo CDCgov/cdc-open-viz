@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -22,7 +22,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 
 const CSV = `Exposure,Observed,Reference
 10,12,30
@@ -78,17 +77,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
     expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
     expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
   })
-}
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
 }
 
 const circles = (root: HTMLElement) => Array.from(root.querySelectorAll<SVGCircleElement>('g.scatter-plot > circle'))
@@ -211,7 +199,7 @@ export const SCATTER001: Story = {
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(firstSeries)
     await performAndAssert(
@@ -232,7 +220,7 @@ export const SCATTER001: Story = {
     )
     expectRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
     await performAndAssert(
@@ -245,7 +233,7 @@ export const SCATTER001: Story = {
     await assertVisualizationRendered(canvasElement)
     expect(hasValidPoints(pointState(canvasElement), EXPECTED_OBSERVED)).toBe(true)
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(secondSeries)
     await performAndAssert(

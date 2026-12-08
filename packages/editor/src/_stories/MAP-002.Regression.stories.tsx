@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -42,33 +42,6 @@ const REGION_VALUES = {
   'Region 10': '12'
 } as const
 const REGION_NAMES = Object.keys(REGION_VALUES) as Array<keyof typeof REGION_VALUES>
-
-const getEditorAccordionButton = (canvasElement: HTMLElement, name: string) =>
-  Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => {
-      const buttonName = button.textContent?.replace(/\s+/g, ' ').trim().toLowerCase()
-      return buttonName === name.toLowerCase() && button.closest('.editor-panel')
-    }
-  )
-
-const ensureEditorAccordionOpen = async (
-  canvas: ReturnType<typeof within>,
-  canvasElement: HTMLElement,
-  name: string
-) => {
-  const button = getEditorAccordionButton(canvasElement, name)
-  if (!button) {
-    const availableSections = Array.from(
-      canvasElement.querySelectorAll<HTMLElement>('.editor-panel [data-accordion-component="AccordionItemButton"]')
-    )
-      .map(section => section.textContent?.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
-    throw new Error(`Editor accordion "${name}" was not found. Available sections: ${availableSections.join(', ')}`)
-  }
-  if (button.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  expect(button).toHaveAttribute('aria-expanded', 'true')
-  return button.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
-}
 
 const getColumnSelect = (columnsAccordion: HTMLElement, target: 'map-geography' | 'map-data-column') => {
   const select = columnsAccordion.querySelector<HTMLSelectElement>(`[data-required-field-control="${target}"]`)
@@ -202,7 +175,7 @@ export const MAP002: Story = {
 
       await configureImportedVisualization(canvas, user)
 
-      const typeAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Type')
+      const typeAccordion = await openEditorAccordion(canvasElement, 'Type')
       const regionTypeButton = within(typeAccordion).getByRole('button', { name: /U\.S\. Region/ })
       expect(regionTypeButton).toHaveClass('active')
       const mapTypeSelect = within(typeAccordion)
@@ -214,7 +187,7 @@ export const MAP002: Story = {
       await user.click(categoricalRadio)
       expect(categoricalRadio).toBeChecked()
 
-      let columnsAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Columns')
+      let columnsAccordion = await openEditorAccordion(canvasElement, 'Columns')
       const geographySelect = getColumnSelect(columnsAccordion, 'map-geography')
       await waitForOptionsToPopulate(geographySelect)
       await user.selectOptions(geographySelect, 'State')
@@ -239,7 +212,7 @@ export const MAP002: Story = {
       await waitForPresence('.map-container', canvasElement)
       await assertVisualizationRendered(canvasElement)
 
-      columnsAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Columns')
+      columnsAccordion = await openEditorAccordion(canvasElement, 'Columns')
       const dataSectionToggle = columnsAccordion.querySelector<HTMLElement>(
         '[data-required-field-subsection="map-data-section"]'
       )!
@@ -259,7 +232,7 @@ export const MAP002: Story = {
           !after.includes('Current Week Positivity')
       )
 
-      columnsAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Columns')
+      columnsAccordion = await openEditorAccordion(canvasElement, 'Columns')
       await user.click(within(columnsAccordion).getByRole('button', { name: 'Add Column' }))
       const newColumnButton = within(columnsAccordion).getByRole('button', { name: 'New Column' })
       await user.click(newColumnButton)
@@ -345,7 +318,7 @@ export const MAP002: Story = {
         '0'
       ])
 
-      const legendAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Legend')
+      const legendAccordion = await openEditorAccordion(canvasElement, 'Legend')
       const legendStyleSelect = getSelectByLabel(legendAccordion, 'Legend Style')
       await performAndAssert(
         'Categorical legend uses keyboard-operable boxes',
@@ -455,7 +428,7 @@ export const MAP002: Story = {
           !after.showAll && REGION_NAMES.every(region => after.fills[region] === fillsBeforeIsolation[region])
       )
 
-      const interactivityAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Interactivity')
+      const interactivityAccordion = await openEditorAccordion(canvasElement, 'Interactivity')
       const detailDisplaySelect = getSelectByLabel(interactivityAccordion, 'Detail displays on')
       expect(detailDisplaySelect).toHaveValue('hover')
       await performAndAssert(
@@ -506,7 +479,7 @@ export const MAP002: Story = {
       )
       await user.unhover(region2)
 
-      const visualAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Visual')
+      const visualAccordion = await openEditorAccordion(canvasElement, 'Visual')
       const geoBorderColorSelect = getSelectByLabel(visualAccordion, 'Geo Border Color')
       await performAndAssert(
         'Regional boundary color changes to white',

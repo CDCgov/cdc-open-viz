@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  findEditorAccordionButton,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -26,21 +27,9 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
 
 const replaceText = async (user: User, input: HTMLElement, value: string) => {
   await user.clear(input)
@@ -122,13 +111,13 @@ export const SPARK001: Story = {
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
       // Follow the documented order: convert to Spark Line before adding the series.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const chartType = canvas.getByRole('combobox', { name: /^Chart Type/ }) as HTMLSelectElement
       await performAndAssert(
         'Spark Line removes unsupported Legend and Data Table sections',
         () => ({
-          legend: Boolean(accordionButton(canvasElement, 'Legend')),
-          dataTable: Boolean(accordionButton(canvasElement, 'Data Table')),
+          legend: Boolean(findEditorAccordionButton(canvasElement, 'Legend')),
+          dataTable: Boolean(findEditorAccordionButton(canvasElement, 'Data Table')),
           sparklineRoot: Boolean(canvasElement.querySelector('.type-sparkline'))
         }),
         () => user.selectOptions(chartType, 'Spark Line'),
@@ -139,7 +128,7 @@ export const SPARK001: Story = {
       await replaceText(user, canvas.getByRole('textbox', { name: /^Title/ }), 'Outreach Trend')
 
       // Add the series only after conversion; Data Key remains the sole requirement.
-      await openSection(canvas, canvasElement, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       const dataSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataSeries)
       await performAndAssert(
@@ -159,7 +148,7 @@ export const SPARK001: Story = {
       expectRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
 
       // Configure the date axis in its visible top-to-bottom order.
-      await openSection(canvas, canvasElement, 'Date/Category Axis')
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const scalingType = canvas.getByRole('combobox', { name: /^Data Scaling Type/ }) as HTMLSelectElement
       await performAndAssert(
         'Date scaling reveals date-format controls',
@@ -231,7 +220,7 @@ export const SPARK001: Story = {
       expect(canvasElement.querySelector('.data-table-container')).not.toBeInTheDocument()
 
       // Visual: Spark-specific background controls change and restore rendered output.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       await performAndAssert(
         'Legacy title treatment exposes Sparkline background controls',
         () => ({
@@ -251,7 +240,7 @@ export const SPARK001: Story = {
           after.backgroundControl &&
           after.hideBackgroundControl
       )
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       const getBackgroundState = () => {
         const body = canvasElement.querySelector<HTMLElement>('.cove-visualization__body.sparkline')
         expect(body, 'Expected rendered Sparkline body').toBeTruthy()
@@ -309,7 +298,7 @@ export const SPARK001: Story = {
       expect(canvasElement.querySelector('input[name="animate"]')).not.toBeInTheDocument()
       expect(canvas.queryByText(/^Animate Visualization$/)).not.toBeInTheDocument()
 
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       await performAndAssert(
         'Small title treatment restores the original Sparkline presentation',
         () => ({

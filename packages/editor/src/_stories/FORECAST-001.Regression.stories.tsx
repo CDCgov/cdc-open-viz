@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  getEditorAccordionPanel,
+  openEditorAccordion,
   performAndAssert,
   waitForOptionsToPopulate
 } from '@cdc/core/helpers/testing'
@@ -56,30 +57,6 @@ const EXPECTED_STAGE_FILLS = { Estimate: '#99bce1', Forecast: '#f7b99a' }
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() =>
-    expect(accordionButton(root, name), `Expected ${name} accordion to be expanded`).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    )
-  )
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
-
 const isRendered = (element: Element | null) => {
   if (!element) return false
   const style = getComputedStyle(element)
@@ -93,7 +70,7 @@ const replaceText = async (user: User, control: HTMLElement, value: string) => {
 }
 
 const seriesToggle = (root: HTMLElement, name: string) =>
-  within(sectionPanel(root, 'Data Series'))
+  within(getEditorAccordionPanel(root, 'Data Series'))
     .getAllByRole('button', { name: `move ${name}` })
     .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
 
@@ -283,7 +260,7 @@ const tooltipRows = (root: HTMLElement) =>
 
 const addTooltipColumn = async (canvas: Canvas, root: HTMLElement, columnName: string, user: User) => {
   const columnSelects = () =>
-    Array.from(sectionPanel(root, 'Columns').querySelectorAll<HTMLSelectElement>('select[name="name"]'))
+    Array.from(getEditorAccordionPanel(root, 'Columns').querySelectorAll<HTMLSelectElement>('select[name="name"]'))
   let selected = columnSelects().find(select => select.value === columnName)
   if (!selected) {
     await user.click(canvas.getByRole('button', { name: 'Add Configuration' }))
@@ -382,9 +359,9 @@ export const FORECAST001: Story = {
 
     await configureImportedVisualization(canvas, user)
     expect(canvasElement.querySelector('.chart-required-fields-alerts')).toBeNull()
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     expect(
-      within(sectionPanel(canvasElement, 'Data Series')).getByText(/At least one series is required/)
+      within(getEditorAccordionPanel(canvasElement, 'Data Series')).getByText(/At least one series is required/)
     ).toBeVisible()
     expect(canvasElement.querySelectorAll('.chart-required-fields-alerts .alert-info')).toHaveLength(0)
     expect(forecastGroups(canvasElement)).toHaveLength(0)
@@ -400,7 +377,7 @@ export const FORECAST001: Story = {
     await waitForOptionsToPopulate(forecastColor)
     expect(forecastGroups(canvasElement)).toHaveLength(0)
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     const scalingType = canvas.getByRole('combobox', { name: /^Data Scaling Type/ }) as HTMLSelectElement
     await user.selectOptions(scalingType, 'date-time')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
@@ -416,7 +393,7 @@ export const FORECAST001: Story = {
       expect(labels).toContain('2026-02-05')
     })
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const openStageItem = await openSeries(canvasElement, 'Stage', user)
     const configuredEstimateColor = seriesSelect(openStageItem, 'Estimate Series Color')
     const configuredForecastColor = seriesSelect(openStageItem, 'Forecast Series Color')
@@ -443,7 +420,7 @@ export const FORECAST001: Story = {
     expectNestedIntervals(canvasElement)
     await waitFor(() => expect(legendLabels(canvasElement)).toEqual(EXPECTED_LEGEND))
 
-    await openSection(canvas, canvasElement, 'Legend')
+    await openEditorAccordion(canvasElement, 'Legend')
     const expandLegend = canvas.getByRole('checkbox', { name: /Expand Confidence Interval Legends/i })
     await performAndAssert(
       'Contract to stage-only forecast legend labels without removing bands',
@@ -466,7 +443,7 @@ export const FORECAST001: Story = {
         hasExactForecastState(after.groups)
     )
 
-    await openSection(canvas, canvasElement, 'Columns')
+    await openEditorAccordion(canvasElement, 'Columns')
     for (const column of ['Lower 50%', 'Upper 50%', 'Lower 90%', 'Upper 90%']) {
       await addTooltipColumn(canvas, canvasElement, column, user)
     }
@@ -489,10 +466,7 @@ export const FORECAST001: Story = {
       )
     })
 
-    const dataTableAccordion = accordionButton(canvasElement, 'Data Table')
-    expect(dataTableAccordion, 'Expected Data Table editor accordion').toBeTruthy()
-    if (dataTableAccordion?.getAttribute('aria-expanded') !== 'true') await user.click(dataTableAccordion!)
-    await waitFor(() => expect(dataTableAccordion).toHaveAttribute('aria-expanded', 'true'))
+    await openEditorAccordion(canvasElement, 'Data Table')
     const tableContainer = canvasElement.querySelector<HTMLElement>('.data-table-container')
     expect(tableContainer).toBeVisible()
     await user.click(within(tableContainer!).getByRole('button', { name: /Data Table/ }))

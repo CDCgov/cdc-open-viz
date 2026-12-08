@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForOptionsToPopulate,
@@ -29,27 +30,6 @@ type Config = Record<string, any>
 
 const TOPOLOGY_URL = 'https://www.cdc.gov/TemplatePackage/contrib/data/county-topography/cb_2019_us_county_20m.json'
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (root: HTMLElement, name: string) => {
-  const button = await waitFor(() => {
-    const matchedButton = accordionButton(root, name)
-    expect(matchedButton, `Missing editor accordion ${name}`).toBeTruthy()
-    return matchedButton!
-  })
-  if (button.getAttribute('aria-expanded') !== 'true') await userEvent.click(button)
-  await waitFor(() =>
-    expect(accordionButton(root, name), `Expected editor accordion "${name}" to open`).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    )
-  )
-  return accordionButton(root, name)!.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
-}
 
 const labeled = <T extends HTMLElement>(scope: HTMLElement, label: string, selector: string): T => {
   const control = Array.from(scope.querySelectorAll<T>(selector)).find(element =>
@@ -145,7 +125,7 @@ export const MAP006: Story = {
 
       await configureImportedVisualization(canvas, user)
 
-      let typeSection = await openSection(canvasElement, 'Type')
+      let typeSection = await openEditorAccordion(canvasElement, 'Type')
       expect(within(typeSection).getByRole('button', { name: 'U.S. State' })).toHaveClass('active')
       const mapType = Array.from(typeSection.querySelectorAll<HTMLSelectElement>('select')).find(select =>
         Array.from(select.options).some(option => option.value === 'data')
@@ -156,7 +136,7 @@ export const MAP006: Story = {
       expect(initialStateSelector).toHaveTextContent('- Select -')
       expect(initialStateSelector?.querySelector('button[aria-label="Remove"]')).not.toBeInTheDocument()
 
-      let columnsSection = await openSection(canvasElement, 'Columns')
+      let columnsSection = await openEditorAccordion(canvasElement, 'Columns')
       const geography = columnsSection.querySelector<HTMLSelectElement>(
         '[data-required-field-control="map-geography"]'
       )!
@@ -173,7 +153,7 @@ export const MAP006: Story = {
       await waitFor(() => expect(latestConfig.columns.primary.name).toBe('Percent Vaccinated'))
       expect(await canvas.findByText('No State Selected')).toBeVisible()
 
-      typeSection = await openSection(canvasElement, 'Type')
+      typeSection = await openEditorAccordion(canvasElement, 'Type')
       const stateMultiSelect = Array.from(typeSection.querySelectorAll<HTMLElement>('.cove-multiselect')).find(
         element => normalize(element.closest('label')?.textContent).startsWith('States Selector')
       )
@@ -215,7 +195,7 @@ export const MAP006: Story = {
       )
       await user.unhover(autauga)
 
-      typeSection = await openSection(canvasElement, 'Type')
+      typeSection = await openEditorAccordion(canvasElement, 'Type')
       const hideUnselected = labeled<HTMLInputElement>(typeSection, 'Hide Unselected States', 'input[type="checkbox"]')
       expect(hideUnselected).toBeChecked()
       expect(unselectedStates(canvasElement)).toHaveLength(0)
@@ -232,7 +212,7 @@ export const MAP006: Story = {
         expect(getComputedStyle(outline).opacity).toBe('0.3')
       }
 
-      typeSection = await openSection(canvasElement, 'Type')
+      typeSection = await openEditorAccordion(canvasElement, 'Type')
       const activeHideUnselected = labeled<HTMLInputElement>(
         typeSection,
         'Hide Unselected States',
@@ -248,7 +228,7 @@ export const MAP006: Story = {
       expect(activeHideUnselected).toBeChecked()
       await waitFor(() => expect(latestConfig.general.hideUnselectedStates).toBe(true))
 
-      columnsSection = await openSection(canvasElement, 'Columns')
+      columnsSection = await openEditorAccordion(canvasElement, 'Columns')
       expect(
         columnsSection.querySelector<HTMLSelectElement>('[data-required-field-control="map-geography"]')
       ).toHaveValue('FIPS Codes')

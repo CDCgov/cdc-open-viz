@@ -67,12 +67,12 @@ const WAIT_FOR_TIMEOUT_MS = 30000
 // ============================================================================
 
 // Wrapper for waitFor that includes explicit animation delay
-const waitForWithDelay = async (predicate: () => void, options?: { timeout?: number }) => {
+const waitForWithDelay = async <T>(predicate: () => T, options?: { timeout?: number }) => {
   if (MIN_ANIMATION_DELAY_MS > 0) {
     await new Promise(resolve => setTimeout(resolve, MIN_ANIMATION_DELAY_MS))
   }
 
-  await waitFor(predicate, {
+  return waitFor(predicate, {
     timeout: options?.timeout || WAIT_FOR_TIMEOUT_MS
   })
 }
@@ -231,6 +231,55 @@ export const openAccordion = async (canvas: any, sectionName: string) => {
     const accordionContent = accordion!.closest('.accordion-item, .accordion-section, [class*="accordion"]')
     expect(accordionContent).toBeTruthy()
   })
+}
+
+const accordionItem = '[data-accordion-component="AccordionItem"]'
+const accordionPanel = '[data-accordion-component="AccordionItemPanel"]'
+
+export const findEditorAccordionButton = (root: HTMLElement, sectionName: string) =>
+  Array.from(root.querySelectorAll<HTMLElement>('.editor-panel [data-accordion-component="AccordionItemButton"]')).find(
+    button => {
+      const name = button.textContent?.replace(/\s+/g, ' ').trim().toLowerCase()
+      const parentPanel = button.closest(accordionPanel)
+      const editor = button.closest('.editor-panel')
+      return name === sectionName.toLowerCase() && (!parentPanel || !editor?.contains(parentPanel))
+    }
+  )
+
+export const getEditorAccordionPanel = (root: HTMLElement, sectionName: string) => {
+  const panel = findEditorAccordionButton(root, sectionName)
+    ?.closest(accordionItem)
+    ?.querySelector<HTMLElement>(`:scope > ${accordionPanel}`)
+  expect(panel, `Missing editor panel "${sectionName}"`).toBeInTheDocument()
+  return panel!
+}
+
+/** Open a named top-level editor accordion if needed and return its content panel. */
+export const openEditorAccordion = async (root: HTMLElement, sectionName: string, interact?: StorybookAction) => {
+  const button = await waitFor(
+    () => {
+      const match = findEditorAccordionButton(root, sectionName)
+      expect(match, `Missing editor accordion "${sectionName}"`).toBeVisible()
+      return match!
+    },
+    { timeout: WAIT_FOR_TIMEOUT_MS }
+  )
+
+  const readPanel = () => {
+    expect(findEditorAccordionButton(root, sectionName)).toHaveAttribute('aria-expanded', 'true')
+    const panel = getEditorAccordionPanel(root, sectionName)
+    expect(panel).toBeVisible()
+    return panel
+  }
+  if (button.getAttribute('aria-expanded') === 'true') return waitFor(readPanel, { timeout: WAIT_FOR_TIMEOUT_MS })
+
+  if (interact) {
+    await interact(`Open the ${sectionName} panel`, button, () => userEvent.click(button))
+    return waitFor(readPanel, { timeout: WAIT_FOR_TIMEOUT_MS })
+  }
+
+  await userEvent.click(button)
+  return waitForWithDelay(readPanel)
 }
 
 export const assertRequiredFieldNavigation = async (

@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  findEditorAccordionButton,
+  openEditorAccordion,
   performAndAssert,
   waitForOptionsToPopulate,
   waitForPresence
@@ -24,7 +25,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Category,Current,Previous,Denominator,Status,Report Date,Optional
@@ -43,15 +43,7 @@ const labeledInput = (root: HTMLElement, name: string) =>
   Array.from(root.querySelectorAll('label'))
     .find(label => normalize(label.querySelector(':scope > .edit-label')?.textContent).startsWith(name))
     ?.querySelector('input') as HTMLInputElement
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
+
 const replaceText = async (input: HTMLElement, value: string) => {
   await userEvent.clear(input)
   if (value) await userEvent.type(input, value)
@@ -95,11 +87,11 @@ export const GAUGE001: Story = {
       await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
       await configureImportedVisualization(canvas, user)
       for (const section of ['General', 'Data', 'Visual', 'Markup Variables']) {
-        expect(accordionButton(canvasElement, section)).toBeVisible()
+        expect(findEditorAccordionButton(canvasElement, section)).toBeVisible()
       }
-      expect(accordionButton(canvasElement, 'Chart Settings')).toBeUndefined()
+      expect(findEditorAccordionButton(canvasElement, 'Chart Settings')).toBeUndefined()
 
-      await openSection(canvas, canvasElement, 'Data')
+      await openEditorAccordion(canvasElement, 'Data')
       const numerator = canvasElement.querySelector<HTMLSelectElement>('select[name="dataColumn"]')!
       const dataFunction = canvasElement.querySelector<HTMLSelectElement>('select[name="dataFunction"]')!
       await waitForOptionsToPopulate(numerator)
@@ -112,7 +104,7 @@ export const GAUGE001: Story = {
       expect(primaryText(canvasElement)).toContain('60')
 
       // General
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const chartType = canvas.getByLabelText(/Chart Type/) as HTMLSelectElement
       expect(chartType).toHaveValue('TP5 Gauge')
       await performAndAssert(
@@ -143,7 +135,7 @@ export const GAUGE001: Story = {
       await user.click(canvas.getByLabelText(/show title/i))
 
       // Data calculation and validation.
-      await openSection(canvas, canvasElement, 'Data')
+      await openEditorAccordion(canvasElement, 'Data')
       const getDataSelect = (name: string) => canvasElement.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!
       const numeratorFunctions = [
         ['Count', '3%'],
@@ -319,7 +311,7 @@ export const GAUGE001: Story = {
       await user.selectOptions(labeledSelect(canvasElement, 'Trend Mode'), '')
       await user.selectOptions(getDataSelect('dataFunction'), 'Mean (Average)')
       // TP5 Visual.
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       await user.click(canvas.getByLabelText('Use White Background Style'))
       expect(canvasElement.querySelector('.type-waffle-chart')).toHaveClass('white-background-style')
       expect(canvasElement.querySelector('.cdc-callout__flag')).not.toBeInTheDocument()

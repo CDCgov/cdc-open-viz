@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  findEditorAccordionButton,
+  openEditorAccordion,
   performAndAssert,
   waitForOptionsToPopulate,
   waitForPresence
@@ -25,20 +26,8 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
 
 const replaceText = async (input: HTMLElement, value: string) => {
   await userEvent.clear(input)
@@ -91,11 +80,11 @@ export const WAFFLE001: Story = {
 
       await configureImportedVisualization(canvas, user)
       for (const section of ['General', 'Data', 'Chart Settings', 'Visual', 'Markup Variables']) {
-        expect(accordionButton(canvasElement, section)).toBeVisible()
+        expect(findEditorAccordionButton(canvasElement, section)).toBeVisible()
       }
 
       // TP5 Waffle Visual treatment is reversible and changes rendered output.
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       const tp5WhiteBackground = canvas.getByLabelText('Use White Background Style')
       const tp5VisualState = () => {
         const callout = canvasElement.querySelector<HTMLElement>('.cdc-callout')
@@ -131,7 +120,7 @@ export const WAFFLE001: Story = {
       )
 
       // Use standard Waffle before asserting authorable theme colors.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const chartType = canvas.getByLabelText('Chart Type') as HTMLSelectElement
       expect(chartType).toHaveValue('TP5 Waffle')
       await performAndAssert(
@@ -142,7 +131,7 @@ export const WAFFLE001: Story = {
       )
 
       // Required Data setup establishes the deterministic 60% baseline.
-      await openSection(canvas, canvasElement, 'Data')
+      await openEditorAccordion(canvasElement, 'Data')
       const dataColumn = canvas.getByLabelText('Data Column') as HTMLSelectElement
       const dataFunction = canvas.getByLabelText('Data Function') as HTMLSelectElement
       await waitForOptionsToPopulate(dataColumn)
@@ -221,7 +210,7 @@ export const WAFFLE001: Story = {
       await expectMetricAndNodes(canvasElement, '60%', 60)
 
       // Formatting changes and restores the exact rendered metric.
-      await openSection(canvas, canvasElement, 'Data')
+      await openEditorAccordion(canvasElement, 'Data')
       await replaceText(canvas.getByLabelText('Prefix'), '~')
       await replaceText(canvas.getByLabelText('Suffix'), ' percent')
       await replaceText(canvas.getByLabelText('Round'), '1')
@@ -233,7 +222,7 @@ export const WAFFLE001: Story = {
       await expectMetricAndNodes(canvasElement, '60%', 60)
 
       // Representative chart settings change rendered structure and layout.
-      await openSection(canvas, canvasElement, 'Chart Settings')
+      await openEditorAccordion(canvasElement, 'Chart Settings')
       await performAndAssert(
         'Square shape renders rectangles',
         () => ({
@@ -251,7 +240,7 @@ export const WAFFLE001: Story = {
       )
 
       // Exact theme color and every standard Visual checkbox, each restored after verification.
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       await performAndAssert(
         'Purple theme sets exact node fill',
         () => waffleNodes(canvasElement).map(node => node.getAttribute('fill')?.toLowerCase()),
