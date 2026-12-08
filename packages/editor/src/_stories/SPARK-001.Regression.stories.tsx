@@ -14,6 +14,7 @@ import {
   configureImportedVisualization,
   uploadRegressionCsv
 } from './regressionDataImport'
+import { SPARKLINE_CSV, getSparklineState } from './sparklineRegression'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-sparkline.md
 
@@ -27,14 +28,6 @@ export default meta
 type Story = StoryObj<typeof CdcEditor>
 type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
-
-const CSV = `Time Period,Outreach Participants,Group
-01/01/2016,10,A
-02/01/2016,14,B
-03/01/2016,12,A
-04/01/2016,18,B
-05/01/2016,17,A
-06/01/2016,25,B`
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
@@ -52,41 +45,6 @@ const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
 const replaceText = async (user: User, input: HTMLElement, value: string) => {
   await user.clear(input)
   await user.type(input, value)
-}
-
-const pasteText = async (user: User, input: HTMLElement, value: string) => {
-  await user.clear(input)
-  await user.click(input)
-  await user.paste(value)
-}
-
-const getSparklineState = (root: HTMLElement) => {
-  const sparkline = root.querySelector<SVGSVGElement>('svg.sparkline')
-  const line = sparkline?.querySelector<SVGPathElement>('.sparkline-group > path[marker-end]')
-  const arrow = sparkline?.querySelector<SVGMarkerElement>('marker#arrow--0')
-
-  return {
-    path: line?.getAttribute('d') || '',
-    pointCount: (line?.getAttribute('d')?.match(/[ML]/g) || []).length,
-    stroke: line?.getAttribute('stroke') || '',
-    arrowFill: arrow?.getAttribute('fill') || '',
-    ticks: Array.from(sparkline?.querySelectorAll<SVGTextElement>('.visx-axis-tick text') || []).map(label =>
-      normalize(label.textContent)
-    )
-  }
-}
-
-const getFilterRows = (root: HTMLElement) =>
-  Array.from(
-    accordionButton(root, 'Filters')
-      ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-      ?.querySelectorAll<HTMLElement>('.grouped-list .series-item') || []
-  )
-
-const getFilterRow = (root: HTMLElement) => {
-  const rows = getFilterRows(root)
-  expect(rows, 'Expected exactly one authored filter').toHaveLength(1)
-  return rows[0]
 }
 
 const getRequiredAlerts = (root: HTMLElement) =>
@@ -152,7 +110,7 @@ export const SPARK001: Story = {
       // Choose Line and import deterministic local data.
       await chooseVisualizationForImport(canvas, user, 'Line')
 
-      await uploadRegressionCsv(canvasElement, user, CSV, 'sparkline-regression.csv')
+      await uploadRegressionCsv(canvasElement, user, SPARKLINE_CSV, 'sparkline-regression.csv')
 
       await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
       for (const heading of ['Time Period', 'Outreach Participants', 'Group']) {
@@ -290,92 +248,6 @@ export const SPARK001: Story = {
       expect(canvas.getByRole('heading', { name: 'Outreach Trend' })).toBeVisible()
       expect(canvasElement.querySelector('.legend-container')).not.toBeInTheDocument()
       expect(canvasElement.querySelector('.data-table-container')).not.toBeInTheDocument()
-
-      // Filters: exact HTML, A/B data geometry, endpoint dates, and series color stability.
-      await openSection(canvas, canvasElement, 'Filters')
-      await user.click(canvas.getByRole('button', { name: /^Add Filter/ }))
-      await waitFor(() => expect(getFilterRows(canvasElement)).toHaveLength(1))
-      const filterColumn = within(getFilterRow(canvasElement)).getByRole('combobox', {
-        name: /^Filter$/
-      }) as HTMLSelectElement
-      await waitForOptionsToPopulate(filterColumn)
-      await performAndAssert(
-        'Group filter defaults to A with exact dates, changed geometry, and stable colors',
-        () => getSparklineState(canvasElement),
-        () => user.selectOptions(filterColumn, 'Group'),
-        (before, after) =>
-          before.path === baselineState.path &&
-          after.path !== baselineState.path &&
-          after.path.match(/^M.+L/) !== null &&
-          after.pointCount === 3 &&
-          after.ticks[0] === '01/01/2016' &&
-          after.ticks[1] === '05/01/2016' &&
-          after.stroke === baselineState.stroke &&
-          after.arrowFill === baselineState.arrowFill &&
-          after.arrowFill === after.stroke
-      )
-
-      await pasteText(
-        user,
-        canvas.getByLabelText(/^Filter intro text/, { selector: 'textarea' }),
-        '<strong>Choose a group</strong>'
-      )
-      await pasteText(
-        user,
-        within(getFilterRow(canvasElement)).getByLabelText(/^Note/, { selector: 'textarea' }),
-        '<em>Alternating months</em>'
-      )
-      await waitFor(() => {
-        const filterIntro = canvasElement.querySelector<HTMLElement>('.filters-section__intro-text.cove-prose')
-        const filterNote = canvasElement.querySelector<HTMLElement>('.filters-section__note-text.cove-prose')
-        expect(normalize(filterIntro?.textContent)).toBe('Choose a group')
-        expect(filterIntro).toBeVisible()
-        expect(filterIntro?.querySelector('strong')).toHaveTextContent('Choose a group')
-        expect(normalize(filterNote?.textContent)).toBe('Alternating months')
-        expect(filterNote).toBeVisible()
-        expect(filterNote?.querySelector('em')).toHaveTextContent('Alternating months')
-        expect(filterIntro?.textContent).not.toContain('<')
-        expect(filterNote?.textContent).not.toContain('<')
-      })
-
-      // TODO: Restore the accessible-name query after unlabeled filters fall back to their column name.
-      const runtimeGroupFilter = canvasElement.querySelector<HTMLSelectElement>('#filter-0')
-      expect(runtimeGroupFilter).toBeInTheDocument()
-      expect(runtimeGroupFilter).toHaveValue('A')
-      const groupAState = getSparklineState(canvasElement)
-      await performAndAssert(
-        'Runtime Group B filter updates geometry and dates without changing series color',
-        () => getSparklineState(canvasElement),
-        () => user.selectOptions(runtimeGroupFilter, 'B'),
-        (before, after) =>
-          before.path === groupAState.path &&
-          after.path !== before.path &&
-          after.path !== baselineState.path &&
-          after.path.match(/^M.+L/) !== null &&
-          after.pointCount === 3 &&
-          after.ticks[0] === '02/01/2016' &&
-          after.ticks[1] === '06/01/2016' &&
-          after.stroke === baselineState.stroke &&
-          after.arrowFill === baselineState.arrowFill &&
-          after.arrowFill === after.stroke
-      )
-
-      await performAndAssert(
-        'Removing the filter restores full geometry, dates, and series color',
-        () => getSparklineState(canvasElement),
-        () => user.click(within(getFilterRow(canvasElement)).getByRole('button', { name: /^Remove$/ })),
-        (before, after) =>
-          before.ticks[0] === '02/01/2016' &&
-          before.ticks[1] === '06/01/2016' &&
-          after.path === baselineState.path &&
-          after.pointCount === 6 &&
-          after.ticks[0] === '01/01/2016' &&
-          after.ticks[1] === '06/01/2016' &&
-          after.stroke === baselineState.stroke &&
-          after.arrowFill === baselineState.arrowFill &&
-          after.arrowFill === after.stroke
-      )
-      await waitFor(() => expect(getFilterRows(canvasElement)).toHaveLength(0))
 
       // Visual: Spark-specific background controls change and restore rendered output.
       await openSection(canvas, canvasElement, 'General')

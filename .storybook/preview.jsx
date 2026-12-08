@@ -6,7 +6,13 @@ export const parameters = {
     storySort: {
       method: 'alphabetical',
       includeNames: true,
-      order: ['Guides', 'Components', ['Atoms', 'Molecules', 'Organisms', 'Templates', 'Pages'], 'Regression Tests']
+      order: [
+        'Guides',
+        'Components',
+        ['Atoms', 'Molecules', 'Organisms', 'Templates', 'Pages'],
+        'Regression Tests',
+        ['*', '_In Progress']
+      ]
     }
   },
   actions: { argTypesRegex: '^on[A-Z].*' },

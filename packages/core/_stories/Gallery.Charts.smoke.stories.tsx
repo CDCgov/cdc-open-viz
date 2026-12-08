@@ -3,7 +3,7 @@ import { within, expect } from 'storybook/test'
 import Chart from '@cdc/chart'
 
 const meta: Meta = {
-  title: 'Regression Tests/Gallery/Charts',
+  title: 'Regression Tests/_In Progress/Gallery/Charts',
   parameters: {
     layout: 'fullscreen',
     docs: {

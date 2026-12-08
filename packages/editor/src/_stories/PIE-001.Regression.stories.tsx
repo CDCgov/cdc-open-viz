@@ -14,6 +14,18 @@ import {
   configureImportedVisualization,
   uploadRegressionCsv
 } from './regressionDataImport'
+import {
+  PIE_CSV,
+  expectedSegments,
+  getPieSegments,
+  getRenderedCategories,
+  getDataTable,
+  getDataTableRows,
+  getPieCategoryPercentages,
+  getTableCategoryPercentages,
+  getPieCategoryColors,
+  isPieVisible
+} from './pieRegression'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-pie-chart.md
 
@@ -25,12 +37,6 @@ const meta: Meta<typeof CdcEditor> = {
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-
-const CSV = `Category,Value,Alternate
-Alpha,40,2500.25
-Beta,30,1000.5
-Gamma,20,750.25
-Delta,10,500`
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
@@ -76,23 +82,10 @@ const assertAlertNavigation = async (
   )
 }
 
-const getPieSegments = (canvasElement: HTMLElement) =>
-  Array.from(canvasElement.querySelectorAll<SVGGElement>('svg.animated-pie g[class*="slice-"]'))
-
 const getPiePaths = (canvasElement: HTMLElement) =>
   getPieSegments(canvasElement)
     .map(segment => segment.querySelector<SVGPathElement>('path')?.getAttribute('d'))
     .join('|')
-
-const getRenderedCategories = (canvasElement: HTMLElement) =>
-  getPieSegments(canvasElement)
-    .map(
-      segment =>
-        Array.from(segment.classList)
-          .find(className => className.startsWith('slice-'))
-          ?.slice(6) || ''
-    )
-    .filter(Boolean)
 
 const getTooltipText = (canvasElement: HTMLElement) => normalize(canvasElement.querySelector('.tooltip')?.textContent)
 
@@ -111,60 +104,6 @@ const hoverSegment = async (canvasElement: HTMLElement, category: string, user: 
   await user.hover(refreshedPath!)
 }
 
-const getDataTable = (canvasElement: HTMLElement) =>
-  canvasElement.querySelector<HTMLTableElement>('.data-table-container table.data-table')
-
-const getDataTableRows = (canvasElement: HTMLElement) =>
-  Array.from(getDataTable(canvasElement)?.querySelectorAll<HTMLElement>('tbody tr') || [])
-
-const getPercentage = (value: string | null | undefined) => normalize(value).match(/\d+(?:\.\d+)?%/)?.[0] || ''
-
-const toUniqueRecord = (entries: [string, string][], label: string) => {
-  const keys = entries.map(([key]) => key)
-  expect(new Set(keys).size, `${label} must not contain duplicate categories`).toBe(entries.length)
-  return Object.fromEntries(entries)
-}
-
-const getPieCategoryPercentages = (canvasElement: HTMLElement) =>
-  toUniqueRecord(
-    getPieSegments(canvasElement).map(segment => {
-      const category = Array.from(segment.classList)
-        .find(className => className.startsWith('slice-'))!
-        .slice(6)
-      return [category, getPercentage(segment.textContent)]
-    }),
-    'Rendered Pie'
-  )
-
-const getTableCategoryPercentages = (canvasElement: HTMLElement) =>
-  toUniqueRecord(
-    getDataTableRows(canvasElement).map(row => {
-      const category = expectedSegments.find(({ category }) => normalize(row.textContent).includes(category))?.category
-      expect(category, `Expected a known category in data-table row: ${normalize(row.textContent)}`).toBeTruthy()
-      return [category!, getPercentage(row.textContent)] as [string, string]
-    }),
-    'Rendered data table'
-  )
-
-const getPieCategoryColors = (canvasElement: HTMLElement) =>
-  toUniqueRecord(
-    getPieSegments(canvasElement).map(segment => {
-      const category = Array.from(segment.classList)
-        .find(className => className.startsWith('slice-'))!
-        .slice(6)
-      const fill = segment.querySelector<SVGPathElement>('path')?.getAttribute('fill') || ''
-      return [category, fill]
-    }),
-    'Rendered Pie colors'
-  )
-
-const isPieVisible = (canvasElement: HTMLElement) => {
-  const pie = canvasElement.querySelector<SVGSVGElement>('svg.animated-pie')
-  if (!pie) return false
-  const style = getComputedStyle(pie)
-  return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0'
-}
-
 const replaceText = async (input: HTMLElement, value: string, user: ReturnType<typeof userEvent.setup>) => {
   await user.clear(input)
   if (value) await user.type(input, value)
@@ -175,13 +114,6 @@ const pasteText = async (input: HTMLElement, value: string, user: ReturnType<typ
   await user.click(input)
   await user.paste(value)
 }
-
-const expectedSegments = [
-  { category: 'Alpha', percentage: '40%' },
-  { category: 'Beta', percentage: '30%' },
-  { category: 'Gamma', percentage: '20%' },
-  { category: 'Delta', percentage: '10%' }
-]
 
 export const PIE001: Story = {
   name: 'PIE-001 — Build and configure a Pie Chart',
@@ -208,7 +140,7 @@ export const PIE001: Story = {
       // Select Pie and import deterministic local data.
       await chooseVisualizationForImport(canvas, user, 'Pie')
 
-      await uploadRegressionCsv(canvasElement, user, CSV, 'pie-chart-regression.csv')
+      await uploadRegressionCsv(canvasElement, user, PIE_CSV, 'pie-chart-regression.csv')
 
       await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
       for (const heading of ['Category', 'Value', 'Alternate']) {
@@ -563,71 +495,6 @@ export const PIE001: Story = {
         (before, after) => before.includes('bottom') && after.includes('right') && !after.includes('bottom')
       )
 
-      // Filters: Category=Beta is visible in every data-bearing output and removal restores all categories.
-      await openAccordion(canvas, 'Filters')
-      await user.click(canvas.getByRole('button', { name: /^Add Filter/ }))
-      await performAndAssert(
-        'Category filter initializes Alpha with exact Pie/table parity',
-        () => ({
-          categories: getRenderedCategories(canvasElement),
-          pie: getPieCategoryPercentages(canvasElement),
-          table: getTableCategoryPercentages(canvasElement)
-        }),
-        () => user.selectOptions(canvas.getByRole('combobox', { name: /^Filter$/ }), 'Category'),
-        (before, after) =>
-          before.categories.length === 4 &&
-          after.categories.length === 1 &&
-          after.categories[0] === 'Alpha' &&
-          after.pie.Alpha === '100%' &&
-          JSON.stringify(after.pie) === JSON.stringify(after.table)
-      )
-      await performAndAssert(
-        'Beta filter leaves only Beta with matching Pie/table percentage',
-        () => ({
-          categories: getRenderedCategories(canvasElement),
-          pie: getPieCategoryPercentages(canvasElement),
-          tablePercentages: getTableCategoryPercentages(canvasElement),
-          legend: normalize(canvasElement.querySelector('.legend-container')?.textContent),
-          table: normalize(getDataTable(canvasElement)?.textContent)
-        }),
-        () => user.selectOptions(canvas.getByRole('combobox', { name: /^Filter Default Value \(Category\)/ }), 'Beta'),
-        (before, after) =>
-          before.categories.length === 1 &&
-          before.categories[0] === 'Alpha' &&
-          after.categories.length === 1 &&
-          after.categories[0] === 'Beta' &&
-          after.pie.Beta === '100%' &&
-          JSON.stringify(after.pie) === JSON.stringify(after.tablePercentages) &&
-          after.legend.includes('Beta') &&
-          ['Alpha', 'Gamma', 'Delta'].every(category => !after.legend.includes(category)) &&
-          after.table.includes('Beta') &&
-          !after.table.includes('Alpha') &&
-          !after.table.includes('Gamma') &&
-          !after.table.includes('Delta')
-      )
-      await performAndAssert(
-        'Removing the filter restores all categories, colors, and Pie/table percentages',
-        () => ({
-          categories: getRenderedCategories(canvasElement),
-          colors: getPieCategoryColors(canvasElement),
-          pie: getPieCategoryPercentages(canvasElement),
-          tablePercentages: getTableCategoryPercentages(canvasElement),
-          legend: normalize(canvasElement.querySelector('.legend-container')?.textContent),
-          table: normalize(getDataTable(canvasElement)?.textContent)
-        }),
-        () => user.click(canvas.getByRole('button', { name: /^Remove$/ })),
-        (before, after) =>
-          before.categories.length === 1 &&
-          after.categories.length === 4 &&
-          JSON.stringify(after.colors) === JSON.stringify(baselineColors) &&
-          JSON.stringify(after.pie) === JSON.stringify(expectedCategoryPercentages) &&
-          JSON.stringify(after.tablePercentages) === JSON.stringify(expectedCategoryPercentages) &&
-          expectedSegments.every(
-            ({ category }) =>
-              after.categories.includes(category) && after.legend.includes(category) && after.table.includes(category)
-          )
-      )
-
       // Data Table: rendered visibility is reversible and exact category/percentage pairing survives.
       await openAccordion(canvas, 'Data Table')
       await performAndAssert(
@@ -684,48 +551,6 @@ export const PIE001: Story = {
       expect(getPieCategoryPercentages(canvasElement)).toEqual(expectedCategoryPercentages)
       expect(getTableCategoryPercentages(canvasElement)).toEqual(expectedCategoryPercentages)
       expect(getPieCategoryColors(canvasElement)).toEqual(baselineColors)
-
-      await openAccordion(canvas, 'Filters')
-      await user.click(canvas.getByRole('button', { name: /^Add Filter/ }))
-      await user.selectOptions(canvas.getByRole('combobox', { name: /^Filter$/ }), 'Category')
-      await performAndAssert(
-        'Animated Donut filtering preserves Beta Pie/table parity',
-        () => ({
-          categories: getRenderedCategories(canvasElement),
-          pie: getPieCategoryPercentages(canvasElement),
-          table: getTableCategoryPercentages(canvasElement),
-          outside: canvasElement.querySelectorAll('.pie-label--outside').length,
-          visible: isPieVisible(canvasElement)
-        }),
-        () => user.selectOptions(canvas.getByRole('combobox', { name: /^Filter Default Value \(Category\)/ }), 'Beta'),
-        (before, after) =>
-          before.categories[0] === 'Alpha' &&
-          after.categories.length === 1 &&
-          after.categories[0] === 'Beta' &&
-          after.pie.Beta === '100%' &&
-          JSON.stringify(after.pie) === JSON.stringify(after.table) &&
-          after.outside === 1 &&
-          after.visible
-      )
-      await performAndAssert(
-        'Animated Donut filter removal restores exact data, colors, labels, legend, and table',
-        () => ({
-          colors: getPieCategoryColors(canvasElement),
-          pie: getPieCategoryPercentages(canvasElement),
-          table: getTableCategoryPercentages(canvasElement),
-          outside: canvasElement.querySelectorAll('.pie-label--outside').length,
-          legend: normalize(canvasElement.querySelector('.legend-container')?.textContent),
-          visible: isPieVisible(canvasElement)
-        }),
-        () => user.click(canvas.getByRole('button', { name: /^Remove$/ })),
-        (_before, after) =>
-          JSON.stringify(after.colors) === JSON.stringify(baselineColors) &&
-          JSON.stringify(after.pie) === JSON.stringify(expectedCategoryPercentages) &&
-          JSON.stringify(after.table) === JSON.stringify(expectedCategoryPercentages) &&
-          after.outside === 4 &&
-          after.visible &&
-          expectedSegments.every(({ category }) => after.legend.includes(category))
-      )
 
       await openAccordion(canvas, 'Data Table')
       await performAndAssert(

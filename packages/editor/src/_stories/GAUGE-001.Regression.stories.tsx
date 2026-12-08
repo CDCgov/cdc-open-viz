@@ -273,32 +273,6 @@ export const GAUGE001: Story = {
       await user.click(canvas.getByLabelText('Show Denominator'))
       await waitFor(() => expect(primaryText(canvasElement)).not.toContain('300'))
 
-      await user.selectOptions(getDataSelect('dataFunction'), 'Sum')
-      await waitFor(() => expect(primaryText(canvasElement)).toBe('$60.00 total of all'))
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      const filterRows = () =>
-        Array.from(canvasElement.querySelectorAll<HTMLElement>('.filters-list fieldset.edit-block'))
-      await waitFor(() => expect(filterRows()).toHaveLength(1))
-      await user.selectOptions(within(filterRows()[0]).getByLabelText('Column'), 'Category')
-      const filterValue = within(filterRows()[0]).getByLabelText('Column Value') as HTMLSelectElement
-      await waitFor(() => expect(Array.from(filterValue.options, option => option.value)).toContain('Other'))
-      await performAndAssert(
-        'Category filter changes the Gauge output',
-        () => primaryText(canvasElement),
-        () => user.selectOptions(filterValue, 'Other'),
-        (before, after) => before === '$60.00 total of all' && after === '$20.00 total of all'
-      )
-      await performAndAssert(
-        'Removing the Gauge filter restores unfiltered output',
-        () => ({ rows: filterRows().length, value: primaryText(canvasElement) }),
-        () => user.click(within(filterRows()[0]).getByRole('button', { name: 'Remove' })),
-        (before, after) =>
-          before.rows === 1 &&
-          before.value === '$20.00 total of all' &&
-          after.rows === 0 &&
-          after.value === '$60.00 total of all'
-      )
-
       // Trends.
       await replaceText(canvas.getByLabelText('Prefix'), '')
       await replaceText(canvas.getByLabelText('Suffix'), '')
@@ -349,29 +323,6 @@ export const GAUGE001: Story = {
       ).toBeVisible()
       await user.selectOptions(labeledSelect(canvasElement, 'Trend Mode'), '')
       await user.selectOptions(getDataSelect('dataFunction'), 'Mean (Average)')
-      await user.selectOptions(labeledSelect(canvasElement, 'Trend Mode'), 'categorical')
-      await waitFor(() => expect(labeledSelect(canvasElement, 'Trend Column')).toBeTruthy())
-      await user.selectOptions(labeledSelect(canvasElement, 'Trend Column'), 'Status')
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      const categoricalFilter = canvasElement.querySelector('fieldset.edit-block') as HTMLElement
-      await user.selectOptions(categoricalFilter.querySelectorAll('select')[0], 'Status')
-      const categoricalFilterValue = (
-        canvasElement.querySelector('fieldset.edit-block') as HTMLElement
-      ).querySelectorAll('select')[1] as HTMLSelectElement
-      await waitForOptionsToPopulate(categoricalFilterValue)
-      await user.selectOptions(categoricalFilterValue, 'High')
-      await waitFor(() => expect(primaryText(canvasElement)).toContain('40'))
-      const highTrendRow = Array.from(canvasElement.querySelectorAll<HTMLElement>('.cove-accordion__panel-row')).find(
-        row => normalize(row.querySelector('.cove-accordion__panel-col')?.textContent) === 'High'
-      )!
-      expect(highTrendRow).toBeTruthy()
-      await user.selectOptions(within(highTrendRow).getByRole('combobox'), 'down')
-      await waitFor(() =>
-        expect(normalize(canvasElement.querySelector('.cove-trend-arrow__label')?.textContent)).toBe('Decreasing')
-      )
-      await user.click(canvas.getByRole('button', { name: 'Remove' }))
-      await user.selectOptions(labeledSelect(canvasElement, 'Trend Mode'), '')
-
       // TP5 Visual.
       await openSection(canvas, canvasElement, 'Visual')
       await user.click(canvas.getByLabelText('Use White Background Style'))

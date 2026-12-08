@@ -502,24 +502,7 @@ export const BUMP001: Story = {
     await user.click(hide!)
     await waitFor(() => expect(canvasElement.querySelector('.legend-container')).toBeVisible())
 
-    await openSection(canvas, canvasElement, 'Filters')
-    expectPanelInventory(canvasElement, 'Filters', ['Filter Behavior', 'Filter intro text', 'Add Filter'])
-    await user.click(canvas.getByRole('button', { name: /^Add Filter/ }))
-    expectPanelInventory(canvasElement, 'Filters', [
-      'Filter Style',
-      'Filter',
-      'Label',
-      'Note',
-      'Filter Order',
-      'Order by Data Column'
-    ])
-    const filter = canvas.getByRole('combobox', { name: /^Filter$/ }) as HTMLSelectElement
-    await user.selectOptions(filter, 'Note')
-    const filterItem = filter.closest<HTMLElement>('.series-item')
-    await replaceText(user, within(filterItem!).getByRole('textbox', { name: 'Label' }), 'Note')
-    expect(await canvas.findByRole('combobox', { name: 'Filter by Note' })).toBeVisible()
-    await user.click(within(filterItem!).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(canvas.queryByRole('combobox', { name: 'Filter by Note' })).toBeNull())
+    expect(accordionButton(canvasElement, 'Filters')).toBeVisible()
 
     await openSection(canvas, canvasElement, 'Footnotes')
     expectPanelInventory(canvasElement, 'Footnotes', ['Add Static Footnote'])

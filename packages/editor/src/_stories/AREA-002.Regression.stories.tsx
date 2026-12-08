@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  createPacedStoryAction,
   openAccordion,
   performAndAssert,
   waitForAbsence,
@@ -14,11 +15,12 @@ import {
   configureImportedVisualization,
   uploadRegressionCsv
 } from './regressionDataImport'
+import { addVisualizationFilter, openFilterStoryPanel } from './regressionFilters'
 
 // Source regression: docs/qa/regression-scripts/area-chart-categorical-y-axis-and-ordered-filtering.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Area Chart',
+  title: 'Regression Tests/Shared Scripts/Filters/Chart',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }
@@ -133,9 +135,6 @@ const inputForVisibleLabel = (row: HTMLElement, label: string) => {
   return input!
 }
 
-const filterRows = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-rfd-draggable-id^="filter-"]'))
-
 const filterOrderValues = (filterRow: HTMLElement) =>
   Array.from(filterRow.querySelectorAll<HTMLElement>('[data-rfd-draggable-id^="draggableFilter-"]')).map(item =>
     normalize(item.textContent)
@@ -172,7 +171,7 @@ const moveFilterValueWithKeyboard = async (
 export const AREA002: Story = {
   name: 'AREA-002 — Categorical Y axis and ordered filtering',
   args: { config: {} },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const unhandledRejections: unknown[] = []
@@ -280,24 +279,24 @@ export const AREA002: Story = {
         expect(isValidAreaGeometry(areaGeometry(canvasElement))).toBe(true)
       })
 
-      await openSection(canvas, canvasElement, 'Filters')
-      await user.click(canvas.getByRole('button', { name: /^Add Filter/ }))
-      await waitFor(() => expect(filterRows(canvasElement)).toHaveLength(1))
-      const filterRow = filterRows(canvasElement)[0]
-      const filterColumn = within(filterRow).getByRole('combobox', { name: /^Filter$/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(filterColumn)
-      await user.selectOptions(filterColumn, 'Region')
+      const interact = createPacedStoryAction(step)
+      await openFilterStoryPanel(canvas, user, interact, 'Filters')
+      const { row: filterRow, column: filterColumn } = await addVisualizationFilter(canvas, user, interact)
+      await interact('Choose the Region column', filterColumn, () => user.selectOptions(filterColumn, 'Region'))
       const labelInput = within(filterRow).getByLabelText('Label')
-      await user.type(labelInput, 'Region')
+      await interact('Label the filter Region', labelInput, () => user.type(labelInput, 'Region'))
       const filterOrder = within(filterRow).getByLabelText('Filter Order')
-      await user.selectOptions(filterOrder, 'cust')
+      await interact('Choose a custom region order', filterOrder, () => user.selectOptions(filterOrder, 'cust'))
       await waitFor(() => expect(filterOrderValues(filterRow)).toEqual(['East', 'West']))
 
       const eastPath = areaGeometry(canvasElement).data
       await performAndAssert(
         'Custom filter order moves West before East and activates West',
         () => ({ order: filterOrderValues(filterRow), geometry: areaGeometry(canvasElement) }),
-        () => moveFilterValueWithKeyboard(filterRow, 'West', 'up', user),
+        () =>
+          interact('Move West ahead of East', filterRow, () =>
+            moveFilterValueWithKeyboard(filterRow, 'West', 'up', user)
+          ),
         (before, after) =>
           before.order.join('|') === 'East|West' &&
           after.order.join('|') === 'West|East' &&
@@ -313,13 +312,13 @@ export const AREA002: Story = {
       await performAndAssert(
         'East renders different valid Area geometry',
         () => areaGeometry(canvasElement),
-        () => user.selectOptions(runtimeFilter, 'East'),
+        () => interact('Show the East region', runtimeFilter, () => user.selectOptions(runtimeFilter, 'East')),
         (before, after) => before.data === westPath && isValidAreaGeometry(after) && after.data !== before.data
       )
       await performAndAssert(
         'West restores its valid Area geometry',
         () => areaGeometry(canvasElement),
-        () => user.selectOptions(runtimeFilter, 'West'),
+        () => interact('Show the West region', runtimeFilter, () => user.selectOptions(runtimeFilter, 'West')),
         (before, after) => isValidAreaGeometry(before) && isValidAreaGeometry(after) && after.data === westPath
       )
 

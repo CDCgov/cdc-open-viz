@@ -133,12 +133,6 @@ const getTable = (canvasElement: HTMLElement) => {
   return table!
 }
 
-const getTableRow = (canvasElement: HTMLElement, country: string) => {
-  const row = within(getTable(canvasElement)).getByText(country).closest('tr')
-  expect(row, `Expected a data-table row for ${country}`).toBeTruthy()
-  return row!
-}
-
 const isGray = (color: string) => {
   const channels = color.match(/\d+/g)?.slice(0, 3).map(Number)
   return channels?.length === 3 && Math.max(...channels) - Math.min(...channels) <= 3
@@ -438,56 +432,6 @@ export const MAP003: Story = {
       expect(openMock).toHaveBeenCalledTimes(1)
       expect(openMock).toHaveBeenLastCalledWith('https://www.cdc.gov/', '_blank')
 
-      const filtersAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Filters')
-      await user.click(within(filtersAccordion).getByRole('button', { name: 'Add Filter' }))
-      const filterItem = within(filtersAccordion)
-        .getByRole('button', { name: /Filter 1$/ })
-        .closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
-      await user.selectOptions(within(filterItem).getByRole('combobox', { name: 'Filter' }), 'Country')
-      const filterDefault = Array.from(filterItem.querySelectorAll('label'))
-        .find(label => label.textContent?.includes('Filter Default Value (Country)'))
-        ?.querySelector('select')
-      expect(filterDefault).toBeTruthy()
-      await user.selectOptions(filterDefault, 'Canada')
-      const filterLabel = within(filterItem).getByLabelText('Label')
-      await user.type(filterLabel, 'Country')
-      expect(getCheckbox(filterItem, 'Show Filter')).toBeChecked()
-      const runtimeFilter = await canvas.findByLabelText('Filter by Country')
-      expect(runtimeFilter).toHaveValue('Canada')
-      expect(getTableRow(canvasElement, 'Canada')).toHaveTextContent('89')
-      expect(getTableRow(canvasElement, 'Canada')).toHaveTextContent('Category 3')
-      expect(getTable(canvasElement)).not.toHaveTextContent('Argentina')
-      const canada = getCountryGroup(canvasElement, 'CAN')
-      await performAndAssert(
-        'Canada filter renders its exact details',
-        () => getVisibleTooltip(canvasElement)?.textContent || '',
-        async () => user.hover(canada),
-        (_before, after) =>
-          after.includes('Canada') && after.includes('Rate: 89') && after.includes('Category: Category 3')
-      )
-      await user.unhover(canada)
-      expect(canvasElement.querySelector('[aria-label="Map Legend"]')?.textContent).toBe(unifiedLegendText)
-      await user.selectOptions(runtimeFilter, 'Argentina')
-      expect(runtimeFilter).toHaveValue('Argentina')
-      expect(getTableRow(canvasElement, 'Argentina')).toHaveTextContent('23')
-      expect(getTableRow(canvasElement, 'Argentina')).toHaveTextContent('Special Category 5')
-      expect(getTable(canvasElement)).not.toHaveTextContent('Canada')
-      await performAndAssert(
-        'Argentina filter preserves special-class details',
-        () => ({
-          tooltip: getVisibleTooltip(canvasElement)?.textContent || '',
-          fill: getCountryFill(canvasElement, 'ARG')
-        }),
-        async () => user.hover(getCountryGroup(canvasElement, 'ARG')),
-        (_before, after) =>
-          after.tooltip.includes('Argentina') &&
-          after.tooltip.includes('Rate: 23') &&
-          after.tooltip.includes('Category: Special Category 5') &&
-          isGray(after.fill)
-      )
-      await user.unhover(getCountryGroup(canvasElement, 'ARG'))
-      expect(canvasElement.querySelector('[aria-label="Map Legend"]')?.textContent).toBe(unifiedLegendText)
-
       const currentInteractivityAccordion = await ensureEditorAccordionOpen(canvas, canvasElement, 'Interactivity')
       const currentMapLinks = within(currentInteractivityAccordion).getByLabelText(
         'Clicking a map location opens its link'
@@ -529,7 +473,6 @@ export const MAP003: Story = {
           before.some(stroke => stroke !== 'rgb(255, 255, 255)') &&
           after.every(stroke => stroke === 'rgb(255, 255, 255)')
       )
-      await user.selectOptions(canvas.getByLabelText('Filter by Country'), 'Canada')
       const canadaFillBeforeReverse = getCountryFill(canvasElement, 'CAN')
       const numericColorsBeforeReverse = getNumericLegendColors(canvasElement)
       expect(
@@ -556,7 +499,6 @@ export const MAP003: Story = {
       )
       expect(getSpecialLegendColor(canvasElement)).toBe(specialFillBeforeReverse)
 
-      await user.selectOptions(canvas.getByLabelText('Filter by Country'), 'Argentina')
       expect(isGray(getCountryFill(canvasElement, 'ARG'))).toBe(true)
       const opacityInput = within(visualAccordion).getByLabelText('Tooltip Opacity (%)') as HTMLInputElement
       setNumberInput(opacityInput, '60')

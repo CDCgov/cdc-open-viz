@@ -143,7 +143,7 @@ export const DB001: Story = {
       )
       await user.click(canvas.getByLabelText('Show Title'))
 
-      // Data aggregation, formatting, zero handling, and filter restoration.
+      // Data aggregation, formatting, and zero handling.
       await openSection(canvas, canvasElement, 'Data')
       const suffix = canvas.getByLabelText('Suffix')
       await replaceText(suffix, '')
@@ -200,18 +200,7 @@ export const DB001: Story = {
       await user.click(canvas.getByLabelText('Ignore Zeros'))
       await waitFor(() => expect(metric(canvasElement)).toBe('$3,456.00 total'))
 
-      const unfilteredMetric = metric(canvasElement)
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      await user.selectOptions(await canvas.findByLabelText('Column Name'), 'Category')
-      const filterValue = canvas.getByLabelText('Column Value') as HTMLSelectElement
-      await waitForOptionsToPopulate(filterValue)
-      await user.selectOptions(filterValue, 'Other')
-      await waitFor(() => expect(metric(canvasElement)).toBe('$5,678.00 total'))
-      await user.click(canvas.getByRole('button', { name: 'Remove' }))
-      await waitFor(() => expect(metric(canvasElement)).toBe(unfilteredMetric))
-      expect(canvas.getByText('There are currently no filters.')).toBeVisible()
-
-      // Trends: down, up, flat, categorical mapping, custom mapping scoping, validation.
+      // Trends: down, up, flat, and numeric validation.
       await replaceText(canvas.getByLabelText('Prefix'), '')
       await replaceText(canvas.getByLabelText('Suffix'), '')
       await replaceText(canvas.getByLabelText('Round'), '0')
@@ -257,36 +246,6 @@ export const DB001: Story = {
       ).toBeVisible()
       expect(canvas.queryByLabelText(/Trend Column/)).not.toBeInTheDocument()
       await user.selectOptions(canvas.getByLabelText('Trend Mode'), '')
-      await user.selectOptions(canvas.getByLabelText('Data Function'), 'Pass Through')
-      await user.selectOptions(canvas.getByLabelText('Trend Mode'), 'categorical')
-      const categoricalColumn = await canvas.findByLabelText(/Trend Column/)
-      await user.selectOptions(categoricalColumn, 'Status')
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      await user.selectOptions(await canvas.findByLabelText('Column Name'), 'Status')
-      const categoricalFilterValue = canvas.getByLabelText('Column Value') as HTMLSelectElement
-      await waitForOptionsToPopulate(categoricalFilterValue)
-      await user.selectOptions(categoricalFilterValue, 'High')
-      await user.selectOptions(canvas.getByLabelText('Data Function'), 'Mean (Average)')
-      const trendRows = () => Array.from(canvasElement.querySelectorAll<HTMLElement>('.cove-accordion__panel-row'))
-      const highTrendRow = () =>
-        trendRows().find(row => normalize(row.querySelector('.cove-accordion__panel-col')?.textContent) === 'High')!
-      expect(highTrendRow()).toBeTruthy()
-      await user.selectOptions(within(highTrendRow()).getByRole('combobox'), 'down')
-      expect(canvas.getByLabelText('Data Function')).toHaveValue('Mean (Average)')
-      expect(canvas.getByLabelText('Trend Mode')).toHaveValue('categorical')
-      expect(canvas.getByLabelText(/Trend Column/)).toHaveValue('Status')
-      expect(canvas.getByLabelText('Column Name')).toHaveValue('Status')
-      expect(canvas.getByLabelText('Column Value')).toHaveValue('High')
-      expect(within(highTrendRow()).getByRole('combobox')).toHaveValue('down')
-      await user.click(canvas.getByRole('button', { name: 'Add Trend Mapping' }))
-      const customTrendInput = await canvas.findByPlaceholderText('Enter value')
-      await user.type(customTrendInput, 'Custom trend')
-      const customTrendRow = customTrendInput.closest('.cove-accordion__panel-row') as HTMLElement
-      await user.click(within(customTrendRow).getByTitle('Remove mapping'))
-      await waitForAbsence('input[placeholder="Enter value"]', canvasElement)
-      expect(highTrendRow()).toBeInTheDocument()
-      await user.selectOptions(trendMode, '')
-
       // TP5 Visual output.
       await openSection(canvas, canvasElement, 'Visual')
       await user.click(canvas.getByLabelText('Use White Background Style'))

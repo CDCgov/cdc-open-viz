@@ -107,7 +107,7 @@ for (const [key, vegaJson] of Object.entries(fixtures)) {
 
 // --- Storybook meta ---
 const meta: Meta = {
-  title: 'Regression Tests/Vega Importer',
+  title: 'Regression Tests/Misc Scripts/Vega Importer',
   parameters: {
     layout: 'fullscreen'
   },

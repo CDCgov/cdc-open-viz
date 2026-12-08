@@ -13,6 +13,7 @@ import {
   configureImportedVisualization,
   uploadRegressionCsv
 } from './regressionDataImport'
+import { WAFFLE_CSV, expectMetricAndNodes, metric, waffleNodes } from './waffleRegression'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-waffle-chart.md
 
@@ -25,12 +26,6 @@ const meta: Meta<typeof CdcEditor> = {
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type Canvas = ReturnType<typeof within>
-
-const CSV = `Region,Year,Participants,Report Date,Optional
-North,2024,20,2026-01-15,Present
-South,2024,15,2026-02-20,
-North,2025,10,2026-03-01,Zero
-West,2025,15,2026-04-10,`
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 
@@ -56,27 +51,6 @@ const pasteText = async (user: ReturnType<typeof userEvent.setup>, input: HTMLEl
   await user.paste(value)
 }
 
-const metric = (root: HTMLElement) => normalize(root.querySelector('.cove-waffle-chart__data--primary')?.textContent)
-
-const waffleNodes = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<SVGElement>('.cove-waffle-chart .cdc-waffle-chart__node'))
-
-const filledNodeCount = (root: HTMLElement) =>
-  waffleNodes(root).filter(node => Number(node.getAttribute('fill-opacity')) === 1).length
-
-const expectMetricAndNodes = async (root: HTMLElement, expectedMetric: string, expectedFilled: number) => {
-  await waitFor(() => {
-    expect(metric(root)).toBe(expectedMetric)
-    expect(filledNodeCount(root)).toBe(expectedFilled)
-  })
-}
-
-const filterRows = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLFieldSetElement>('.filters-list fieldset.edit-block'))
-
-const filterSelect = (row: HTMLFieldSetElement, label: string) =>
-  within(row).getByRole('combobox', { name: label }) as HTMLSelectElement
-
 export const WAFFLE001: Story = {
   name: 'WAFFLE-001 — Build and configure a Waffle Chart',
   args: { config: {} },
@@ -101,7 +75,7 @@ export const WAFFLE001: Story = {
     try {
       // Chooser and deterministic Data Import.
       await chooseVisualizationForImport(canvas, user, 'Waffle Chart')
-      await uploadRegressionCsv(canvasElement, user, CSV, 'waffle-chart-regression.csv')
+      await uploadRegressionCsv(canvasElement, user, WAFFLE_CSV, 'waffle-chart-regression.csv')
 
       for (const heading of ['Region', 'Year', 'Participants', 'Report Date', 'Optional']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -262,36 +236,6 @@ export const WAFFLE001: Story = {
       await replaceText(canvas.getByLabelText('Prefix'), '')
       await replaceText(canvas.getByLabelText('Suffix'), '%')
       await replaceText(canvas.getByLabelText('Round'), '0')
-      await expectMetricAndNodes(canvasElement, '60%', 60)
-
-      // Two-filter lifecycle: add Region then Year, remove Year then Region.
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      await waitFor(() => expect(filterRows(canvasElement)).toHaveLength(1))
-      let rows = filterRows(canvasElement)
-      const regionColumn = filterSelect(rows[0], 'Column')
-      await waitForOptionsToPopulate(regionColumn)
-      await user.selectOptions(regionColumn, 'Region')
-      const regionValue = filterSelect(rows[0], 'Column Value')
-      await waitForOptionsToPopulate(regionValue)
-      await user.selectOptions(regionValue, 'North')
-      await expectMetricAndNodes(canvasElement, '30%', 30)
-
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      await waitFor(() => expect(filterRows(canvasElement)).toHaveLength(2))
-      rows = filterRows(canvasElement)
-      const yearColumn = filterSelect(rows[1], 'Column')
-      await waitForOptionsToPopulate(yearColumn)
-      await user.selectOptions(yearColumn, 'Year')
-      const yearValue = filterSelect(rows[1], 'Column Value')
-      await waitForOptionsToPopulate(yearValue)
-      await user.selectOptions(yearValue, '2024')
-      await expectMetricAndNodes(canvasElement, '20%', 20)
-
-      await user.click(within(filterRows(canvasElement)[1]).getByRole('button', { name: 'Remove' }))
-      await waitFor(() => expect(filterRows(canvasElement)).toHaveLength(1))
-      await expectMetricAndNodes(canvasElement, '30%', 30)
-      await user.click(within(filterRows(canvasElement)[0]).getByRole('button', { name: 'Remove' }))
-      await waitFor(() => expect(filterRows(canvasElement)).toHaveLength(0))
       await expectMetricAndNodes(canvasElement, '60%', 60)
 
       // Representative chart settings change rendered structure and layout.

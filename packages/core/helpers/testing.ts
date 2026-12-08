@@ -39,6 +39,27 @@ export const MIN_ANIMATION_DELAY_MS = (() => {
   return 500
 })()
 
+export type StorybookAction = (label: string, control: HTMLElement, action: () => Promise<void>) => Promise<void>
+
+export const createPacedStoryAction = (
+  step: (label: string, play: () => Promise<void>) => Promise<void> | void,
+  { delayMultiplier = 1 } = {}
+): StorybookAction => {
+  const delay = MIN_ANIMATION_DELAY_MS * delayMultiplier
+  return async (label, control, action) => {
+    await step(label, async () => {
+      if (delay > 0) {
+        control.scrollIntoView({ block: 'center', inline: 'nearest' })
+        await new Promise(resolve => setTimeout(resolve, delay))
+      }
+      await action()
+      if (delay > 0) {
+        await new Promise(resolve => setTimeout(resolve, delay * 2))
+      }
+    })
+  }
+}
+
 const WAIT_FOR_TIMEOUT_MS = 30000
 
 // ============================================================================
