@@ -2,33 +2,28 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  createPacedStoryAction,
+  getEditorAccordionPanel,
+  openEditorAccordion,
   performAndAssert,
-  waitForEditor,
   waitForOptionsToPopulate
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-forecast-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Forecast Chart',
+  title: 'Regression Tests/Chart/Forecast Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
-
-const CSV = `Date,Stage,Lower 50%,Upper 50%,Lower 90%,Upper 90%
-2026-01-01,Estimate,90,110,75,125
-2026-01-08,Estimate,98,118,82,135
-2026-01-15,Estimate,105,126,88,144
-2026-01-22,Forecast,101,130,80,154
-2026-01-29,Forecast,96,132,72,160
-2026-02-05,Forecast,91,136,65,168`
 
 const HEADINGS = ['Date', 'Stage', 'Lower 50%', 'Upper 50%', 'Lower 90%', 'Upper 90%']
 const EXPECTED_ROWS = [
@@ -50,31 +45,16 @@ const EXPECTED_KEYS = [
 const EXPECTED_LEGEND = ['50% CI Estimate', '50% CI Forecast', '90% CI Estimate', '90% CI Forecast']
 const EXPECTED_STAGE_FILLS = { Estimate: '#99bce1', Forecast: '#f7b99a' }
 
+const data = EXPECTED_ROWS.map(row => Object.fromEntries(HEADINGS.map((heading, index) => [heading, row[index]])))
+const dateFormat = '%Y-%m-%d'
+const forecastConfig = createNewChartConfig({
+  type: 'chart',
+  visualizationType: 'Forecasting',
+  data,
+  dataDescription: { horizontal: false, series: false }
+})
+
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() =>
-    expect(accordionButton(root, name), `Expected ${name} accordion to be expanded`).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    )
-  )
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
 
 const isRendered = (element: Element | null) => {
   if (!element) return false
@@ -83,13 +63,8 @@ const isRendered = (element: Element | null) => {
   return style.display !== 'none' && style.visibility !== 'hidden' && bounds.width > 0 && bounds.height > 0
 }
 
-const replaceText = async (user: User, control: HTMLElement, value: string) => {
-  await user.clear(control)
-  await user.type(control, value)
-}
-
 const seriesToggle = (root: HTMLElement, name: string) =>
-  within(sectionPanel(root, 'Data Series'))
+  within(getEditorAccordionPanel(root, 'Data Series'))
     .getAllByRole('button', { name: `move ${name}` })
     .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
 
@@ -279,7 +254,7 @@ const tooltipRows = (root: HTMLElement) =>
 
 const addTooltipColumn = async (canvas: Canvas, root: HTMLElement, columnName: string, user: User) => {
   const columnSelects = () =>
-    Array.from(sectionPanel(root, 'Columns').querySelectorAll<HTMLSelectElement>('select[name="name"]'))
+    Array.from(getEditorAccordionPanel(root, 'Columns').querySelectorAll<HTMLSelectElement>('select[name="name"]'))
   let selected = columnSelects().find(select => select.value === columnName)
   if (!selected) {
     await user.click(canvas.getByRole('button', { name: 'Add Configuration' }))
@@ -348,90 +323,51 @@ const normalizeDisplayedDate = (value: string) => {
   return `${year}-${MONTHS[month as keyof typeof MONTHS]}-${day.padStart(2, '0')}`
 }
 
-const expectedRecords = EXPECTED_ROWS.map(row =>
-  Object.fromEntries(HEADINGS.map((heading, index) => [heading, row[index]]))
-)
-
 export const FORECAST001: Story = {
   name: 'FORECAST-001 — Build and configure a Forecast Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...forecastConfig,
+      formattedData: data,
+      xAxis: {
+        ...forecastConfig.xAxis,
+        type: 'date-time',
+        dataKey: 'Date',
+        dateParseFormat: dateFormat,
+        dateDisplayFormat: dateFormat
+      },
+      tooltips: { ...forecastConfig.tooltips, dateDisplayFormat: dateFormat },
+      table: { ...forecastConfig.table, defaultSort: { column: 'Date', sortDirection: 'desc' } }
+    }
+  },
   parameters: { test: { timeout: 120000 } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Forecast Chart' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'forecast-chart-regression.csv', { type: 'text/csv' }))
-
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
-    HEADINGS.forEach(heading =>
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    )
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-    const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-    await performAndAssert(
-      'No becomes the visibly selected multiple-series choice',
-      () => ({ no: getComputedStyle(noSeries).backgroundColor, yes: getComputedStyle(yesSeries).backgroundColor }),
-      async () => {
-        await user.click(noSeries)
-        await user.unhover(noSeries)
-      },
-      (before, after) => before.no === before.yes && after.no !== after.yes && after.no !== before.no
-    )
-
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-    await waitForEditor(canvas)
-    expect(canvasElement.querySelector('.chart-required-fields-alerts')).toBeNull()
-    await openSection(canvas, canvasElement, 'Data Series')
-    expect(
-      within(sectionPanel(canvasElement, 'Data Series')).getByText(/At least one series is required/)
-    ).toBeVisible()
-    expect(canvasElement.querySelectorAll('.chart-required-fields-alerts .alert-info')).toHaveLength(0)
+    const interact = createPacedStoryAction(step)
+    const dataSeriesPanel = await openEditorAccordion(canvasElement, 'Data Series', interact)
+    expect(within(dataSeriesPanel).getByText(/At least one series is required/)).toBeVisible()
+    expect(canvasElement.querySelector('.chart-required-fields-alerts')).not.toBeInTheDocument()
     expect(forecastGroups(canvasElement)).toHaveLength(0)
 
     const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addSeries)
-    await user.selectOptions(addSeries, 'Stage')
+    await interact('Add Stage as the forecast series', addSeries, () => user.selectOptions(addSeries, 'Stage'))
     await waitFor(() => expect(canvasElement).not.toHaveTextContent('At least one series is required'))
-    const stageItem = await openSeries(canvasElement, 'Stage', user)
-    const estimateColor = seriesSelect(stageItem, 'Estimate Series Color')
-    const forecastColor = seriesSelect(stageItem, 'Forecast Series Color')
-    await waitForOptionsToPopulate(estimateColor)
-    await waitForOptionsToPopulate(forecastColor)
+    const openStageItem = await openSeries(canvasElement, 'Stage', user)
+    const configuredEstimateColor = seriesSelect(openStageItem, 'Estimate Series Color')
+    const configuredForecastColor = seriesSelect(openStageItem, 'Forecast Series Color')
+    await waitForOptionsToPopulate(configuredEstimateColor)
+    await waitForOptionsToPopulate(configuredForecastColor)
     expect(forecastGroups(canvasElement)).toHaveLength(0)
 
-    await openSection(canvas, canvasElement, 'Date/Category Axis')
-    const scalingType = canvas.getByRole('combobox', { name: /^Data Scaling Type/ }) as HTMLSelectElement
-    await user.selectOptions(scalingType, 'date-time')
-    const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
-    await waitForOptionsToPopulate(dataKey)
-    await user.selectOptions(dataKey, 'Date')
-    await replaceText(user, canvas.getByRole('textbox', { name: /^Date Parse Format/i }), '%Y-%m-%d')
-    await replaceText(user, canvas.getByRole('textbox', { name: /^AXIS DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
-    await replaceText(user, canvas.getByRole('textbox', { name: /^HOVER DATE DISPLAY FORMAT/i }), '%Y-%m-%d')
-    expect(forecastGroups(canvasElement)).toHaveLength(0)
     await waitFor(() => {
       const labels = dateAxisLabels(canvasElement)
       expect(labels).toContain('2026-01-01')
       expect(labels).toContain('2026-02-05')
     })
 
-    await openSection(canvas, canvasElement, 'Data Series')
-    const openStageItem = await openSeries(canvasElement, 'Stage', user)
-    const configuredEstimateColor = seriesSelect(openStageItem, 'Estimate Series Color')
-    const configuredForecastColor = seriesSelect(openStageItem, 'Forecast Series Color')
     await user.selectOptions(configuredEstimateColor, 'sequential-blue')
     await user.selectOptions(configuredForecastColor, 'sequential-orange')
     expect(configuredEstimateColor).toHaveValue('sequential-blue')
@@ -455,7 +391,7 @@ export const FORECAST001: Story = {
     expectNestedIntervals(canvasElement)
     await waitFor(() => expect(legendLabels(canvasElement)).toEqual(EXPECTED_LEGEND))
 
-    await openSection(canvas, canvasElement, 'Legend')
+    await openEditorAccordion(canvasElement, 'Legend')
     const expandLegend = canvas.getByRole('checkbox', { name: /Expand Confidence Interval Legends/i })
     await performAndAssert(
       'Contract to stage-only forecast legend labels without removing bands',
@@ -478,7 +414,7 @@ export const FORECAST001: Story = {
         hasExactForecastState(after.groups)
     )
 
-    await openSection(canvas, canvasElement, 'Columns')
+    await openEditorAccordion(canvasElement, 'Columns')
     for (const column of ['Lower 50%', 'Upper 50%', 'Lower 90%', 'Upper 90%']) {
       await addTooltipColumn(canvas, canvasElement, column, user)
     }
@@ -501,16 +437,13 @@ export const FORECAST001: Story = {
       )
     })
 
-    const dataTableAccordion = accordionButton(canvasElement, 'Data Table')
-    expect(dataTableAccordion, 'Expected Data Table editor accordion').toBeTruthy()
-    if (dataTableAccordion?.getAttribute('aria-expanded') !== 'true') await user.click(dataTableAccordion!)
-    await waitFor(() => expect(dataTableAccordion).toHaveAttribute('aria-expanded', 'true'))
+    await openEditorAccordion(canvasElement, 'Data Table')
     const tableContainer = canvasElement.querySelector<HTMLElement>('.data-table-container')
     expect(tableContainer).toBeVisible()
     await user.click(within(tableContainer!).getByRole('button', { name: /Data Table/ }))
     await waitFor(() => expect(renderedTable(canvasElement)).toBeVisible())
     expect([...renderedTableHeadings(canvasElement)].sort()).toEqual([...HEADINGS].sort())
-    expect(renderedTableRecords(canvasElement).sort((a, b) => a.Date.localeCompare(b.Date))).toEqual(expectedRecords)
+    expect(renderedTableRecords(canvasElement).sort((a, b) => a.Date.localeCompare(b.Date))).toEqual(data)
     expectForecastGroups(canvasElement, EXPECTED_KEYS)
   }
 }

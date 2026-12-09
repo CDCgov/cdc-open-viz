@@ -70,4 +70,6 @@ state.
 
 - The bundled CSV has fewer data-backed Georgia rows than Georgia topology counties; county counts validate rendered topology, not data coverage.
 - Dedicated map stories cover zoom behavior; this regression stays focused on exact state visibility.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/MAP-007.Regression.stories.tsx`

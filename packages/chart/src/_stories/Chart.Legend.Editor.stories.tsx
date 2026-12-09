@@ -5,7 +5,7 @@ import Chart from '../CdcChartComponent'
 import barChartEditorTest from './_mock/editor-tests/bar-chart-editor-test.json'
 
 const meta: Meta<typeof Chart> = {
-  title: 'Components/Templates/Chart/Editor Tests/Legend',
+  title: 'Regression Tests/Shared/Legend/Chart',
   component: Chart
 }
 
@@ -150,6 +150,22 @@ export const StandardLegendSection: Story = {
       (before, after) => before && !after
     )
 
-    expect(canvas.getByRole('button', { name: 'Legend' })).toBeInTheDocument()
+    await performAndAssert(
+      'Showing the legend restores the top placement and authored text',
+      () => {
+        const legend = getLegend(canvasElement)
+        return {
+          top: legend?.classList.contains('top'),
+          title: legend?.querySelector('h3')?.textContent?.trim(),
+          description: legend?.querySelector('p')?.textContent?.trim()
+        }
+      },
+      () => userEvent.click(hideLegend),
+      (before, after) =>
+        !before.top &&
+        Boolean(after.top) &&
+        after.title === 'Updated legend title' &&
+        after.description === 'Updated legend description'
+    )
   }
 }

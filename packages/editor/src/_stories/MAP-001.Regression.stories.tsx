@@ -2,58 +2,25 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  createPacedStoryAction,
+  openEditorAccordion,
   performAndAssert,
-  waitForAbsence,
-  waitForEditor,
-  waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { createStateMapRegressionConfig } from './stateMapRegression'
 
 // Source regression: docs/qa/regression-scripts/build-a-standard-us-numeric-map.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Map Scripts',
+  title: 'Regression Tests/Map/U.S. State or County Map',
   component: CdcEditor,
-  parameters: {
-    layout: 'fullscreen'
-  }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-
-const getEditorAccordionButton = (canvasElement: HTMLElement, name: string) =>
-  Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => {
-      const buttonName = button.textContent?.replace(/\s+/g, ' ').trim().toLowerCase()
-      return buttonName === name.toLowerCase() && button.closest('.editor-panel')
-    }
-  )
-
-const ensureEditorAccordionOpen = async (canvasElement: HTMLElement, name: string) => {
-  const button = getEditorAccordionButton(canvasElement, name)
-  if (!button) {
-    const availableSections = Array.from(
-      canvasElement.querySelectorAll<HTMLElement>('.editor-panel [data-accordion-component="AccordionItemButton"]')
-    )
-      .map(section => section.textContent?.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
-    throw new Error(`Editor accordion "${name}" was not found. Available sections: ${availableSections.join(', ')}`)
-  }
-  if (button.getAttribute('aria-expanded') !== 'true') await userEvent.click(button)
-  return waitFor(() => {
-    const expandedButton = getEditorAccordionButton(canvasElement, name)
-    expect(expandedButton, `Expected editor accordion "${name}" to open`).toHaveAttribute('aria-expanded', 'true')
-    return expandedButton?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-  })
-}
-
-const getColumnSelect = (columnsAccordion: HTMLElement, target: 'map-geography' | 'map-data-column') => {
-  const select = columnsAccordion.querySelector<HTMLSelectElement>(`[data-required-field-control="${target}"]`)
-  expect(select).toBeTruthy()
-  return select!
-}
 
 const getGeographyGroup = (canvasElement: HTMLElement, name: string) => {
   const group = canvasElement.querySelector<SVGGElement>(`g[data-name="${name}"] > g.geo-group`)
@@ -74,12 +41,11 @@ const getVisibleTooltipText = (canvasElement: HTMLElement) => {
 
 export const MAP001: Story = {
   name: 'Standard US State Map - No FIPS Codes',
-  args: {
-    config: {}
-  },
-  play: async ({ canvasElement }) => {
+  args: { config: createStateMapRegressionConfig('Rate') },
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
     const consoleErrors: unknown[][] = []
     const unhandledRejections: unknown[] = []
     const originalConsoleError = console.error
@@ -93,94 +59,14 @@ export const MAP001: Story = {
     window.addEventListener('unhandledrejection', recordUnhandledRejection)
 
     try {
-      const mapButton = await canvas.findByRole('button', { name: 'United States (State- or County-Level)' })
-      await user.click(mapButton)
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-
-      await user.click(canvas.getByText('2. Import Data'))
-      const sampleDataButton = await canvas.findByRole('button', { name: 'United States: State Sample Data' })
-      expect(sampleDataButton).toBeVisible()
-      await user.click(sampleDataButton)
-
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
-      for (const heading of ['STATE', 'Rate', 'Location', 'URL']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-
-      const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(verticalButton)
-      expect(verticalButton).toHaveClass('active')
-
-      const noSeriesButton = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeriesButton = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeriesButton.style.backgroundColor, yes: yesSeriesButton.style.backgroundColor }),
-        async () => {
-          await user.click(noSeriesButton)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
-
-      const configureButton = await canvas.findByRole('button', { name: 'Configure your visualization' })
-      await user.click(configureButton)
-
-      await waitForEditor(canvas)
-      for (const section of ['Type', 'General', 'Columns']) {
-        expect(getEditorAccordionButton(canvasElement, section)).toBeVisible()
-      }
-
-      const typeAccordion = await ensureEditorAccordionOpen(canvasElement, 'Type')
-      expect(typeAccordion).toBeTruthy()
-      const unitedStatesButton = within(typeAccordion!).getByRole('button', { name: /United States/ })
-      expect(unitedStatesButton).toHaveClass('active')
-      expect(within(typeAccordion!).getByLabelText('Geography Subtype')).toHaveValue('us')
-      const mapTypeSelect = within(typeAccordion!)
-        .getAllByLabelText(/Map Type/, { selector: 'select' })
-        .find(select => Array.from((select as HTMLSelectElement).options).some(option => option.value === 'navigation'))
-      expect(mapTypeSelect).toHaveValue('data')
-      expect(within(typeAccordion!).getByRole('radio', { name: /Numeric\/Quantitative/ })).toBeChecked()
-
-      const generalAccordion = await ensureEditorAccordionOpen(canvasElement, 'General')
-      const titleInput = within(generalAccordion!).getByRole('textbox', { name: /^Title/ }) as HTMLInputElement
-      expect(titleInput).toHaveValue('')
-
-      const annotationsAccordion = await ensureEditorAccordionOpen(canvasElement, 'Text Annotations')
-      expect(annotationsAccordion).toBeTruthy()
-      expect(getAnnotationElements(canvasElement)).toHaveLength(0)
-      expect(within(annotationsAccordion!).queryByRole('button', { name: /New annotation/ })).not.toBeInTheDocument()
-
-      const columnsAccordion = await ensureEditorAccordionOpen(canvasElement, 'Columns')
-      expect(columnsAccordion).toBeTruthy()
-      const geographySelect = getColumnSelect(columnsAccordion!, 'map-geography')
-      await waitForOptionsToPopulate(geographySelect)
-      await user.selectOptions(geographySelect, 'STATE')
-      expect(geographySelect).toHaveValue('STATE')
-      expect(canvas.queryByRole('button', { name: 'Open Columns and focus Geography' })).not.toBeInTheDocument()
-      expect(await canvas.findByRole('button', { name: 'Open Columns and focus Data Column' })).toBeVisible()
-
-      const dataColumnSelect = getColumnSelect(columnsAccordion!, 'map-data-column')
-      await waitForOptionsToPopulate(dataColumnSelect)
-      await performAndAssert(
-        'Map data column renders Rate values',
-        () => ({
-          alabamaTooltip: canvasElement
-            .querySelector<SVGGElement>('g[data-name="Alabama"] > g.geo-group')
-            ?.getAttribute('data-tooltip-html'),
-          legendStops: canvasElement.querySelectorAll('.legend-container linearGradient stop').length
-        }),
-        async () => user.selectOptions(dataColumnSelect, 'Rate'),
-        (_before, after) =>
-          Boolean(after.alabamaTooltip?.includes('State: Alabama')) &&
-          Boolean(after.alabamaTooltip?.includes('Rate: 130')) &&
-          after.legendStops === 5
-      )
-      expect(dataColumnSelect).toHaveValue('Rate')
-      await waitForAbsence('.map-required-fields-alerts', canvasElement)
-      await waitForPresence('.map-container', canvasElement)
+      await mount()
       await assertVisualizationRendered(canvasElement)
-      expect(canvasElement.querySelector('.legend-container')).toBeVisible()
+      await waitForPresence('g[data-name="Alabama"] > g.geo-group', canvasElement)
+      await waitFor(() => {
+        expect(canvasElement.querySelector('.map-required-fields-alerts')).not.toBeInTheDocument()
+        expect(canvasElement.querySelector('.legend-container')).toBeVisible()
+        expect(canvasElement.querySelectorAll('.legend-container linearGradient stop')).toHaveLength(5)
+      })
 
       const alabama = getGeographyGroup(canvasElement, 'Alabama')
       const alaska = getGeographyGroup(canvasElement, 'Alaska')
@@ -216,7 +102,9 @@ export const MAP001: Story = {
         (before, after) => before.includes('State: Alaska') && after === ''
       )
 
-      await ensureEditorAccordionOpen(canvasElement, 'General')
+      const general = within(await openEditorAccordion(canvasElement, 'General', interact))
+      const titleInput = general.getByRole('textbox', { name: /^Title/ })
+      expect(titleInput).toHaveValue('')
       await performAndAssert(
         'Map title appears in the visualization',
         () => canvasElement.querySelector('.cove-title, .map-title')?.textContent?.trim() || '',
@@ -228,8 +116,11 @@ export const MAP001: Story = {
       )
       expect(canvas.getByRole('heading', { name: 'Standard US Map Regression Test' })).toBeVisible()
 
-      const activeAnnotationsAccordion = await ensureEditorAccordionOpen(canvasElement, 'Text Annotations')
-      const addAnnotationButton = within(activeAnnotationsAccordion!).getByRole('button', { name: 'Add Annotation' })
+      const activeAnnotationsAccordion = await openEditorAccordion(canvasElement, 'Text Annotations', interact)
+      const annotations = within(activeAnnotationsAccordion)
+      expect(getAnnotationElements(canvasElement)).toHaveLength(0)
+      expect(annotations.queryByRole('button', { name: /New annotation/ })).not.toBeInTheDocument()
+      const addAnnotationButton = annotations.getByRole('button', { name: 'Add Annotation' })
       await performAndAssert(
         'First default annotation appears',
         () => getAnnotationElements(canvasElement).map(element => element.getAttribute('aria-label')),

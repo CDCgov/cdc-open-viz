@@ -88,4 +88,5 @@ Data Mapping, and Map editor; focused map stories cover the individual controls 
 - This regression covers the cross-screen integration path. Do not duplicate exhaustive Type, Columns, General, or
   Text Annotations panel coverage here.
 - Screenshots may be retained as diagnostic evidence, but functional assertions determine pass or failure.
+- The automated story opens with `STATE` and `Rate` mapped, then checks numeric tooltips and annotation authoring.
 - Automated story: `packages/editor/src/_stories/MAP-001.Regression.stories.tsx`

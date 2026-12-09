@@ -93,10 +93,12 @@ Interactivity and Visual settings.
 
 ## Notes
 
-- This script intentionally exercises the complete chooser-to-editor workflow. Focused map editor stories may cover
-  individual controls separately when automation is added.
+- The manual script exercises the complete chooser-to-editor workflow.
 - Accepted technical debt: automation ignores only the known React uncontrolled-to-controlled input warning from
   `packages/core/components/EditorPanel/Inputs.tsx` when adding the additional `Change` column; every other console
   error remains a failure.
 - Screenshots may be retained as diagnostic evidence, but functional and semantic checks determine pass or failure.
+- The automated story opens with the bundled regional sample mapped to `State` and `Current Week Positivity`, then
+  tests columns, legend interactions, and palette changes.
 - Automated story: `packages/editor/src/_stories/MAP-002.Regression.stories.tsx`
+- Shared Legend story: `packages/editor/src/_stories/SharedMapLegend.Regression.stories.tsx`

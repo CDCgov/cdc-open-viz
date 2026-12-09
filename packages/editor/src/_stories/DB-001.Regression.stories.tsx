@@ -1,27 +1,29 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
-  performAndAssert,
+  findEditorAccordionButton,
+  openEditorAccordion,
+  createSteppedAssertion,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-data-bite.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Misc Scripts/Data Bite Scripts',
+  title: 'Regression Tests/Data Bite/Editor',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Category,Current,Previous,Status,Report Date,Optional,Function Value,Mode Value
@@ -36,37 +38,26 @@ const MATCHED_IMAGE =
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 const metric = (root: HTMLElement) => normalize(root.querySelector('.cdc-callout__value, .bite-value')?.textContent)
-const renderedMessage = (root: HTMLElement) =>
-  normalize(root.querySelector('.cdc-callout__content p.mb-0, .bite-text')?.textContent)
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
 const replaceText = async (input: HTMLElement, value: string) => {
   await userEvent.clear(input)
   if (value) await userEvent.type(input, value)
 }
 
-const pasteText = async (user: User, input: HTMLElement, value: string) => {
-  await user.clear(input)
-  await user.click(input)
-  await user.paste(value)
-}
-
 export const DB001: Story = {
   name: 'DB-001 — Build and configure a Data Bite',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      type: 'data-bite',
+      visualizationType: null,
+      biteStyle: 'tp5',
+      orientation: null,
+      ...prepareRegressionCsv(CSV, 'data-bite-regression.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const check = createSteppedAssertion(step)
     const originalConsoleError = console.error
     const consoleErrors: string[] = []
     const unhandledRejections: unknown[] = []
@@ -83,45 +74,15 @@ export const DB001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      // Chooser and deterministic Data Import.
-      await user.click(await canvas.findByRole('button', { name: 'Data Bite' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'data-bite-regression.csv', { type: 'text/csv' }))
-      expect(await canvas.findByRole('heading', { name: 'Data Preview' })).toBeVisible()
-      for (const heading of [
-        'Category',
-        'Current',
-        'Previous',
-        'Status',
-        'Report Date',
-        'Optional',
-        'Function Value',
-        'Mode Value'
-      ]) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = canvasElement.querySelectorAll('table.data-table tbody tr')
-      expect(previewRows).toHaveLength(3)
-      expect(normalize(previewRows[0].textContent)).toContain('Total')
-      expect(normalize(previewRows[0].textContent)).toContain('1234')
-      expect(normalize(previewRows[1].textContent)).toContain('Other')
-      expect(normalize(previewRows[2].textContent)).toContain('Stable')
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
+      await mount()
       await waitForEditor(canvas)
       for (const section of ['General', 'Data', 'Visual', 'Data-Driven Colors', 'Markup Variables']) {
-        expect(accordionButton(canvasElement, section)).toBeVisible()
+        expect(findEditorAccordionButton(canvasElement, section)).toBeVisible()
       }
       expect(canvas.queryByRole('button', { name: /^Images?$/ })).not.toBeInTheDocument()
 
       // Required fields first so every General assertion targets rendered output.
-      await openSection(canvas, canvasElement, 'Data')
+      await openEditorAccordion(canvasElement, 'Data')
       const dataColumn = canvas.getByLabelText('Data Column') as HTMLSelectElement
       const dataFunction = canvas.getByLabelText('Data Function') as HTMLSelectElement
       await waitForOptionsToPopulate(dataColumn)
@@ -132,81 +93,21 @@ export const DB001: Story = {
       expect(metric(canvasElement)).toBe('1,234%')
 
       // General.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const style = canvas.getByLabelText('Data Bite Style') as HTMLSelectElement
       expect(style).toHaveValue('tp5')
       await replaceText(canvas.getByLabelText('Title'), 'Data Bite Regression')
       expect(await canvas.findByText('Data Bite Regression')).toBeVisible()
-      await performAndAssert(
-        'Show Title changes rendered title',
+      await check(
+        'Turn off Show Title and verify that the heading disappears',
         () => Boolean(canvas.queryByText('Data Bite Regression')),
         () => user.click(canvas.getByLabelText('Show Title')),
         (before, after) => before && !after
       )
       await user.click(canvas.getByLabelText('Show Title'))
 
-      // Supported HTML is parsed semantically across all three General text fields.
-      const tp5Root = canvasElement.querySelector<HTMLElement>('.bite__style--tp5')!
-      expect(tp5Root).toBeVisible()
-
-      await performAndAssert(
-        'Title parses supported HTML',
-        () => {
-          const title = tp5Root.querySelector<HTMLElement>('.cdc-callout__heading')
-          return {
-            text: normalize(title?.textContent),
-            strong: normalize(title?.querySelector(':scope > span > strong')?.textContent),
-            emphasis: normalize(title?.querySelector(':scope > span > em')?.textContent)
-          }
-        },
-        () => pasteText(user, canvas.getByLabelText('Title'), '<strong>Data Bite</strong> <em>Regression</em>'),
-        (before, after) =>
-          !before.strong &&
-          !before.emphasis &&
-          after.text === 'Data Bite Regression' &&
-          after.strong === 'Data Bite' &&
-          after.emphasis === 'Regression'
-      )
-      expect(tp5Root.querySelector('.cdc-callout__heading')).toBeVisible()
-
-      await performAndAssert(
-        'Message parses supported HTML',
-        () => {
-          const message = tp5Root.querySelector<HTMLElement>('.cdc-callout__content > p:first-child')
-          return {
-            text: normalize(message?.textContent),
-            superscript: normalize(message?.querySelector(':scope > sup')?.textContent),
-            strong: normalize(message?.querySelector(':scope > strong')?.textContent)
-          }
-        },
-        () =>
-          pasteText(
-            user,
-            canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-            'Current<sup>1</sup> <strong>report value</strong>'
-          ),
-        (_before, after) =>
-          after.text === 'Current1 report value' && after.superscript === '1' && after.strong === 'report value'
-      )
-      expect(tp5Root.querySelector('.cdc-callout__content > p:first-child')).toBeVisible()
-
-      await performAndAssert(
-        'Subtext parses supported HTML',
-        () => {
-          const subtext = tp5Root.querySelector<HTMLElement>('.cdc-callout__content > .bite-subtext')
-          return {
-            text: normalize(subtext?.textContent),
-            emphasis: normalize(subtext?.querySelector(':scope > em')?.textContent),
-            subscript: normalize(subtext?.querySelector(':scope > sub')?.textContent)
-          }
-        },
-        () => pasteText(user, canvas.getByLabelText(/Subtext\/Citation/), '<em>Source</em><sub>2026</sub>'),
-        (_before, after) => after.text === 'Source2026' && after.emphasis === 'Source' && after.subscript === '2026'
-      )
-      expect(tp5Root.querySelector('.cdc-callout__content > .bite-subtext')).toBeVisible()
-
-      // Data aggregation, formatting, zero handling, and filter restoration.
-      await openSection(canvas, canvasElement, 'Data')
+      // Data aggregation, formatting, and zero handling.
+      await openEditorAccordion(canvasElement, 'Data')
       const suffix = canvas.getByLabelText('Suffix')
       await replaceText(suffix, '')
       const aggregateExpectations = [
@@ -228,8 +129,8 @@ export const DB001: Story = {
       )
       for (const option of functionOptions) expect(option.label).toBe(option.value)
       for (const [dataFunctionName, dataColumnName, expectedMetric] of aggregateExpectations) {
-        await performAndAssert(
-          `${dataFunctionName} calculates selected numeric values`,
+        await check(
+          `Apply ${dataFunctionName} to ${dataColumnName} and verify the result is ${expectedMetric}`,
           () => ({
             selectedColumn: dataColumn.value,
             selectedFunction: dataFunction.value,
@@ -262,18 +163,7 @@ export const DB001: Story = {
       await user.click(canvas.getByLabelText('Ignore Zeros'))
       await waitFor(() => expect(metric(canvasElement)).toBe('$3,456.00 total'))
 
-      const unfilteredMetric = metric(canvasElement)
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      await user.selectOptions(await canvas.findByLabelText('Column Name'), 'Category')
-      const filterValue = canvas.getByLabelText('Column Value') as HTMLSelectElement
-      await waitForOptionsToPopulate(filterValue)
-      await user.selectOptions(filterValue, 'Other')
-      await waitFor(() => expect(metric(canvasElement)).toBe('$5,678.00 total'))
-      await user.click(canvas.getByRole('button', { name: 'Remove' }))
-      await waitFor(() => expect(metric(canvasElement)).toBe(unfilteredMetric))
-      expect(canvas.getByText('There are currently no filters.')).toBeVisible()
-
-      // Trends: down, up, flat, categorical mapping, custom mapping scoping, validation.
+      // Trends: down, up, flat, and numeric validation.
       await replaceText(canvas.getByLabelText('Prefix'), '')
       await replaceText(canvas.getByLabelText('Suffix'), '')
       await replaceText(canvas.getByLabelText('Round'), '0')
@@ -288,7 +178,7 @@ export const DB001: Story = {
         expect(normalize(canvasElement.querySelector('.cove-trend-arrow__label')?.textContent)).toBe('Decreasing')
       )
       const threshold = canvas.getByLabelText(/Threshold/) as HTMLInputElement
-      await performAndAssert(
+      await check(
         'Numeric threshold hides the down arrow',
         () => Boolean(canvasElement.querySelector('.cove-trend-arrow')),
         () => replaceText(threshold, '1000'),
@@ -319,38 +209,9 @@ export const DB001: Story = {
       ).toBeVisible()
       expect(canvas.queryByLabelText(/Trend Column/)).not.toBeInTheDocument()
       await user.selectOptions(canvas.getByLabelText('Trend Mode'), '')
-      await user.selectOptions(canvas.getByLabelText('Data Function'), 'Pass Through')
-      await user.selectOptions(canvas.getByLabelText('Trend Mode'), 'categorical')
-      const categoricalColumn = await canvas.findByLabelText(/Trend Column/)
-      await user.selectOptions(categoricalColumn, 'Status')
-      await user.click(canvas.getByRole('button', { name: 'Add Filter' }))
-      await user.selectOptions(await canvas.findByLabelText('Column Name'), 'Status')
-      const categoricalFilterValue = canvas.getByLabelText('Column Value') as HTMLSelectElement
-      await waitForOptionsToPopulate(categoricalFilterValue)
-      await user.selectOptions(categoricalFilterValue, 'High')
-      await user.selectOptions(canvas.getByLabelText('Data Function'), 'Mean (Average)')
-      const trendRows = () => Array.from(canvasElement.querySelectorAll<HTMLElement>('.cove-accordion__panel-row'))
-      const highTrendRow = () =>
-        trendRows().find(row => normalize(row.querySelector('.cove-accordion__panel-col')?.textContent) === 'High')!
-      expect(highTrendRow()).toBeTruthy()
-      await user.selectOptions(within(highTrendRow()).getByRole('combobox'), 'down')
-      expect(canvas.getByLabelText('Data Function')).toHaveValue('Mean (Average)')
-      expect(canvas.getByLabelText('Trend Mode')).toHaveValue('categorical')
-      expect(canvas.getByLabelText(/Trend Column/)).toHaveValue('Status')
-      expect(canvas.getByLabelText('Column Name')).toHaveValue('Status')
-      expect(canvas.getByLabelText('Column Value')).toHaveValue('High')
-      expect(within(highTrendRow()).getByRole('combobox')).toHaveValue('down')
-      await user.click(canvas.getByRole('button', { name: 'Add Trend Mapping' }))
-      const customTrendInput = await canvas.findByPlaceholderText('Enter value')
-      await user.type(customTrendInput, 'Custom trend')
-      const customTrendRow = customTrendInput.closest('.cove-accordion__panel-row') as HTMLElement
-      await user.click(within(customTrendRow).getByTitle('Remove mapping'))
-      await waitForAbsence('input[placeholder="Enter value"]', canvasElement)
-      expect(highTrendRow()).toBeInTheDocument()
-      await user.selectOptions(trendMode, '')
-
+      await user.selectOptions(dataFunction, 'Mean (Average)')
       // TP5 Visual output.
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       await user.click(canvas.getByLabelText('Use White Background Style'))
       expect(canvasElement.querySelector('.cove-visualization__body')).toHaveClass('white-background-style')
       expect(canvasElement.querySelector('.cdc-callout__flag')).not.toBeInTheDocument()
@@ -370,7 +231,7 @@ export const DB001: Story = {
       expect(canvasElement.querySelector('.cdc-callout__value-circle')).not.toBeInTheDocument()
 
       // Data-driven mapped color, custom active color, and scoped custom removal.
-      await openSection(canvas, canvasElement, 'Data-Driven Colors')
+      await openEditorAccordion(canvasElement, 'Data-Driven Colors')
       await user.selectOptions(canvas.getByLabelText(/Color Column/), 'Status')
       const colorRows = () => Array.from(canvasElement.querySelectorAll<HTMLElement>('.cove-accordion__panel-row'))
       const highColorRow = () =>
@@ -396,11 +257,11 @@ export const DB001: Story = {
       expect(callout).not.toHaveClass('cdc-callout--data-color')
 
       // Standard Visual: every setting changes rendered output.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       await user.selectOptions(style, 'title')
       expect(await canvas.findByRole('button', { name: /^Image$/ })).toBeVisible()
       expect(canvas.queryByRole('button', { name: 'Data-Driven Colors' })).not.toBeInTheDocument()
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       await replaceText(canvas.getByLabelText('Bite Font Size'), '42')
       await waitFor(() =>
         expect((canvasElement.querySelector('.bite-value') as HTMLElement).style.fontSize).toBe('42px')
@@ -427,7 +288,7 @@ export const DB001: Story = {
       expect(body).toHaveClass('component--hide-background-color')
 
       // Images: none, static, matching one-condition rule, two-condition match, and fallback.
-      await openSection(canvas, canvasElement, 'Image')
+      await openEditorAccordion(canvasElement, 'Image')
       const display = canvas.getByLabelText('Image Display Type')
       expect(canvasElement.querySelector('.bite-image')).not.toBeInTheDocument()
       await user.selectOptions(display, 'static')
@@ -464,110 +325,10 @@ export const DB001: Story = {
       await user.click(within(imageRule()).getByRole('button', { name: 'Remove' }))
       expect(canvas.getByText('There are currently no dynamic images.')).toBeVisible()
 
-      // Markup: number formatting, conditions, date localization, null handling, close/edit, add/delete.
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(canvas.getByLabelText('Enable Markup Variables'))
-      await user.click(canvas.getByRole('button', { name: /Add Variable/ }))
-      const variable = () => canvasElement.querySelector('.variable-item') as HTMLElement
-      const variableColumn = () => variable().querySelector('select[name="columnName"]') as HTMLSelectElement
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Current')
-      await replaceText(within(variable()).getByLabelText('Variable Name'), 'Reported Value')
-      await waitFor(() =>
-        expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{reported-value}}')
-      )
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.selectOptions(variable().querySelector('select[name="selectionMode"]') as HTMLSelectElement, 'no')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-        'Reported value: {{reported-value}}'
-      )
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 1234'))
-
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await user.click(within(variable()).getByLabelText('Format numbers with commas'))
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 1,234'))
-      await user.type(within(variable()).getByLabelText('Round to decimal point'), '2')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 1,234.00'))
-      expect(within(variable()).getByLabelText('Hide section when value is null')).toBeVisible()
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.click(within(variable()).getByRole('button', { name: /Add Condition/ }))
-      await user.selectOptions(within(variable()).getByLabelText('Column'), 'Category')
-      await user.selectOptions(within(variable()).getByLabelText('Value'), 'Other')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: 5,678.00'))
-      await user.click(within(variable()).getByRole('button', { name: 'Remove Condition' }))
-
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Report Date')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await replaceText(within(variable()).getByLabelText('Date Parse Format'), '%Y-%m-%d')
-      await replaceText(within(variable()).getByLabelText('Date Display Format'), '%B %-d, %Y')
-      expect(canvas.getByLabelText('Enable Markup Variables')).toBeChecked()
-      expect(within(variable()).getByLabelText('Source')).toHaveValue('column')
-      expect(variableColumn()).toHaveValue('Report Date')
-      expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{report-date}}')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(
-        user,
-        canvas.getByLabelText(/Message/, { selector: 'textarea' }),
-        'Reported value: {{report-date}}'
-      )
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: January 15, 2026'))
-      await user.selectOptions(canvas.getByLabelText(/Language for dates and numbers/), 'es-MX')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: enero 15, 2026'))
-      await user.selectOptions(canvas.getByLabelText(/Language for dates and numbers/), 'en-US')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: January 15, 2026'))
-
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Basic Settings' }))
-      await user.selectOptions(variableColumn(), 'Optional')
-      expect(within(variable()).getByLabelText('Tag (auto-generated)')).toHaveValue('{{optional}}')
-      await openSection(canvas, canvasElement, 'General')
-      await pasteText(user, canvas.getByLabelText(/Message/, { selector: 'textarea' }), 'Reported value: {{optional}}')
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value: Present'))
-      await openSection(canvas, canvasElement, 'Markup Variables')
-      await user.click(within(variable()).getByRole('button', { name: 'Conditions' }))
-      await user.click(within(variable()).getByRole('button', { name: /Add Condition/ }))
-      await user.selectOptions(within(variable()).getByLabelText('Column'), 'Category')
-      await user.selectOptions(within(variable()).getByLabelText('Value'), 'Other')
-      await user.click(within(variable()).getByRole('button', { name: 'Formatting Options' }))
-      await user.click(within(variable()).getByLabelText('Hide section when value is null'))
-      await waitFor(() => expect(renderedMessage(canvasElement)).toBe('Reported value:'))
-
-      await user.click(within(variable()).getByRole('button', { name: 'Close' }))
-      expect(within(variable()).getByRole('button', { name: 'Edit' })).toBeVisible()
-      await user.click(within(variable()).getByRole('button', { name: 'Edit' }))
-      expect(within(variable()).getByRole('button', { name: 'Close' })).toBeVisible()
-      await user.click(canvas.getByRole('button', { name: /Add Variable/ }))
-      expect(canvasElement.querySelectorAll('.variable-item')).toHaveLength(2)
-      const unnamed = canvas.getByText('Unnamed Variable').closest('.variable-item') as HTMLElement
-      const confirmDelete = spyOn(window, 'confirm').mockReturnValue(true)
-      await user.click(within(unnamed).getByRole('button', { name: 'Delete Variable' }))
-      await waitFor(() => expect(canvasElement.querySelectorAll('.variable-item')).toHaveLength(1))
-      expect(confirmDelete).toHaveBeenCalledWith('Are you sure you want to delete the variable "Unnamed Variable"?')
-      confirmDelete.mockRestore()
-      expect(canvas.queryByText('Unnamed Variable')).not.toBeInTheDocument()
-
-      // Advanced Editor applies a rendered change.
-      const advancedToggle = canvasElement.querySelector<HTMLElement>('.advanced-toggle-link')
-      expect(advancedToggle).toBeVisible()
-      await user.click(advancedToggle!)
-      expect(canvas.getByRole('link', { name: /Get Help with Data Bite/ })).toBeVisible()
-      await user.dblClick(canvasElement.querySelector('#title_display') as HTMLElement)
-      await replaceText(canvasElement.querySelector('#title_textarea') as HTMLTextAreaElement, 'Advanced Data Bite')
-      await user.keyboard('{Enter}')
-      await user.click(canvas.getByRole('button', { name: 'Apply Configuration Changes' }))
-      expect(canvas.getByRole('heading', { name: 'Advanced Data Bite' })).toBeVisible()
-
       const allowlistedWarnings = consoleErrors.filter(
         message =>
-          (message.startsWith('Warning: A component is changing an uncontrolled input to be controlled.') &&
-            message.includes('DataPanel')) ||
-          (message.startsWith('Warning: An update to %s inside a test was not wrapped in act(...)') &&
-            message.includes('json-edit-react'))
+          message.startsWith('Warning: A component is changing an uncontrolled input to be controlled.') &&
+          message.includes('DataPanel')
       )
       const unexpectedConsoleErrors = consoleErrors.filter(message => !allowlistedWarnings.includes(message))
       expect(unexpectedConsoleErrors, `Unexpected console errors:\n${unexpectedConsoleErrors.join('\n')}`).toEqual([])

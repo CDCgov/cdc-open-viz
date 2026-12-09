@@ -11,7 +11,7 @@ downstream highlighting in one editor session.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Sankey`
+- Storybook area: `Regression Tests/Chart/Sankey`
 
 ## Test Data
 
@@ -30,7 +30,7 @@ Ineligible 20, and Enrolled 60.
 
 ## Preconditions
 
-- Start the single `SANKEY001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV and one continuing editor session.
 - Do not modify production Chart or Editor behavior to satisfy this regression.
 
@@ -69,4 +69,7 @@ Ineligible 20, and Enrolled 60.
 ## Notes
 
 - Narrow-viewport, invalid-row, palette, data-table, annotation, and generic Chart-panel coverage remain outside this focused workflow.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/SANKEY-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

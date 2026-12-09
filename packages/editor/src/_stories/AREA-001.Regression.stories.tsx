@@ -2,27 +2,28 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-an-area-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Area Chart',
+  title: 'Regression Tests/Chart/Area Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
-type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Quarter,Cases,Hospitalizations
 Q1,12,3
@@ -31,17 +32,6 @@ Q3,15,4
 Q4,22,7`
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
 
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
@@ -62,22 +52,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
   })
 }
 
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
-
 const areaPaths = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<SVGPathElement>('g.area-chart > path')).map(path => path.getAttribute('d') || '')
 
@@ -90,8 +64,13 @@ const legendLabels = (root: HTMLElement) => legendItems(root).map(item => normal
 
 export const AREA001: Story = {
   name: 'AREA-001 — Build and configure an Area Chart',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Area Chart', orientation: 'vertical' }),
+      ...prepareRegressionCsv(CSV, 'area-chart-regression.csv', false)
+    }
+  },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -110,44 +89,7 @@ export const AREA001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      // Select Area Chart and import deterministic local data.
-      await user.click(await canvas.findByRole('button', { name: 'Area Chart' }))
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-      await user.click(canvas.getByText('2. Import Data'))
-
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'area-chart-regression.csv', { type: 'text/csv' }))
-
-      await waitFor(() => {
-        expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
-        for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
-          expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-        }
-        const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-        expect(
-          previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-        ).toEqual([
-          ['Q1', '12', '3'],
-          ['Q2', '18', '5'],
-          ['Q3', '15', '4'],
-          ['Q4', '22', '7']
-        ])
-      })
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeries.style.backgroundColor, yes: yesSeries.style.backgroundColor }),
-        () => user.click(noSeries),
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
-
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
+      await mount()
       await waitForEditor(canvas)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
@@ -156,12 +98,8 @@ export const AREA001: Story = {
       ])
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-      // Both alerts navigate accessibly to their required controls.
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
-
       // Add the first series; Data Key remains the sole requirement.
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+      await openEditorAccordion(canvasElement, 'Data Series')
       const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(firstSeries)
       await performAndAssert(
@@ -178,7 +116,7 @@ export const AREA001: Story = {
       expectRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
 
       // Completing the category axis renders exactly one valid Area path.
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
       await performAndAssert(
@@ -192,7 +130,7 @@ export const AREA001: Story = {
       await assertVisualizationRendered(canvasElement)
 
       // Adding the second series produces a second path and named legend output.
-      await openSection(canvas, canvasElement, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(secondSeries)
       await performAndAssert(
@@ -212,7 +150,7 @@ export const AREA001: Story = {
       for (const item of legendItems(canvasElement)) expect(item).toBeVisible()
 
       // The Area-specific curve control must change both rendered path geometries.
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const lineType = canvas.getByRole('combobox', { name: /^Stacked Area Chart Line Type/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(lineType)
       await performAndAssert(

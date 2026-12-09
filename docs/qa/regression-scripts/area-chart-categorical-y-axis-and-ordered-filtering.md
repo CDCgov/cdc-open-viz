@@ -69,7 +69,8 @@ Q4,West,22
 
 ## Notes
 
-- This remains one story because chooser/import, categorical-axis authoring, and ordered filtering form the protected
-  workflow.
+- The automated story starts with the four fixture rows mapped to the chart and exercises categorical-axis authoring
+  and ordered filtering. The shared Data Import stories cover the chooser, CSV preview, and column mapping.
 - Console-error monitoring is intentionally out of scope for this regression.
 - Automated story: `packages/editor/src/_stories/AREA-002.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

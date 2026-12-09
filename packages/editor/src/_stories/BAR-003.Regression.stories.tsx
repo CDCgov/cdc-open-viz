@@ -2,75 +2,44 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  createPacedStoryAction,
+  openEditorAccordion,
   performAndAssert,
-  waitForAbsence,
-  waitForEditor,
-  waitForOptionsToPopulate,
-  waitForPresence
+  waitForOptionsToPopulate
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
 
 // Source regression: docs/qa/regression-scripts/configure-suppressed-isolated-bar.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Bar Chart',
+  title: 'Regression Tests/Chart/Bar Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type User = ReturnType<typeof userEvent.setup>
 
-const CSV = `Quarter,Cases,Hospitalizations
-Q1,120,80
-Q2,ABC,110
-Q3,150,95
-Q4,220,140`
-
-const EXPECTED_ROWS = [
-  ['Q1', '120', '80'],
-  ['Q2', 'ABC', '110'],
-  ['Q3', '150', '95'],
-  ['Q4', '220', '140']
+const data = [
+  { Quarter: 'Q1', Cases: '120', Hospitalizations: '80' },
+  { Quarter: 'Q2', Cases: 'ABC', Hospitalizations: '110' },
+  { Quarter: 'Q3', Cases: '150', Hospitalizations: '95' },
+  { Quarter: 'Q4', Cases: '220', Hospitalizations: '140' }
 ]
+
+const barConfig = createNewChartConfig({
+  type: 'chart',
+  visualizationType: 'Bar',
+  visualizationSubType: 'regular',
+  orientation: 'vertical',
+  data,
+  dataDescription: { horizontal: false, series: true, singleRow: true }
+})
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 const approximatelyEqual = (left: number, right: number) => Math.abs(left - right) < 0.5
-
-const getRequiredAlerts = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
-
-const requiredAlertText = (root: HTMLElement) =>
-  getRequiredAlerts(root)
-    .map(alert => normalize(alert.textContent))
-    .join('|')
-
-const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: string; field: string }>) => {
-  const alerts = getRequiredAlerts(root)
-  expect(alerts).toHaveLength(expected.length)
-  expected.forEach(({ section, field }) => {
-    const alert = alerts.find(candidate => candidate.textContent?.includes(`Missing field: ${field}.`))
-    expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
-    expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
-  })
-}
-
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
 
 const chartBody = (root: HTMLElement) => {
   const body = root.querySelector<HTMLElement>('.cove-visualization__body')
@@ -147,11 +116,19 @@ const seriesLegend = (canvas: ReturnType<typeof within>, name: string) =>
 
 export const BAR003: Story = {
   name: 'BAR-003 — Configure suppressed and isolated Bar data',
-  args: { config: {} },
+  args: {
+    config: {
+      ...barConfig,
+      formattedData: data,
+      series: ['Cases', 'Hospitalizations'].map(dataKey => ({ dataKey, type: 'Bar', axis: 'Left', tooltip: true })),
+      xAxis: { ...barConfig.xAxis, dataKey: 'Quarter', maxTickRotation: 45 }
+    }
+  },
   parameters: { test: { timeout: 60000 } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
     const originalConsoleError = console.error
     const consoleErrors: string[] = []
     const unhandledRejections: unknown[] = []
@@ -168,85 +145,23 @@ export const BAR003: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Bar' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'suppressed-isolated-bar.csv', { type: 'text/csv' }))
-
+      await mount()
+      await assertVisualizationRendered(canvasElement)
       await waitFor(() => {
-        expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
-        const previewTable = canvasElement.querySelector<HTMLTableElement>('table.data-table')
-        expect(previewTable, 'Expected imported Data Preview table').toBeVisible()
-        const preview = within(previewTable!)
-        for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
-          expect(preview.getByRole('columnheader', { name: heading, hidden: true })).toBeVisible()
-        }
-        const rows = preview.getAllByRole('row', { hidden: true }).slice(1)
-        expect(
-          rows.map(row =>
-            within(row)
-              .getAllByRole('cell', { hidden: true })
-              .map(cell => normalize(cell.textContent))
-          )
-        ).toEqual(EXPECTED_ROWS)
+        const bars = barState(canvasElement)
+        const groups = Array.from(canvasElement.querySelectorAll('g[class*="bar-group-"]'))
+        expect(bars).toHaveLength(8)
+        expect(groups).toHaveLength(4)
+        expect(canvasElement.querySelector('.chart-required-fields-alerts')).not.toBeInTheDocument()
+        expect(groups.every(group => group.classList.contains('vertical'))).toBe(true)
+        expect(canvasElement.querySelectorAll('g[id^="barStack"]')).toHaveLength(0)
+        expect(bars.filter(validOrdinaryBar)).toHaveLength(7)
+        expect(bars.filter(bar => bar.series === 'Hospitalizations' && validOrdinaryBar(bar))).toHaveLength(4)
       })
 
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await user.click(yesSeries)
-      const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-      await user.click(singleRow)
-
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
-      await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
-      expectRequiredFields(canvasElement, [
-        { section: 'Data Series', field: 'Add Data Series' },
-        { section: 'Date/Category Axis', field: 'Data Key' }
-      ])
-      expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-      const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(firstSeries)
-      await user.selectOptions(firstSeries, 'Cases')
-      expect(requiredAlertText(canvasElement)).not.toContain('Add Data Series')
-
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
-      const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(dataKey)
-      await user.selectOptions(dataKey, 'Quarter')
-      await waitForAbsence('.chart-required-fields-alerts', canvasElement)
-      await assertVisualizationRendered(canvasElement)
-
-      await openAccordion(canvas, 'Data Series')
-      expect(canvas.getByRole('button', { name: 'Data Series', exact: true })).toHaveAttribute('aria-expanded', 'true')
-      const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(secondSeries)
-      await performAndAssert(
-        'Chooser settings produce four vertical grouped categories and seven ordinary numeric bars',
-        () => ({
-          bars: barState(canvasElement),
-          groups: Array.from(canvasElement.querySelectorAll<SVGGElement>('g[class*="bar-group-"]')).map(group =>
-            group.classList.contains('vertical')
-          ),
-          stacked: canvasElement.querySelectorAll('g[id^="barStack"]').length
-        }),
-        () => user.selectOptions(secondSeries, 'Hospitalizations'),
-        (before, after) =>
-          before.bars.length === 4 &&
-          after.bars.length === 8 &&
-          after.groups.length === 4 &&
-          after.groups.every(Boolean) &&
-          after.stacked === 0 &&
-          after.bars.filter(validOrdinaryBar).length === 7 &&
-          after.bars.filter(bar => bar.series === 'Hospitalizations' && validOrdinaryBar(bar)).length === 4
-      )
-
-      await user.click(canvas.getByRole('button', { name: /Add Special Bar/ }))
+      const dataSeriesPanel = await openEditorAccordion(canvasElement, 'Data Series', interact)
+      const addSpecialBar = within(dataSeriesPanel).getByRole('button', { name: /Add Special Bar/ })
+      await interact('Add a suppression rule', addSpecialBar, () => user.click(addSpecialBar))
       const suppressedButtonCandidate = canvas
         .getAllByRole('button', { name: /Suppressed Data/ })
         .find(button => button.getAttribute('data-accordion-component') === 'AccordionItemButton')
@@ -294,7 +209,7 @@ export const BAR003: Story = {
       const dataSeriesAccordion = canvas.getByRole('button', { name: 'Data Series', exact: true })
       await user.click(dataSeriesAccordion)
       expect(dataSeriesAccordion).toHaveAttribute('aria-expanded', 'false')
-      await openAccordion(canvas, 'Legend')
+      await openEditorAccordion(canvasElement, 'Legend')
       expect(canvas.getByRole('button', { name: 'Legend', exact: true })).toHaveAttribute('aria-expanded', 'true')
       const behavior = canvas.getByLabelText('Legend Behavior (When clicked)') as HTMLSelectElement
       await user.selectOptions(behavior, 'highlight')

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -10,19 +10,18 @@ import {
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { chooseVisualizationForImport, uploadRegressionCsv } from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-scatter-plot.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Scatter Plot',
+  title: 'Regression Tests/Chart/Scatter Plot',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
-type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Exposure,Observed,Reference
 10,12,30
@@ -78,33 +77,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
     expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
     expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
   })
-}
-
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
 }
 
 const circles = (root: HTMLElement) => Array.from(root.querySelectorAll<SVGCircleElement>('g.scatter-plot > circle'))
@@ -199,13 +171,9 @@ export const SCATTER001: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
-    await user.click(await canvas.findByRole('button', { name: 'Scatter Plot' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'scatter-plot-regression.csv', { type: 'text/csv' }))
+    await chooseVisualizationForImport(canvas, user, 'Scatter Plot')
+    await uploadRegressionCsv(canvasElement, user, CSV, 'scatter-plot-regression.csv')
 
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(6))
     for (const heading of ['Exposure', 'Observed', 'Reference']) {
       expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -231,10 +199,7 @@ export const SCATTER001: Story = {
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-    await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-    await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
-
-    await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+    await openEditorAccordion(canvasElement, 'Data Series')
     const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(firstSeries)
     await performAndAssert(
@@ -255,7 +220,7 @@ export const SCATTER001: Story = {
     )
     expectRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
 
-    await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
     await performAndAssert(
@@ -268,7 +233,7 @@ export const SCATTER001: Story = {
     await assertVisualizationRendered(canvasElement)
     expect(hasValidPoints(pointState(canvasElement), EXPECTED_OBSERVED)).toBe(true)
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(secondSeries)
     await performAndAssert(

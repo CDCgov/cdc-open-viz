@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -10,20 +10,23 @@ import {
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import countyTopology from '../../../map/src/components/UsaMap/data/cb_2019_us_county_20m.json'
+import { createNewMapConfig } from '@cdc/map/src/helpers/createNewMapConfig'
 import CdcEditor from '../CdcEditor'
+import sampleCsv from '../components/DataImport/components/samples/valid-county-data.csv?raw'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-a-multi-state-map.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Map Scripts',
+  title: 'Regression Tests/Map/U.S. State Map',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
 type Config = Record<string, any>
-type Canvas = ReturnType<typeof within>
 
 const TOPOLOGY_URL = 'https://www.cdc.gov/TemplatePackage/contrib/data/county-topography/cb_2019_us_county_20m.json'
 const EXPECTED_STATES = [
@@ -36,18 +39,6 @@ const EXPECTED_STATES = [
 ]
 const EXPECTED_COUNTIES = { '01': 67, '06': 58, '12': 67, '13': 159, '28': 82, '53': 39 }
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-  return accordionButton(root, name)!.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')!
-}
 
 const labeled = <T extends HTMLElement>(scope: HTMLElement, label: string, selector: string): T => {
   const control = Array.from(scope.querySelectorAll<T>(selector)).find(element =>
@@ -72,10 +63,12 @@ const selectedStateOutlines = (root: HTMLElement) =>
 const unselectedStateOutlines = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<SVGGElement>('g.single-state.unselected'))
 
+const mapConfig = createNewMapConfig({ type: 'map' })
+
 export const MAP007: Story = {
   name: 'MAP-007 — Build a multi-state map',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: { config: { ...mapConfig, ...prepareRegressionCsv(sampleCsv, 'valid-county-data.csv', false) } },
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -115,42 +108,10 @@ export const MAP007: Story = {
     }
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'U.S. State' }))
-      expect(canvas.getByText('2. Import Data')).toBeVisible()
-      await user.click(canvas.getByText('2. Import Data'))
-      await user.click(await canvas.findByRole('button', { name: 'United States: County Sample Data' }))
-
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
-      // The preview heading is visible before the asynchronous CSV import populates the table.
-      for (const heading of [
-        'FIPS Codes',
-        'County',
-        'Public Health Jurisdiction',
-        'Percent Vaccinated',
-        'Vaccination Coverage Group'
-      ]) {
-        expect(await waitForPresence(`table.data-table th[title="${heading}"]`, canvasElement)).toBeVisible()
-      }
-
-      const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(verticalButton)
-      expect(verticalButton).toHaveClass('active')
-      const noSeriesButton = canvas.getByRole('button', { name: 'No', exact: true })
-      const yesSeriesButton = canvas.getByRole('button', { name: 'Yes', exact: true })
-      await performAndAssert(
-        'No is the active multiple-series selection',
-        () => ({ no: noSeriesButton.style.backgroundColor, yes: yesSeriesButton.style.backgroundColor }),
-        async () => {
-          await user.click(noSeriesButton)
-          await user.tab()
-        },
-        (_before, after) => after.no === 'rgb(1, 93, 170)' && after.yes === 'rgb(0, 52, 93)'
-      )
-
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
+      await mount()
       await waitForEditor(canvas)
 
-      let typeSection = await openSection(canvas, canvasElement, 'Type')
+      let typeSection = await openEditorAccordion(canvasElement, 'Type')
       expect(within(typeSection).getByRole('button', { name: 'U.S. State' })).toHaveClass('active')
       const mapType = Array.from(typeSection.querySelectorAll<HTMLSelectElement>('select')).find(select =>
         Array.from(select.options).some(option => option.value === 'data')
@@ -159,7 +120,7 @@ export const MAP007: Story = {
       expect(labeled<HTMLSelectElement>(typeSection, 'County Census Year', 'select')).toHaveValue('2019')
       expect(typeSection.querySelector<HTMLElement>('.cove-multiselect .selected')).toHaveTextContent('- Select -')
 
-      const columnsSection = await openSection(canvas, canvasElement, 'Columns')
+      const columnsSection = await openEditorAccordion(canvasElement, 'Columns')
       const geography = columnsSection.querySelector<HTMLSelectElement>(
         '[data-required-field-control="map-geography"]'
       )!
@@ -175,7 +136,7 @@ export const MAP007: Story = {
       await waitFor(() => expect(latestConfig.columns.primary.name).toBe('Percent Vaccinated'))
       expect(canvas.getByText('No State Selected')).toBeVisible()
 
-      typeSection = await openSection(canvas, canvasElement, 'Type')
+      typeSection = await openEditorAccordion(canvasElement, 'Type')
       const stateMultiSelect = Array.from(typeSection.querySelectorAll<HTMLElement>('.cove-multiselect')).find(
         element => normalize(element.closest('label')?.textContent).startsWith('States Selector')
       )
@@ -220,7 +181,7 @@ export const MAP007: Story = {
         '53'
       ])
 
-      typeSection = await openSection(canvas, canvasElement, 'Type')
+      typeSection = await openEditorAccordion(canvasElement, 'Type')
       const hideUnselected = labeled<HTMLInputElement>(typeSection, 'Hide Unselected States', 'input[type="checkbox"]')
       expect(hideUnselected).toBeChecked()
       expect(selectedStateOutlines(canvasElement)).toHaveLength(6)

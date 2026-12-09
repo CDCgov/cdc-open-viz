@@ -82,5 +82,8 @@ West,2025,15
 
 ## Notes
 
-- This remains one story because the integrated chooser, import, and multi-section editor sequence is the protected risk.
+- The main story covers the chooser, import, and multi-section editor workflow.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/WAFFLE-001.Regression.stories.tsx`
+- Shared Markup Variables story: `packages/editor/src/_stories/SharedWaffleChartMarkupVariables.Regression.stories.tsx`

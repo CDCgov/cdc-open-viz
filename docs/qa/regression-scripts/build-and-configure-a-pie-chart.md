@@ -94,4 +94,9 @@ Delta,10,500
   retain ownership of custom drag ordering and exhaustive generic Chart controls.
 - Editor mode immediately presents the completed Pie even when animation is enabled, so automation verifies the fully
   rendered animation-enabled Donut and its interactions rather than asserting animation timing or class transitions.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/PIE-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
+- Shared Legend story: `packages/editor/src/_stories/SharedChartLegend.Regression.stories.tsx`
+- Shared Data Table story: `packages/editor/src/_stories/SharedChartDataTable.Regression.stories.tsx`

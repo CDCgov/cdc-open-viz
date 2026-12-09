@@ -65,5 +65,9 @@ Zero,0,0,100,Stable,2026-03-01,Zero
 
 ## Notes
 
-- The single story crosses accordion boundaries because the complete import-to-settings sequence is the regression risk.
+- The main story covers the import-to-settings workflow across accordion sections.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/GAUGE-001.Regression.stories.tsx`
+- Shared Markup Variables story: `packages/editor/src/_stories/SharedWaffleChartMarkupVariables.Regression.stories.tsx`
+- Shared Advanced Editor story: `packages/editor/src/_stories/SharedWaffleChartAdvancedEditor.Regression.stories.tsx`

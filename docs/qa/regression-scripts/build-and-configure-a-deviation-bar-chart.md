@@ -11,7 +11,7 @@ tooltip, legend, and table remain synchronized.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Deviation Bar`
+- Storybook area: `Regression Tests/Chart/Deviation Bar`
 
 ## Test Data
 
@@ -29,7 +29,7 @@ sign handling. The equality row protects the zero-width edge case.
 
 ## Preconditions
 
-- Start the single `DEVIATION001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete the entire workflow in one continuing editor session.
 
@@ -87,4 +87,9 @@ sign handling. The equality row protects the zero-width edge case.
   opacity output is not asserted; semantic tooltip content remains covered.
 - Exhaustive shared Bar, axis, legend, table, and filter behavior remains owned by focused stories.
 - No production-code change is authorized by this script.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/DEVIATION-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
+- Shared Legend story: `packages/editor/src/_stories/SharedChartLegend.Regression.stories.tsx`
+- Shared Data Table story: `packages/editor/src/_stories/SharedChartDataTable.Regression.stories.tsx`

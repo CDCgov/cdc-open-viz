@@ -5,14 +5,14 @@ import usaStateGradientConfig from './_mock/usa-state-gradient.json'
 import multiCountryConfig from './_mock/multi-country.json'
 import countyPatternsConfig from './_mock/county-patterns.json'
 import navigationConfig from './_mock/DEV-10148.json'
-import { performAndAssert, waitForEditor, waitForPresence, openAccordion } from '@cdc/core/helpers/testing'
+import { createPacedStoryAction, performAndAssert, waitForEditor, waitForPresence } from '@cdc/core/helpers/testing'
 import { createVizFilter } from '@cdc/core/helpers/createVizFilter'
 import { createNewMapConfig } from '../helpers/createNewMapConfig'
 
 type Story = StoryObj<typeof CdcMap>
 
 const mapMeta: Meta<typeof CdcMap> = {
-  title: 'Regression Tests/Map Scripts/Filters',
+  title: 'Regression Tests/Shared/Filters/Map',
   component: CdcMap,
   parameters: {
     layout: 'fullscreen'
@@ -129,24 +129,24 @@ const FILTER_STYLES = [
 ]
 
 export const FiltersSectionTests: Story = {
-  name: 'Filters Section Tests',
+  name: 'Filter Styles',
   args: {
     ...DEFAULT_ARGS
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
+    const interact = createPacedStoryAction(step)
 
     await waitForEditor(canvas)
     await waitForPresence('.map-container', canvasElement)
 
-    await openAccordion(canvas, 'Filters')
-
     // ==========================================================================
     // TEST: Add Filter and configure it to filter by STATE
     // ==========================================================================
-    const filtersAccordionButton = canvas
-      .getAllByRole('button', { name: /^Filters$/i })
-      .find(button => button.closest('[data-accordion-component="AccordionItem"], .accordion__item'))
+    const filtersAccordionButton = canvas.getByRole('button', { name: 'Filters', exact: true })
+    if (filtersAccordionButton.getAttribute('aria-expanded') !== 'true') {
+      await interact('Open the Filters panel', filtersAccordionButton, () => userEvent.click(filtersAccordionButton))
+    }
     const filtersAccordion = filtersAccordionButton?.closest(
       '[data-accordion-component="AccordionItem"], .accordion__item'
     )
@@ -164,9 +164,7 @@ export const FiltersSectionTests: Story = {
           hasCollapsedFilter: collapsedFilters.length > 0
         }
       },
-      async () => {
-        await userEvent.click(addFilterButton)
-      },
+      () => interact('Add a map filter', addFilterButton, () => userEvent.click(addFilterButton)),
       (before, after) => {
         // Should create filters list and add a collapsed filter
         return after.hasFiltersList && after.hasCollapsedFilter
@@ -224,9 +222,10 @@ export const FiltersSectionTests: Story = {
     await performAndAssert(
       'Filter Column → Select STATE',
       getDefaultValueState,
-      async () => {
-        await userEvent.selectOptions(filterColumnSelect, 'STATE')
-      },
+      () =>
+        interact('Choose the STATE column', filterColumnSelect, () =>
+          userEvent.selectOptions(filterColumnSelect, 'STATE')
+        ),
       (before, after) => {
         // Should populate the default value select with state options
         return after.hasDefaultValueSelect && after.optionCount > 0
@@ -253,10 +252,11 @@ export const FiltersSectionTests: Story = {
     await performAndAssert(
       'Filter Intro Text → Set custom text',
       getFilterIntroText,
-      async () => {
-        await userEvent.clear(filterIntroTextarea)
-        await userEvent.type(filterIntroTextarea, 'Select a state to filter the map data.')
-      },
+      () =>
+        interact('Write the filter introduction', filterIntroTextarea, async () => {
+          await userEvent.clear(filterIntroTextarea)
+          await userEvent.type(filterIntroTextarea, 'Select a state to filter the map data.')
+        }),
       (before, after) => {
         return after.hasIntro && after.introText.includes('Select a state to filter the map data')
       }
@@ -295,9 +295,10 @@ export const FiltersSectionTests: Story = {
           selectedValue: filterSelect?.value || ''
         }
       },
-      async () => {
-        await userEvent.selectOptions(defaultValueSelect, 'Ohio')
-      },
+      () =>
+        interact('Default the filter to Ohio', defaultValueSelect, () =>
+          userEvent.selectOptions(defaultValueSelect, 'Ohio')
+        ),
       (before, after) => {
         // After filtering to Ohio: should have runtime dropdown, Ohio selected, and Ohio's unique value in the legend
         return (
@@ -328,10 +329,11 @@ export const FiltersSectionTests: Story = {
           labelText: filterLabel?.textContent?.trim() || ''
         }
       },
-      async () => {
-        await userEvent.clear(labelInput)
-        await userEvent.type(labelInput, 'Select State')
-      },
+      () =>
+        interact('Label the runtime filter Select State', labelInput, async () => {
+          await userEvent.clear(labelInput)
+          await userEvent.type(labelInput, 'Select State')
+        }),
       (before, after) => {
         return after.labelText.includes('Select State')
       }
@@ -394,7 +396,12 @@ export const FiltersSectionTests: Story = {
       await performAndAssert(
         `Filter Style → ${style}`,
         getRuntimeFilterStyle,
-        async () => userEvent.selectOptions(getFilterStyleSelect(), style),
+        () => {
+          const styleSelect = getFilterStyleSelect()
+          return interact(`Show the ${style} filter style`, styleSelect, () =>
+            userEvent.selectOptions(styleSelect, style)
+          )
+        },
         (_before, after) => rendered(after)
       )
 
@@ -413,7 +420,12 @@ export const FiltersSectionTests: Story = {
     await performAndAssert(
       'Filter Style → nested-dropdown editor',
       () => Boolean(getNestedSelect('Filter Grouping')),
-      async () => userEvent.selectOptions(getFilterStyleSelect(), 'nested-dropdown'),
+      () => {
+        const styleSelect = getFilterStyleSelect()
+        return interact('Choose the nested dropdown style', styleSelect, () =>
+          userEvent.selectOptions(styleSelect, 'nested-dropdown')
+        )
+      },
       (_before, after) => after
     )
     expect(getNestedSelect('Filter Grouping')).toHaveValue('STATE')
@@ -421,7 +433,10 @@ export const FiltersSectionTests: Story = {
     await performAndAssert(
       'Filter Style → nested-dropdown',
       () => Boolean(canvasElement.querySelector('.cove-visualization__filters-section .nested-dropdown')),
-      async () => userEvent.selectOptions(subgrouping, 'Location'),
+      () =>
+        interact('Group the nested filter by Location', subgrouping, () =>
+          userEvent.selectOptions(subgrouping, 'Location')
+        ),
       (_before, after) => after
     )
     expect(getNestedSelect('Subgroup Description Field')).toBeEnabled()
@@ -431,10 +446,11 @@ export const FiltersSectionTests: Story = {
 }
 
 export const USStateFilters: Story = {
-  name: 'U.S. State Filters',
+  name: 'U.S. State',
   args: { isEditor: true, config: stateFilterConfig },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
+    const interact = createPacedStoryAction(step)
     await waitForEditor(canvas)
     await waitForPresence('g[data-name="Alabama"] > g.geo-group', canvasElement)
     await waitForPresence('.cove-visualization__filters-section', canvasElement)
@@ -447,7 +463,7 @@ export const USStateFilters: Story = {
         alabama: stateTooltip(canvasElement, 'Alabama'),
         alaska: stateTooltip(canvasElement, 'Alaska')
       }),
-      async () => userEvent.selectOptions(filter, 'Work'),
+      () => interact('Filter state values to Work', filter, () => userEvent.selectOptions(filter, 'Work')),
       (before, after) =>
         before.active === 'Vehicle' &&
         before.alabama.includes('>130<') &&
@@ -460,10 +476,11 @@ export const USStateFilters: Story = {
 }
 
 export const WorldFilters: Story = {
-  name: 'World Filters',
+  name: 'World',
   args: { isEditor: true, config: worldFilterConfig },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
+    const interact = createPacedStoryAction(step)
     await waitForEditor(canvas)
     await waitForPresence('path[data-country-code="FRA"]', canvasElement)
     await waitForPresence('.cove-visualization__filters-section', canvasElement)
@@ -476,7 +493,7 @@ export const WorldFilters: Story = {
         france: countryTooltip(canvasElement, 'FRA'),
         germany: countryTooltip(canvasElement, 'DEU')
       }),
-      async () => userEvent.selectOptions(filter, 'Germany'),
+      () => interact('Filter the world map to Germany', filter, () => userEvent.selectOptions(filter, 'Germany')),
       (before, after) =>
         before.active === 'France' &&
         before.france.includes('Sample Data: 75.2%') &&
@@ -489,10 +506,11 @@ export const WorldFilters: Story = {
 }
 
 export const CountyFilters: Story = {
-  name: 'County Filters',
+  name: 'County',
   args: { isEditor: true, config: countyFilterConfig },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
+    const interact = createPacedStoryAction(step)
     await waitForEditor(canvas)
     const mapCanvas = (await waitForPresence(
       'canvas.county-map-canvas:not(.d-none)',
@@ -514,7 +532,8 @@ export const CountyFilters: Story = {
           fresno: rows.find(row => row.includes('Fresno')) || ''
         }
       },
-      async () => userEvent.selectOptions(filter, 'Private'),
+      () =>
+        interact('Filter county values to Private coverage', filter, () => userEvent.selectOptions(filter, 'Private')),
       (before, after) =>
         before.active === 'Medicaid' &&
         before.sanFrancisco.includes('82.5') &&
@@ -525,7 +544,10 @@ export const CountyFilters: Story = {
         after.fresno.includes('68.3')
     )
 
-    await openAccordion(canvas, 'Filters')
+    const filters = canvas.getByRole('button', { name: 'Filters', exact: true })
+    if (filters.getAttribute('aria-expanded') !== 'true') {
+      await interact('Open the Filters panel', filters, () => userEvent.click(filters))
+    }
     const showStateDropdown = canvas.getByLabelText('Show State Dropdown')
     await performAndAssert(
       'County state dropdown appears in the runtime map',
@@ -535,17 +557,18 @@ export const CountyFilters: Story = {
           ? Boolean(within(runtimeFilters).queryByRole('combobox', { name: /Select Location/ }))
           : false
       },
-      async () => userEvent.click(showStateDropdown),
+      () => interact('Show the state dropdown on the map', showStateDropdown, () => userEvent.click(showStateDropdown)),
       (before, after) => !before && after
     )
   }
 }
 
 export const GeocodeFilters: Story = {
-  name: 'Geocode Filters',
+  name: 'Geocode',
   args: { isEditor: true, config: geocodeFilterConfig },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
+    const interact = createPacedStoryAction(step)
     await waitForEditor(canvas)
     const mapCanvas = (await waitForPresence(
       'canvas.county-map-canvas:not(.d-none)',
@@ -557,7 +580,7 @@ export const GeocodeFilters: Story = {
     await performAndAssert(
       'Geocode filter redraws the active marker',
       () => ({ active: filter.value, signature: canvasSignature(mapCanvas) }),
-      async () => userEvent.selectOptions(filter, 'Albuquerque'),
+      () => interact('Filter map markers to Albuquerque', filter, () => userEvent.selectOptions(filter, 'Albuquerque')),
       (before, after) =>
         before.active === 'Boston' && after.active === 'Albuquerque' && before.signature !== after.signature
     )

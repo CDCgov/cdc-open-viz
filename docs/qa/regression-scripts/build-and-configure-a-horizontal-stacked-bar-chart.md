@@ -11,7 +11,7 @@ output, and table data remain synchronized.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Horizontal Bar`
+- Storybook area: `Regression Tests/Chart/Horizontal Bar`
 
 ## Test Data
 
@@ -29,7 +29,7 @@ adjacency, and equal stack endpoints observable without relying on DOM order.
 
 ## Preconditions
 
-- Start the single `HBAR001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete the entire workflow in one continuing editor session.
 
@@ -52,7 +52,7 @@ adjacency, and equal stack endpoints observable without relying on DOM order.
 
 ## Final Acceptance Criteria
 
-- The direct stacked-horizontal chooser, exact import, Data Designer, and required-field navigation complete in one editor session.
+- The direct stacked-horizontal chooser, exact import, Data Designer, and required-field setup complete in one editor session.
 - Six tooltip-identified segments form three finite horizontal stacks with proportional widths, adjacency, and equal 100-total endpoints.
 - On-bar values, numeric-axis visibility/max, and Bar Space produce specific rendered changes without losing stack semantics.
 - Tooltip, legend, and data-table output retain exact source identities and values.
@@ -72,4 +72,7 @@ adjacency, and equal stack endpoints observable without relying on DOM order.
 - Regular-horizontal transitions and rounded styles remain covered by BAR-001; series lifecycle and ranking remain covered by BAR-002.
 - Negative stacks, Bar Race, lollipop, patterns, confidence intervals, filters, and exhaustive shared panels are outside this regression.
 - No production-code change is authorized by this script.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/HBAR-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

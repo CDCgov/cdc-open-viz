@@ -2,80 +2,43 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
-  performAndAssert,
-  waitForAbsence,
-  waitForEditor,
-  waitForOptionsToPopulate,
-  waitForPresence
+  createPacedStoryAction,
+  openEditorAccordion,
+  performAndAssert
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
+import { addVisualizationFilter, openFilterStoryPanel } from './regressionFilters'
 
 // Source regression: docs/qa/regression-scripts/area-chart-categorical-y-axis-and-ordered-filtering.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Area Chart',
+  title: 'Regression Tests/Shared/Filters/Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
-const CSV = `Quarter,Region,Cases
-Q1,East,12
-Q2,West,15
-Q3,East,18
-Q4,West,22`
+const data = [
+  { Quarter: 'Q1', Region: 'East', Cases: '12' },
+  { Quarter: 'Q2', Region: 'West', Cases: '15' },
+  { Quarter: 'Q3', Region: 'East', Cases: '18' },
+  { Quarter: 'Q4', Region: 'West', Cases: '22' }
+]
+
+const areaConfig = createNewChartConfig({
+  type: 'chart',
+  visualizationType: 'Area Chart',
+  data,
+  dataDescription: { horizontal: false, series: false },
+  series: [{ dataKey: 'Cases', name: 'Cases', type: 'Area Chart', axis: 'Left', tooltip: true }]
+})
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
-const getRequiredAlerts = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
-
-const requiredAlertText = (root: HTMLElement) =>
-  getRequiredAlerts(root)
-    .map(alert => normalize(alert.textContent))
-    .join('|')
-
-const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: string; field: string }>) => {
-  const alerts = getRequiredAlerts(root)
-  expect(alerts).toHaveLength(expected.length)
-  expected.forEach(({ section, field }) => {
-    const alert = alerts.find(candidate => candidate.textContent?.includes(`Missing field: ${field}.`))
-    expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
-    expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
-  })
-}
-
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
 
 const areaGeometry = (root: HTMLElement) => {
   const paths = Array.from(root.querySelectorAll<SVGPathElement>('g.area-chart > path'))
@@ -129,9 +92,6 @@ const inputForVisibleLabel = (row: HTMLElement, label: string) => {
   return input!
 }
 
-const filterRows = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-rfd-draggable-id^="filter-"]'))
-
 const filterOrderValues = (filterRow: HTMLElement) =>
   Array.from(filterRow.querySelectorAll<HTMLElement>('[data-rfd-draggable-id^="draggableFilter-"]')).map(item =>
     normalize(item.textContent)
@@ -167,10 +127,13 @@ const moveFilterValueWithKeyboard = async (
 
 export const AREA002: Story = {
   name: 'AREA-002 — Categorical Y axis and ordered filtering',
-  args: { config: {} },
-  play: async ({ canvasElement }) => {
+  args: {
+    config: { ...areaConfig, formattedData: data, xAxis: { ...areaConfig.xAxis, dataKey: 'Quarter' } }
+  },
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const interact = createPacedStoryAction(step)
     const unhandledRejections: unknown[] = []
     const windowErrors: unknown[] = []
     const onRejection = (event: PromiseRejectionEvent) => unhandledRejections.push(event.reason)
@@ -180,67 +143,10 @@ export const AREA002: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Area Chart' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'area-chart-categorical-axis.csv', { type: 'text/csv' }))
-
-      await waitFor(() => {
-        expect(canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
-        for (const heading of ['Quarter', 'Region', 'Cases']) {
-          expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-        }
-        const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-        expect(
-          previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-        ).toEqual([
-          ['Q1', 'East', '12'],
-          ['Q2', 'West', '15'],
-          ['Q3', 'East', '18'],
-          ['Q4', 'West', '22']
-        ])
-      })
-
-      await user.click(canvas.getByRole('button', { name: /^Vertical/ }))
-      await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
-      await waitForEditor(canvas)
-      await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
-      expectRequiredFields(canvasElement, [
-        { section: 'Data Series', field: 'Add Data Series' },
-        { section: 'Date/Category Axis', field: 'Data Key' }
-      ])
-      expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-      const dataSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(dataSeries)
-      await performAndAssert(
-        'Cases leaves only Data Key missing',
-        () => ({ alerts: requiredAlertText(canvasElement), geometry: areaGeometry(canvasElement) }),
-        () => user.selectOptions(dataSeries, 'Cases'),
-        (before, after) =>
-          before.alerts.includes('Add Data Series') &&
-          before.alerts.includes('Data Key') &&
-          !after.alerts.includes('Add Data Series') &&
-          after.alerts.includes('Data Key') &&
-          after.geometry.count === 0
-      )
-
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
-      const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(dataKey)
-      await performAndAssert(
-        'Quarter renders one valid Area path',
-        () => ({ alerts: getRequiredAlerts(canvasElement).length, geometry: areaGeometry(canvasElement) }),
-        () => user.selectOptions(dataKey, 'Quarter'),
-        (before, after) => before.alerts === 1 && after.alerts === 0 && isValidAreaGeometry(after.geometry)
-      )
-      await waitForAbsence('.chart-required-fields-alerts', canvasElement)
       await assertVisualizationRendered(canvasElement)
+      await waitFor(() => expect(isValidAreaGeometry(areaGeometry(canvasElement))).toBe(true))
 
-      await openSection(canvas, canvasElement, 'Left Value Axis')
+      await openEditorAccordion(canvasElement, 'Left Value Axis', interact)
       const axisType = canvas.getByLabelText(/^Axis Type/) as HTMLSelectElement
       await performAndAssert(
         'Categorical Axis Type replaces numeric Y ticks',
@@ -254,9 +160,9 @@ export const AREA002: Story = {
       )
 
       await user.click(canvas.getByRole('button', { name: 'Add Axis Category' }))
-      await openSection(canvas, canvasElement, 'Left Value Axis')
+      await openEditorAccordion(canvasElement, 'Left Value Axis')
       await user.click(canvas.getByRole('button', { name: 'Add Axis Category' }))
-      await openSection(canvas, canvasElement, 'Left Value Axis')
+      await openEditorAccordion(canvasElement, 'Left Value Axis')
       await waitFor(() => expect(axisCategoryRows(canvasElement)).toHaveLength(2))
       const categories = axisCategoryRows(canvasElement)
       const firstHeight = inputForVisibleLabel(categories[0], 'Category Height')
@@ -281,24 +187,23 @@ export const AREA002: Story = {
         expect(isValidAreaGeometry(areaGeometry(canvasElement))).toBe(true)
       })
 
-      await openSection(canvas, canvasElement, 'Filters')
-      await user.click(canvas.getByRole('button', { name: /^Add Filter/ }))
-      await waitFor(() => expect(filterRows(canvasElement)).toHaveLength(1))
-      const filterRow = filterRows(canvasElement)[0]
-      const filterColumn = within(filterRow).getByRole('combobox', { name: /^Filter$/ }) as HTMLSelectElement
-      await waitForOptionsToPopulate(filterColumn)
-      await user.selectOptions(filterColumn, 'Region')
+      await openFilterStoryPanel(canvas, user, interact, 'Filters')
+      const { row: filterRow, column: filterColumn } = await addVisualizationFilter(canvas, user, interact)
+      await interact('Choose the Region column', filterColumn, () => user.selectOptions(filterColumn, 'Region'))
       const labelInput = within(filterRow).getByLabelText('Label')
-      await user.type(labelInput, 'Region')
+      await interact('Label the filter Region', labelInput, () => user.type(labelInput, 'Region'))
       const filterOrder = within(filterRow).getByLabelText('Filter Order')
-      await user.selectOptions(filterOrder, 'cust')
+      await interact('Choose a custom region order', filterOrder, () => user.selectOptions(filterOrder, 'cust'))
       await waitFor(() => expect(filterOrderValues(filterRow)).toEqual(['East', 'West']))
 
       const eastPath = areaGeometry(canvasElement).data
       await performAndAssert(
         'Custom filter order moves West before East and activates West',
         () => ({ order: filterOrderValues(filterRow), geometry: areaGeometry(canvasElement) }),
-        () => moveFilterValueWithKeyboard(filterRow, 'West', 'up', user),
+        () =>
+          interact('Move West ahead of East', filterRow, () =>
+            moveFilterValueWithKeyboard(filterRow, 'West', 'up', user)
+          ),
         (before, after) =>
           before.order.join('|') === 'East|West' &&
           after.order.join('|') === 'West|East' &&
@@ -314,13 +219,13 @@ export const AREA002: Story = {
       await performAndAssert(
         'East renders different valid Area geometry',
         () => areaGeometry(canvasElement),
-        () => user.selectOptions(runtimeFilter, 'East'),
+        () => interact('Show the East region', runtimeFilter, () => user.selectOptions(runtimeFilter, 'East')),
         (before, after) => before.data === westPath && isValidAreaGeometry(after) && after.data !== before.data
       )
       await performAndAssert(
         'West restores its valid Area geometry',
         () => areaGeometry(canvasElement),
-        () => user.selectOptions(runtimeFilter, 'West'),
+        () => interact('Show the West region', runtimeFilter, () => user.selectOptions(runtimeFilter, 'West')),
         (before, after) => isValidAreaGeometry(before) && isValidAreaGeometry(after) && after.data === westPath
       )
 

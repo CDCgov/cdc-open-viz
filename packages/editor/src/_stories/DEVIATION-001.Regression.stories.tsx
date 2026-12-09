@@ -2,26 +2,29 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  getEditorAccordionPanel,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-deviation-bar-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Deviation Bar',
+  title: 'Regression Tests/Chart/Deviation Bar',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Category,Score
@@ -36,25 +39,6 @@ const EXPECTED_ROWS = [
 ]
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
 
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
@@ -72,21 +56,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
     expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
     expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
   })
-}
-
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-  await performAndAssert(
-    `${field} guidance opens and focuses ${section}`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
 }
 
 const replaceText = async (user: User, control: HTMLElement, value: string) => {
@@ -201,24 +170,6 @@ const cornerRadii = (bar: SVGForeignObjectElement) => {
   }
 }
 
-const legendState = (root: HTMLElement) => {
-  const container = root.querySelector<HTMLElement>('.legend-container')
-  return {
-    visible: isRendered(container),
-    labels: container && isRendered(container) ? legendLabels(root) : [],
-    visibleItems: container
-      ? Array.from(container.querySelectorAll<HTMLElement>('.legend-item[class*="legend-text--"]')).filter(item =>
-          isRendered(item)
-        ).length
-      : 0
-  }
-}
-
-const dataTableState = (root: HTMLElement) => {
-  const container = root.querySelector<HTMLElement>('.data-table-container')
-  return { visible: isRendered(container) }
-}
-
 const visibleTooltip = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.tooltip')).find(
     tooltip => normalize(tooltip.textContent) && isRendered(tooltip)
@@ -272,57 +223,17 @@ const expectTargetGeometry = (root: HTMLElement) => {
 
 export const DEVIATION001: Story = {
   name: 'DEVIATION-001 — Build and configure a Deviation Bar chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Deviation Bar', orientation: 'horizontal' }),
+      ...prepareRegressionCsv(CSV, 'deviation-bar-regression.csv', false)
+    }
+  },
   parameters: { test: { timeout: 90000 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Deviation Bar' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'deviation-bar-regression.csv', { type: 'text/csv' }))
-
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(3))
-    for (const heading of ['Category', 'Score']) {
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    }
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-    const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-    await performAndAssert(
-      'No becomes the visibly selected multiple-series choice',
-      () => ({
-        no: getComputedStyle(noSeries).backgroundColor,
-        yes: getComputedStyle(yesSeries).backgroundColor,
-        noVisible: isRendered(noSeries),
-        yesVisible: isRendered(yesSeries)
-      }),
-      async () => {
-        await user.click(noSeries)
-        await user.unhover(noSeries)
-      },
-      (before, after) =>
-        before.noVisible &&
-        before.yesVisible &&
-        before.no === before.yes &&
-        after.noVisible &&
-        after.yesVisible &&
-        after.no !== after.yes &&
-        after.no !== before.no &&
-        after.yes === before.yes
-    )
-
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
     await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
@@ -331,10 +242,8 @@ export const DEVIATION001: Story = {
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
     expect(canvasElement).toHaveTextContent('Select exactly one data series for a deviation bar chart.')
-    await assertAlertNavigation(canvasElement, 'Data Series', 'Exactly 1 Data Series', 'data-series', user)
-    await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
 
-    await assertAlertNavigation(canvasElement, 'Data Series', 'Exactly 1 Data Series', 'data-series', user)
+    await openEditorAccordion(canvasElement, 'Data Series')
     const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addSeries)
     await performAndAssert(
@@ -349,7 +258,7 @@ export const DEVIATION001: Story = {
     )
     expectRequiredFields(canvasElement, [{ section: 'Date/Category Axis', field: 'Data Key' }])
 
-    await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
     await user.selectOptions(dataKey, 'Category')
@@ -357,7 +266,7 @@ export const DEVIATION001: Story = {
     await assertVisualizationRendered(canvasElement)
     await waitFor(() => expect(deviationBars(canvasElement)).toHaveLength(3))
 
-    await openSection(canvas, canvasElement, 'Value Axis')
+    await openEditorAccordion(canvasElement, 'Value Axis')
     const deviationPoint = canvas.getByRole('spinbutton', { name: /^Deviation point$/i })
     await performAndAssert(
       'A nonzero target creates below, equal, and above geometry',
@@ -409,7 +318,7 @@ export const DEVIATION001: Story = {
       (before, after) => !before && after
     )
 
-    await openSection(canvas, canvasElement, 'General')
+    await openEditorAccordion(canvasElement, 'General')
     const barStyle = canvas.getByLabelText(/bar style/i) as HTMLSelectElement
     await performAndAssert(
       'Rounded style gives each deviation direction a rounded outer end',
@@ -441,7 +350,7 @@ export const DEVIATION001: Story = {
         after.every(value => value.visible)
     )
 
-    await openSection(canvas, canvasElement, 'Visual')
+    await openEditorAccordion(canvasElement, 'Visual')
     const barSpace = canvas.getByRole('spinbutton', { name: /^Bar Space$/i })
     await performAndAssert(
       'Reducing Bar Space contracts row positions without changing target-relative X geometry',
@@ -467,7 +376,7 @@ export const DEVIATION001: Story = {
     )
     expectTargetGeometry(canvasElement)
 
-    const greenOrange = within(sectionPanel(canvasElement, 'Visual')).getByRole('button', {
+    const greenOrange = within(getEditorAccordionPanel(canvasElement, 'Visual')).getByRole('button', {
       name: 'divergent_green_orange'
     })
     await performAndAssert(
@@ -503,52 +412,6 @@ export const DEVIATION001: Story = {
     })
     await user.unhover(belowBar!)
 
-    await openSection(canvas, canvasElement, 'Legend')
-    expect(legendLabels(canvasElement)).toEqual(['Below Goal', 'Above Goal'])
-    const reverseLabels = canvas.getByRole('checkbox', { name: /^Reverse Labels$/i })
-    await performAndAssert(
-      'Reverse Labels reverses the semantic legend order',
-      () => legendLabels(canvasElement),
-      () => user.click(reverseLabels),
-      (before, after) => before.join('|') === 'Below Goal|Above Goal' && after.join('|') === 'Above Goal|Below Goal'
-    )
-    const hideLegend = canvas
-      .getAllByRole('checkbox', { name: /^Hide Legend/i })
-      .find(control => control.getAttribute('name') === 'hide')
-    expect(hideLegend, 'Expected Hide Legend checkbox').toBeTruthy()
-    await performAndAssert(
-      'Hide Legend makes the rendered legend non-visible',
-      () => legendState(canvasElement),
-      () => user.click(hideLegend!),
-      (before, after) => before.visible && before.visibleItems === 2 && !after.visible && after.visibleItems === 0
-    )
-    await performAndAssert(
-      'Showing the legend restores visible reversed Goal labels',
-      () => legendState(canvasElement),
-      () => user.click(hideLegend!),
-      (before, after) =>
-        !before.visible &&
-        after.visible &&
-        after.visibleItems === 2 &&
-        after.labels.join('|') === 'Above Goal|Below Goal'
-    )
-
-    await openSection(canvas, canvasElement, 'Data Table')
-    const showDataTable = canvas.getByRole('checkbox', { name: /^Show Data Table/i })
-    expect(canvasElement.querySelector('.data-table-container')).toBeVisible()
-    await performAndAssert(
-      'Hiding the data table makes its supporting output non-visible',
-      () => dataTableState(canvasElement),
-      () => user.click(showDataTable),
-      (before, after) => before.visible && !after.visible
-    )
-    const restoreDataTable = canvas.getByRole('checkbox', { name: /^Show Data Table/i })
-    await performAndAssert(
-      'Showing the data table restores visible supporting output',
-      () => dataTableState(canvasElement),
-      () => user.click(restoreDataTable),
-      (before, after) => !before.visible && after.visible
-    )
     const dataTableContainer = canvasElement.querySelector<HTMLElement>('.data-table-container')
     expect(dataTableContainer).toBeVisible()
     await user.click(within(dataTableContainer!).getByRole('button', { name: /Data Table/ }))

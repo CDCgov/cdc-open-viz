@@ -2,26 +2,29 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  getEditorAccordionPanel,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-horizontal-stacked-bar-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Horizontal Bar',
+  title: 'Regression Tests/Chart/Horizontal Bar',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Region,Cases,Hospitalizations
@@ -44,25 +47,6 @@ const POINTS = EXPECTED_ROWS.flatMap(([category, cases, hospitalizations]) => [
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
 const approximatelyEqual = (left: number, right: number, tolerance = 0.5) => Math.abs(left - right) < tolerance
 
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
-const sectionPanel = (root: HTMLElement, name: string) => {
-  const panel = accordionButton(root, name)
-    ?.closest<HTMLElement>('[data-accordion-component="AccordionItem"]')
-    ?.querySelector<HTMLElement>('[data-accordion-component="AccordionItemPanel"]')
-  expect(panel, `Missing open panel for ${name}`).toBeTruthy()
-  return panel!
-}
-
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
 
@@ -79,21 +63,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
     expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
     expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
   })
-}
-
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-  await performAndAssert(
-    `${field} guidance opens and focuses ${section}`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
 }
 
 const replaceText = async (user: User, control: HTMLElement, value: string) => {
@@ -305,47 +274,22 @@ const numericAxisLabels = (labels: string[]) => labels.map(label => Number(label
 
 export const HBAR001: Story = {
   name: 'HBAR-001 — Build and configure a Horizontal Stacked Bar Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...createNewChartConfig({
+        type: 'chart',
+        visualizationType: 'Bar',
+        orientation: 'horizontal',
+        visualizationSubType: 'stacked'
+      }),
+      ...prepareRegressionCsv(CSV, 'horizontal-stacked-bar-regression.csv', true)
+    }
+  },
   parameters: { test: { timeout: 120000 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Horizontal Bar (Stacked)' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'horizontal-stacked-bar-regression.csv', { type: 'text/csv' }))
-
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
-    await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(3))
-    HEADINGS.forEach(heading =>
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    )
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-    await user.click(vertical)
-    expect(vertical).toHaveClass('active')
-    const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-    const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-    await performAndAssert(
-      'Yes becomes the visibly selected multiple-series choice',
-      () => ({ yes: getComputedStyle(yesSeries).backgroundColor, no: getComputedStyle(noSeries).backgroundColor }),
-      async () => {
-        await user.click(yesSeries)
-        await user.unhover(yesSeries)
-      },
-      (before, after) => before.yes === before.no && after.yes !== after.no && after.yes !== before.yes
-    )
-    const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-    await user.click(singleRow)
-    expect(singleRow).toHaveClass('active')
-
-    await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
     await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
     expectRequiredFields(canvasElement, [
@@ -353,10 +297,8 @@ export const HBAR001: Story = {
       { section: 'Date/Category Axis', field: 'Data Key' }
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
-    await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
-    await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
 
-    await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+    await openEditorAccordion(canvasElement, 'Data Series')
     const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(addSeries)
     await performAndAssert(
@@ -370,7 +312,7 @@ export const HBAR001: Story = {
         after.includes('Data Key')
     )
 
-    await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+    await openEditorAccordion(canvasElement, 'Date/Category Axis')
     const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
     await waitForOptionsToPopulate(dataKey)
     await user.selectOptions(dataKey, 'Region')
@@ -378,25 +320,25 @@ export const HBAR001: Story = {
     await assertVisualizationRendered(canvasElement)
     await waitFor(() => expect(segmentPaths(canvasElement)).toHaveLength(3))
 
-    await openSection(canvas, canvasElement, 'Data Series')
+    await openEditorAccordion(canvasElement, 'Data Series')
     await user.selectOptions(canvas.getByRole('combobox', { name: /^Add Data Series/ }), 'Hospitalizations')
     await waitFor(() => expect(segmentPaths(canvasElement)).toHaveLength(6))
     await waitFor(() => expect(hasValidStacks(stackState(canvasElement))).toBe(true))
     expect(legendLabels(canvasElement)).toEqual(['Cases', 'Hospitalizations'])
     expect(categoryRowsAlign(canvasElement)).toBe(true)
 
-    await openSection(canvas, canvasElement, 'General')
+    await openEditorAccordion(canvasElement, 'General')
     expect(
-      within(sectionPanel(canvasElement, 'General')).getByRole('combobox', { name: /^Chart Subtype/ })
+      within(getEditorAccordionPanel(canvasElement, 'General')).getByRole('combobox', { name: /^Chart Subtype/ })
     ).toHaveValue('stacked')
-    expect(within(sectionPanel(canvasElement, 'General')).getByRole('combobox', { name: /^Orientation/ })).toHaveValue(
-      'horizontal'
-    )
+    expect(
+      within(getEditorAccordionPanel(canvasElement, 'General')).getByRole('combobox', { name: /^Orientation/ })
+    ).toHaveValue('horizontal')
     expect(bottomAxisState(canvasElement).lines).toBe(0)
     expect(bottomAxisState(canvasElement).ticks).toBe(0)
     expect(exactAxisLabels(canvasElement)).toEqual(EXPECTED_ROWS.map(row => row[0]))
 
-    const displayNumbers = within(sectionPanel(canvasElement, 'General')).getByRole('checkbox', {
+    const displayNumbers = within(getEditorAccordionPanel(canvasElement, 'General')).getByRole('checkbox', {
       name: /^Display Numbers on Bar/
     })
     await performAndAssert(
@@ -422,8 +364,7 @@ export const HBAR001: Story = {
       (before, after) => before.every(value => value.visible) && after.every(value => !value.visible)
     )
 
-    await openSection(canvas, canvasElement, 'Value Axis')
-    const valuePanel = within(sectionPanel(canvasElement, 'Value Axis'))
+    const valuePanel = within(await openEditorAccordion(canvasElement, 'Value Axis'))
     const hideAxis = valuePanel.getByRole('checkbox', { name: /^Hide Axis$/ })
     const hideTicks = valuePanel.getByRole('checkbox', { name: /^Hide Ticks$/ })
     await performAndAssert(
@@ -464,8 +405,9 @@ export const HBAR001: Story = {
       }
     )
 
-    await openSection(canvas, canvasElement, 'Visual')
-    const barSpace = within(sectionPanel(canvasElement, 'Visual')).getByRole('spinbutton', { name: /^Bar Space$/ })
+    const barSpace = within(await openEditorAccordion(canvasElement, 'Visual')).getByRole('spinbutton', {
+      name: /^Bar Space$/
+    })
     expect(barSpace).toHaveValue(15)
     await performAndAssert(
       'Bar Space 5 contracts uniform gaps without changing segment X geometry',

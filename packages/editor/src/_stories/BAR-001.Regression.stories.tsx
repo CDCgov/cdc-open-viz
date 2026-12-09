@@ -2,27 +2,28 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
-  performAndAssert,
+  openEditorAccordion,
+  createSteppedAssertion,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-multi-series-bar-chart.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Bar Chart',
+  title: 'Regression Tests/Chart/Bar Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
-type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Quarter,Cases,Hospitalizations
 Q1,120,80
@@ -31,17 +32,6 @@ Q3,150,95
 Q4,220,140`
 
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
 
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
@@ -59,22 +49,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
     expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
     expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
   })
-}
-
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
 }
 
 const chartBody = (root: HTMLElement) => {
@@ -184,13 +158,22 @@ const hasFullRounding = (bar: ReturnType<typeof pathGeometry>[number]) =>
   bar.quadraticYValues.some(value => approximatelyEqual(value, bar.y)) &&
   bar.quadraticYValues.some(value => approximatelyEqual(value, bar.y + bar.height))
 
+const chartConfig = createNewChartConfig({ type: 'chart', visualizationType: 'Bar', orientation: 'vertical' })
+
 export const BAR001: Story = {
   name: 'BAR-001 — Build and configure a multi-series Bar Chart',
-  args: { config: {} },
+  args: {
+    config: {
+      ...chartConfig,
+      xAxis: { ...chartConfig.xAxis, maxTickRotation: 45 },
+      ...prepareRegressionCsv(CSV, 'multi-series-bar-chart.csv', true)
+    }
+  },
   parameters: { test: { timeout: 30000 } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
+    const check = createSteppedAssertion(step)
     const originalConsoleError = console.error
     const consoleErrors: string[] = []
     const unhandledRejections: unknown[] = []
@@ -207,48 +190,7 @@ export const BAR001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Bar' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'multi-series-bar-chart.csv', { type: 'text/csv' }))
-
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
-      await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
-      for (const heading of ['Quarter', 'Cases', 'Hospitalizations']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-      expect(
-        previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-      ).toEqual([
-        ['Q1', '120', '80'],
-        ['Q2', '180', '110'],
-        ['Q3', '150', '95'],
-        ['Q4', '220', '140']
-      ])
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-      await performAndAssert(
-        'Yes is the active multiple-series selection',
-        () => ({ yes: yesSeries.style.backgroundColor, no: noSeries.style.backgroundColor }),
-        () => user.click(yesSeries),
-        (_before, after) => after.yes === 'rgb(1, 93, 170)' && after.no === 'rgb(0, 52, 93)'
-      )
-      const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-      const multipleRows = canvas.getByRole('button', { name: /^Multiple Rows/ })
-      await performAndAssert(
-        'Single Row is the active multi-series layout',
-        () => ({ single: singleRow.className, multiple: multipleRows.className }),
-        () => user.click(singleRow),
-        (_before, after) => after.single.includes('active') && !after.multiple.includes('active')
-      )
-
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
+      await mount()
       await waitForEditor(canvas)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
@@ -257,11 +199,11 @@ export const BAR001: Story = {
       ])
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+      await openEditorAccordion(canvasElement, 'Data Series')
       const firstSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(firstSeries)
-      await performAndAssert(
-        'Adding Cases leaves only Data Key missing',
+      await check(
+        'Add Cases and verify that only the data key is missing',
         () => ({
           alerts: requiredAlertText(canvasElement),
           chart: canvasElement.querySelector('.cove-visualization__body')
@@ -275,11 +217,11 @@ export const BAR001: Story = {
           after.chart === null
       )
 
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
-      await performAndAssert(
-        'Quarter resolves requirements and renders four valid grouped bars',
+      await check(
+        'Select Quarter and verify that four grouped bars render',
         () => ({
           alerts: getRequiredAlerts(canvasElement).length,
           groups: canvasElement.querySelectorAll('g[class*="bar-group-"]').length
@@ -290,11 +232,11 @@ export const BAR001: Story = {
       await waitForAbsence('.chart-required-fields-alerts', canvasElement)
       await assertVisualizationRendered(canvasElement)
 
-      await openSection(canvas, canvasElement, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       const secondSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(secondSeries)
-      await performAndAssert(
-        'Hospitalizations renders two named series and eight meaningful grouped bars',
+      await check(
+        'Add Hospitalizations and verify that both series appear in the chart and legend',
         () => ({ state: regularState(canvasElement), labels: legendLabels(canvasElement) }),
         () => user.selectOptions(secondSeries, 'Hospitalizations'),
         (before, after) =>
@@ -309,13 +251,13 @@ export const BAR001: Story = {
       expect(legendItems(canvasElement)).toHaveLength(2)
       for (const item of legendItems(canvasElement)) expect(item).toBeVisible()
 
-      await openSection(canvas, canvasElement, 'General')
+      await openEditorAccordion(canvasElement, 'General')
       const subtype = canvas.getByLabelText('Chart Subtype') as HTMLSelectElement
       expect(Array.from(subtype.options, option => option.value)).toEqual(
         expect.arrayContaining(['regular', 'stacked'])
       )
-      await performAndAssert(
-        'Stacked replaces grouped structure while retaining eight bars',
+      await check(
+        'Switch to Stacked and verify that all eight bars are retained',
         () => ({ regular: regularState(canvasElement), stacked: stackedState(canvasElement) }),
         () => user.selectOptions(subtype, 'stacked'),
         (before, after) =>
@@ -327,8 +269,8 @@ export const BAR001: Story = {
           validGeometry(after.stacked.geometry) &&
           hasSpatialStacks(after.stacked.geometry)
       )
-      await performAndAssert(
-        'Standard restores grouped structure while retaining eight bars',
+      await check(
+        'Switch to Standard and verify that the grouped layout returns',
         () => ({ regular: regularState(canvasElement), stacked: stackedState(canvasElement) }),
         () => user.selectOptions(subtype, 'regular'),
         (before, after) =>
@@ -341,7 +283,7 @@ export const BAR001: Story = {
 
       const orientation = canvas.getByLabelText('Orientation') as HTMLSelectElement
       expect(Array.from(orientation.options, option => option.value)).toEqual(['vertical', 'horizontal'])
-      await performAndAssert(
+      await check(
         'Horizontal changes bar and axis structure',
         () => regularState(canvasElement),
         () => user.selectOptions(orientation, 'horizontal'),
@@ -355,7 +297,7 @@ export const BAR001: Story = {
           after.bottomAxisTicks === 0 &&
           after.leftAxisLines > 0
       )
-      await performAndAssert(
+      await check(
         'Vertical restores bar and axis structure',
         () => regularState(canvasElement),
         () => user.selectOptions(orientation, 'vertical'),
@@ -372,7 +314,7 @@ export const BAR001: Story = {
 
       const barStyle = canvas.getByLabelText(/bar style/i) as HTMLSelectElement
       expect(Array.from(barStyle.options, option => option.value)).toEqual(expect.arrayContaining(['flat', 'rounded']))
-      await performAndAssert(
+      await check(
         'Rounded replaces Flat rectangles with curved paths',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(barStyle, 'rounded'),
@@ -386,7 +328,7 @@ export const BAR001: Story = {
 
       const tipRounding = canvas.getByLabelText(/tip rounding/i) as HTMLSelectElement
       const standardTop = geometryData(regularState(canvasElement).geometry)
-      await performAndAssert(
+      await check(
         'Full rounds both ends of every regular Bar',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(tipRounding, 'full'),
@@ -396,7 +338,7 @@ export const BAR001: Story = {
           after.every(hasFullRounding) &&
           geometryData(after).join('|') !== geometryData(before).join('|')
       )
-      await performAndAssert(
+      await check(
         'Top restores positive-end-only rounding',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(tipRounding, 'top'),
@@ -407,7 +349,7 @@ export const BAR001: Story = {
       )
 
       const roundingStyle = canvas.getByLabelText(/rounding style/i) as HTMLSelectElement
-      await performAndAssert(
+      await check(
         'Shallow produces distinct valid rounded geometry',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(roundingStyle, 'shallow'),
@@ -417,7 +359,7 @@ export const BAR001: Story = {
           geometryData(after).join('|') !== geometryData(before).join('|')
       )
       const shallow = geometryData(regularState(canvasElement).geometry)
-      await performAndAssert(
+      await check(
         'Finger produces distinct valid rounded geometry',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(roundingStyle, 'finger'),
@@ -427,7 +369,7 @@ export const BAR001: Story = {
           geometryData(after).join('|') !== shallow.join('|') &&
           geometryData(after).join('|') !== standardTop.join('|')
       )
-      await performAndAssert(
+      await check(
         'Standard restores the original rounded geometry',
         () => regularState(canvasElement).geometry,
         () => user.selectOptions(roundingStyle, 'standard'),
