@@ -1,6 +1,7 @@
 import cloneDeep from 'lodash/cloneDeep'
 import type { AnyVisualization } from '@cdc/core/types/Visualization'
 import { createCoveId } from '@cdc/core/helpers/createCoveId'
+import { markConfigTracking } from '@cdc/core/helpers/markConfigTracking'
 import type { MultiDashboardConfig } from '../types/MultiDashboard'
 import type { ConfigRow, DashboardCondition } from '../types/ConfigRow'
 import type { Dashboard } from '../types/Dashboard'
@@ -189,16 +190,20 @@ export const cloneDashboardWidget = (
     })
   }
 
-  return {
-    ...config,
-    dashboard: {
-      ...config.dashboard,
-      ...(sharedFilters ? { sharedFilters } : {})
+  return markConfigTracking(
+    {
+      ...config,
+      dashboard: {
+        ...config.dashboard,
+        ...(sharedFilters ? { sharedFilters } : {})
+      },
+      rows: nextRows,
+      visualizations: {
+        ...config.visualizations,
+        [clonedWidgetKey]: clonedVisualization
+      }
     },
-    rows: nextRows,
-    visualizations: {
-      ...config.visualizations,
-      [clonedWidgetKey]: clonedVisualization
-    }
-  }
+    'dashboardComponentPasted',
+    true
+  )
 }

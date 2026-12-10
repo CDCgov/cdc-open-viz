@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DataTransform } from '@cdc/core/helpers/DataTransform'
+import { stripConfig } from '@cdc/dashboard/src/helpers/formatConfigBeforeSave'
 
 import {
   applyColumnMapping,
@@ -664,19 +665,22 @@ describe('column remapping', () => {
     ])
   })
 
-  it('commits a pending dashboard label together with remapped replacement data', () => {
+  it.each(['file', 'url'])('commits dashboard remapping and tracking together for a replacement %s', fileSourceType => {
     const config = {
       type: 'dashboard',
+      tracking: { modernizationDiscarded: true, existingMarker: true },
       datasets: {
         primary: {
           label: 'Original dataset',
           data: [{ oldColumn: 1 }],
-          dataFileName: 'original.json'
+          dataFileName: 'original.json',
+          dataFileSourceType: 'file'
         }
       },
       visualizations: {
         chart: { dataKey: 'primary', xAxis: { dataKey: 'oldColumn' } }
-      }
+      },
+      multiDashboards: [{ visualizations: { chart: { dataKey: 'primary', xAxis: { dataKey: 'oldColumn' } } } }]
     } as any
     const pending = createColumnRemapPlan({
       config,
@@ -684,7 +688,7 @@ describe('column remapping', () => {
       newData: [{ newColumn: 2 }],
       dataMetadata: {},
       fileSource: 'replacement.json',
-      fileSourceType: 'file',
+      fileSourceType,
       fileSize: 100,
       mimeType: 'application/json',
       datasetKey: 'primary',
@@ -692,12 +696,25 @@ describe('column remapping', () => {
     })
 
     expect(pending).toBeDefined()
+    expect(pending!.originalConfig.tracking).toEqual({ modernizationDiscarded: true, existingMarker: true })
     const ready = evaluateRemapMappings(pending!, { oldColumn: 'newColumn' }, {})
+    expect(ready.workingConfig.tracking).toEqual(config.tracking)
     const result = buildReplacementConfig(ready, false)
 
     expect(result.datasets.primary.label).toBe('Renamed dataset')
     expect(result.datasets.primary.data).toEqual([{ newColumn: 2 }])
     expect(result.visualizations.chart.xAxis.dataKey).toBe('newColumn')
+    expect(result.multiDashboards[0].visualizations.chart.xAxis.dataKey).toBe('newColumn')
+    expect(result.tracking).toEqual({
+      modernizationDiscarded: true,
+      existingMarker: true,
+      columnRemappingApplied: true,
+      ...(fileSourceType === 'url' ? { fileToUrlConverted: true } : {})
+    })
+    expect(result.multiDashboards[0].tracking).toBeUndefined()
+    const reloaded = JSON.parse(JSON.stringify(stripConfig(result)))
+    expect(stripConfig({ ...reloaded, title: 'Later edit' }).tracking).toEqual(result.tracking)
+    expect(config.tracking).toEqual({ modernizationDiscarded: true, existingMarker: true })
   })
 
   it('clears selected dashboard payload caches across root and tabs and discards runtime state', () => {

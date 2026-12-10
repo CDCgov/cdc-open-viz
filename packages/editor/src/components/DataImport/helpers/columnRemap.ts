@@ -1,5 +1,7 @@
 import { DataTransform } from '@cdc/core/helpers/DataTransform'
 import { type Visualization } from '@cdc/core/types/Visualization'
+import { markConfigTracking } from '@cdc/core/helpers/markConfigTracking'
+import { markFileToUrlConversion } from '@cdc/core/helpers/markFileToUrlConversion'
 
 type ColumnSchemaDiff = {
   oldColumns: string[]
@@ -779,6 +781,13 @@ export const buildReplacementConfig = (pending: PendingDataReplacement, keepURL:
     else delete nextConfig.dataUrl
   }
 
+  const previousSource = pending.datasetKey
+    ? pending.originalConfig.datasets?.[pending.datasetKey]
+    : pending.originalConfig
+  nextConfig = markFileToUrlConversion(nextConfig, previousSource, { dataFileSourceType: pending.fileSourceType })
+  if (pending.replacementCount > 0) {
+    nextConfig = markConfigTracking(nextConfig, 'columnRemappingApplied', true)
+  }
   return nextConfig
 }
 
