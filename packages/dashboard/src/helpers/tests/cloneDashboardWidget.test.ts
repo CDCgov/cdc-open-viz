@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cloneDashboardWidget, CopiedDashboardWidget } from '../cloneDashboardWidget'
+import { cloneDashboardWidget, createCopiedDashboardWidget, CopiedDashboardWidget } from '../cloneDashboardWidget'
 
 const makeConfig = () =>
   ({
@@ -78,6 +78,30 @@ describe('cloneDashboardWidget', () => {
     vi.restoreAllMocks()
   })
 
+  it('does not record adoption when copying without pasting', () => {
+    const config = makeConfig()
+    createCopiedDashboardWidget(config, 'source-widget', 'Source')
+    expect(config.tracking).toBeUndefined()
+  })
+
+  it.each([
+    { rowIdx: 9, colIdx: 0 },
+    { rowIdx: 0, colIdx: 0 },
+    { rowIdx: 0, colIdx: 2, entryIdx: 0 }
+  ])('does not record adoption for an unavailable paste target: %j', target => {
+    const config = makeConfig()
+    const result = cloneDashboardWidget(config, copyWidget(config), target)
+    expect(result).toBe(config)
+    expect(result.tracking).toBeUndefined()
+  })
+
+  it('does not record adoption when the copied visualization is missing', () => {
+    const config = makeConfig()
+    const copied = { ...copyWidget(config), visualization: undefined }
+    expect(cloneDashboardWidget(config, copied, { rowIdx: 0, colIdx: 1 })).toBe(config)
+    expect(config.tracking).toBeUndefined()
+  })
+
   it('clones a simple component into an empty simple column with a fresh key and uid', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.123456789)
     const config = makeConfig()
@@ -86,6 +110,8 @@ describe('cloneDashboardWidget', () => {
     const result = cloneDashboardWidget(config, copyWidget(config), { rowIdx: 0, colIdx: 1 })
     const clonedWidgetKey = result.rows[0].columns[1].widget
 
+    expect(result.tracking?.dashboardComponentPasted).toBe(true)
+    expect(config.tracking).toBeUndefined()
     expect(clonedWidgetKey).toBeTruthy()
     expect(clonedWidgetKey).toMatch(/^markup-include-[a-z0-9]{8}$/)
     expect(clonedWidgetKey).not.toContain('copy')
@@ -184,6 +210,9 @@ describe('cloneDashboardWidget', () => {
     expect(clonedWidgetKey).toBeTruthy()
     expect(result.visualizations[clonedWidgetKey].contentEditor.title).toBe('Source')
     expect(result.dashboard.sharedFilters).toEqual([{ key: 'target-only', usedBy: ['target-widget'] }])
+    expect(result.tracking?.dashboardComponentPasted).toBe(true)
+    expect(sourceConfig.tracking).toBeUndefined()
+    expect(targetConfig.tracking).toBeUndefined()
   })
 
   it('preserves valid same-dashboard dashboard filter indexes and drops missing indexes', () => {

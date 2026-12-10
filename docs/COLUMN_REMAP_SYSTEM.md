@@ -6,6 +6,10 @@ Data Import preserves authored visualization and dashboard configuration when re
 
 No mapping or schema snapshot is saved in published configuration. Existing configs are unchanged until an author explicitly replaces data.
 
+Successful Apply operations that rewrite at least one configuration reference persist `tracking.columnRemappingApplied: true` on the root saved visualization or dashboard. A simultaneous conversion from an explicitly file-backed source to a URL also sets `tracking.fileToUrlConverted: true`, whether or not **Always load from URL** is enabled. Opening or canceling the modal, invalid mappings, and failed imports do not set these markers. Existing tracking fields are preserved; there is no historical backfill. Dashboard-tab remaps record adoption on the root, not only in a tab or dataset. See the shared [config metadata reference](../packages/core/CONFIG.md#fields-you-can-ignore) for the full tracking contract.
+
+All file-to-URL commit paths use the core `markFileToUrlConversion(configToSave, previousSource, nextSource)` helper. Callers supply the sources before and after a successful import; the helper applies the shared conversion rule and preserves the root tracking metadata through `markConfigTracking`.
+
 ## Recursive matching
 
 The implementation is owned by `packages/editor/src/components/DataImport`. `helpers/columnRemap.ts` contains the pure schema, match, validation, and immutable-remap functions.

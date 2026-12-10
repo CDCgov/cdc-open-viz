@@ -43,6 +43,7 @@ import { parseVegaConfig } from '@cdc/core/helpers/parseVegaConfig'
 import { extractDataAndMetadata } from '@cdc/core/helpers/extractDataAndMetadata'
 import { getDatasetDisplayLabel, getDatasetLabel, getUniqueDatasetKey } from '@cdc/core/helpers/dashboardDatasetLabels'
 import { createVizFilter } from '@cdc/core/helpers/createVizFilter'
+import { markFileToUrlConversion } from '@cdc/core/helpers/markFileToUrlConversion'
 import {
   buildReplacementConfig,
   createColumnRemapPlan,
@@ -304,7 +305,7 @@ const DataImport = () => {
           } else {
             delete newConfig.dataUrl
           }
-          setConfig(newConfig)
+          setConfig(markFileToUrlConversion(newConfig, config, newConfig))
         }
       }
 
@@ -612,13 +613,14 @@ const DataImport = () => {
     )
   }
 
-  const resetEditor = (config = {} as Visualization, message = 'Are you sure you want to do this?') => {
-    config.newViz = true
-
+  const resetEditor = (nextConfig = {} as Visualization, message = 'Are you sure you want to do this?') => {
     const confirmDataReset = window.confirm(message)
 
     if (confirmDataReset === true) {
-      dispatch({ type: 'EDITOR_SAVE', payload: config })
+      dispatch({
+        type: 'EDITOR_SAVE',
+        payload: markFileToUrlConversion({ ...nextConfig, tracking: config.tracking, newViz: true }, config, nextConfig)
+      })
       setAddingDataset(true)
     }
   }
@@ -765,7 +767,7 @@ const DataImport = () => {
       data: newData
     }
     loadedVegaConfigData(newConfig)
-    setConfig(newConfig)
+    setConfig(markFileToUrlConversion(newConfig, config, newConfig))
   }
 
   let configureData,
