@@ -321,7 +321,7 @@ Shared annotation structures are used by charts and maps that support text or ca
 | `showDatasetLink` | `boolean` | No | Shows the dataset link for dashboard table widgets when the widget's `dataKey` resolves to a dashboard dataset with `dataUrl`. | Defaults to `false`. The link text can be overridden with `downloadUrlLabel`. |
 | `search` | `boolean` | No | Shows a text search input for filtering table rows. | Searches the visible/rendered table values using accent-insensitive token-AND matching; hidden or excluded columns are not searched. |
 | `searchPlaceholder` | `string` | No | Placeholder text for the table search input. | Runtime falls back to `Filter...` when omitted or blank. |
-| `groupBy` | `string` | No | Groups rows by a source column. | Optional. |
+| `groupBy` | `string` | No | Groups rows by a source column. | Optional. Grouped vertical tables display an included `row_type` column as data, with its header. |
 | `excludeColumns` | `string[]` | No | Hides specific columns. | Optional. |
 | `pivot` | `Pivot` | No | Pivots one column into multiple value columns. | `Pivot` stores `columnName` and `valueColumns`. |
 | `defaultSort` | `DefaultSort` | No | Default sort for the table. | Stores `column`, `sortDirection`, and optional `customOrder`. |

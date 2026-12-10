@@ -121,3 +121,13 @@ export const RowType: Story = {
     tabbingId: '#asdf'
   }
 }
+
+export const GroupedRowType: Story = {
+  args: {
+    ...RowType.args,
+    config: {
+      ...RowType.args.config,
+      table: { ...RowType.args.config.table, showVertical: true, groupBy: 'type' }
+    } as TableConfig
+  }
+}
