@@ -14,7 +14,7 @@ import { useEditorPermissions } from '../../../useEditorPermissions.js'
 import { useEditorPanelContext } from '../../../EditorPanelContext.js'
 import ConfigContext from '../../../../../ConfigContext.js'
 import { PanelProps } from '../../PanelProps'
-import { getTileKeys } from '../../../../../helpers/smallMultiplesHelpers'
+import { getTileKeys, getTileTitleTemplate } from '../../../../../helpers/smallMultiplesHelpers'
 import { hasSeriesColorAssignmentOverrides } from '../../../../../helpers/colorAssignmentHelpers'
 
 const PanelSmallMultiples: FC<PanelProps> = props => {
@@ -90,6 +90,19 @@ const PanelSmallMultiples: FC<PanelProps> = props => {
 
           {config.smallMultiples?.mode && (
             <>
+              <TextField
+                type='textarea'
+                value={getTileTitleTemplate(config)}
+                section='smallMultiples'
+                fieldName='titleTemplate'
+                label='Tile Title Template'
+                updateField={updateField}
+              />
+              <p>
+                Supports HTML. Use {'{{tileTitle}}'} for each tile’s current title, including custom tile titles. This
+                built-in variable always works; other variables require markup variables to be enabled. Leave blank to
+                hide tile titles.
+              </p>
               <TextField
                 type='number'
                 value={config.smallMultiples?.tilesPerRowDesktop}

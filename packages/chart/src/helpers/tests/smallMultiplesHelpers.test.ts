@@ -1,6 +1,14 @@
 import { scaleOrdinal } from '@visx/scale'
 import { describe, expect, it } from 'vitest'
-import { applyTileOrder, createTileColorScale, getTileKeys } from '../smallMultiplesHelpers'
+import {
+  applyTileOrder,
+  createTileColorScale,
+  getTileKeys,
+  getTileDisplayTitle,
+  getTileTitleTemplate,
+  processTileTitle,
+  getTileData
+} from '../smallMultiplesHelpers'
 import { ChartConfig } from '../../types/ChartConfig'
 
 const buildConfig = (overrides: Partial<ChartConfig> = {}): ChartConfig =>
@@ -131,5 +139,108 @@ describe('smallMultiplesHelpers tile ordering', () => {
 
     expect(applyTileOrder(tileItems, 'asc', [], config).map(item => item.tileValue)).toEqual(['1', '2', '10'])
     expect(applyTileOrder(tileItems, 'desc', [], config).map(item => item.tileValue)).toEqual(['10', '2', '1'])
+  })
+})
+
+describe('small multiple title templates', () => {
+  const variable = { name: 'value', tag: '{{value}}', columnName: 'Value', conditions: [] }
+  it.each([undefined, null, 3, {}])('defaults invalid template %j', titleTemplate => {
+    const config = buildConfig({ smallMultiples: { titleTemplate } as any })
+    expect(getTileTitleTemplate(config)).toBe('{{tileTitle}}')
+    expect(processTileTitle(config, 'Series A', [])).toBe('Series A')
+  })
+  it.each(['', '   '])('preserves blank template %j across JSON reload', titleTemplate => {
+    const config = JSON.parse(JSON.stringify(buildConfig({ smallMultiples: { titleTemplate } })))
+    expect(getTileTitleTemplate(config)).toBe(titleTemplate)
+    expect(processTileTitle(config, 'Series A', [])).toBe(titleTemplate)
+  })
+  it('formats the existing override without changing its literal contents', () => {
+    const config = buildConfig({
+      smallMultiples: {
+        mode: 'by-column',
+        tileTitles: { CA: 'California' },
+        titleTemplate: '<b>{{tileTitle}}</b><br>Cases'
+      }
+    })
+    const title = getTileDisplayTitle('by-column', undefined, 'CA', 'CA', config)
+    expect(processTileTitle(config, title, [])).toBe('<b>California</b><br>Cases')
+  })
+  it('uses live series names and falls back to the series key', () => {
+    const config = buildConfig()
+    config.series[0].name = 'Renamed'
+    expect(
+      processTileTitle(config, getTileDisplayTitle('by-series', 'series_a', undefined, 'series_a', config), [])
+    ).toBe('Renamed')
+    config.series[0].name = ''
+    expect(getTileDisplayTitle('by-series', 'series_a', undefined, 'series_a', config)).toBe('series_a')
+  })
+  it.each([false, true])('keeps built-in labels literal and reserved with markup enabled=%s', enableMarkupVariables => {
+    const config = buildConfig({
+      enableMarkupVariables,
+      markupVariables: [variable, { ...variable, tag: '{{tileTitle}}' }],
+      smallMultiples: { titleTemplate: '{{tileTitle}} / {{tileTitle}}' }
+    })
+    expect(processTileTitle(config, '<b>A & B</b>{{value}} $&', [{ Value: 'wrong' }])).toBe(
+      '&lt;b&gt;A &amp; B&lt;/b&gt;{{value}} $&amp; / &lt;b&gt;A &amp; B&lt;/b&gt;{{value}} $&amp;'
+    )
+  })
+  it('scopes configured variables to each column tile and honors the toggle', () => {
+    const config = buildConfig({
+      enableMarkupVariables: true,
+      markupVariables: [variable],
+      smallMultiples: { titleTemplate: '{{tileTitle}}: {{value}} {{unknown}}' }
+    })
+    const data = [
+      { State: 'CA', Value: '10' },
+      { State: 'NY', Value: '20' }
+    ]
+    const rows = getTileData({ mode: 'by-column', tileColumn: 'State', tileValue: 'CA' }, data)
+    expect(processTileTitle(config, 'CA', rows)).toBe('CA: 10 {{unknown}}')
+    expect(processTileTitle(config, 'All', getTileData({ mode: 'by-series' }, data))).toBe('All: 10 and 20 {{unknown}}')
+    config.enableMarkupVariables = false
+    expect(processTileTitle(config, 'CA', rows)).toBe('CA: {{value}} {{unknown}}')
+  })
+  it('does not let static or HTML templates alter numeric-aware sorting', () => {
+    const config = buildConfig({ smallMultiples: { titleTemplate: '<b>Same title</b>' } })
+    const items = ['10', '2', '1'].map(key => ({ key, mode: 'by-column', tileValue: key }))
+    expect(applyTileOrder(items, 'asc', [], config).map(item => item.key)).toEqual(['1', '2', '10'])
+  })
+
+  it('uses generic levels from each condition tile and only the latest flagged week', () => {
+    const config = buildConfig({
+      enableMarkupVariables: true,
+      markupVariables: [
+        {
+          name: 'conditionLevel',
+          tag: '{{conditionLevel}}',
+          columnName: 'level',
+          selectionMode: 'first',
+          conditions: [{ columnName: 'is_latest_week', isOrIsNotEqualTo: 'is', value: 'true' }]
+        }
+      ],
+      smallMultiples: {
+        mode: 'by-column',
+        tileColumn: 'condition',
+        titleTemplate: '{{tileTitle}}<br>{{conditionLevel}}'
+      }
+    })
+    const data = [
+      { condition: 'COVID-19', level: 'Low', is_latest_week: 'false' },
+      { condition: 'RSV', level: 'High', is_latest_week: 'false' },
+      { condition: 'COVID-19', level: 'Very High', is_latest_week: 'true' },
+      { condition: 'RSV', level: 'Low', is_latest_week: 'true' }
+    ]
+    for (const [condition, level] of [
+      ['COVID-19', 'Very High'],
+      ['RSV', 'Low']
+    ]) {
+      const rows = getTileData({ mode: 'by-column', tileColumn: 'condition', tileValue: condition }, data)
+      expect(processTileTitle(config, condition, rows)).toBe(`${condition}<br>${level}`)
+      expect(rows).toHaveLength(2)
+    }
+  })
+  it.each([null, {}, 'invalid', [null, 3]])('ignores malformed disabled markup variables %j', markupVariables => {
+    const config = buildConfig({ enableMarkupVariables: false, markupVariables: markupVariables as any })
+    expect(processTileTitle(config, 'COVID-19', [])).toBe('COVID-19')
   })
 })

@@ -1,3 +1,6 @@
+import escape from 'lodash/escape'
+import { processMarkupVariables } from '@cdc/core/helpers/markupProcessor'
+import type { ChartConfig } from '../types/ChartConfig'
 import { sortByNumericText } from '@cdc/core/helpers/sorting'
 import { scaleOrdinal } from '@visx/scale'
 import { getColorScale } from './getColorScale'
@@ -173,6 +176,31 @@ export const getTileDisplayTitle = (mode, seriesKey, tileValue, tileKey, config)
     return config.smallMultiples?.tileTitles?.[tileValue] || tileValue
   }
   return tileKey
+}
+
+/** Shared effective template for imported configs and the editor. Explicit blanks hide titles. */
+export const getTileTitleTemplate = (config: ChartConfig): string =>
+  typeof config.smallMultiples?.titleTemplate === 'string' ? config.smallMultiples.titleTemplate : '{{tileTitle}}'
+
+/** Keep reserved labels literal and prevent authored variables from overriding the built-in token. */
+export const processTileTitle = (config: ChartConfig, displayTitle: unknown, tileData: object[]): string => {
+  const variables = Array.isArray(config.markupVariables)
+    ? config.markupVariables.filter(
+        variable => variable && typeof variable === 'object' && typeof variable.tag === 'string'
+      )
+    : []
+
+  return getTileTitleTemplate(config)
+    .split('{{tileTitle}}')
+    .map(part =>
+      config.enableMarkupVariables && variables.length
+        ? processMarkupVariables(part, tileData, variables, {
+            locale: config.locale,
+            dataMetadata: config.dataMetadata
+          }).processedContent
+        : part
+    )
+    .join(escape(String(displayTitle ?? '')))
 }
 
 /**

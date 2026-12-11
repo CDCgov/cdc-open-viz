@@ -1,10 +1,11 @@
+import parse from 'html-react-parser'
 import React, { useContext, useRef, useEffect, useState } from 'react'
 import LinearChart from '../LinearChart'
 import { ParentSize } from '@visx/responsive'
 import ConfigContext from '../../ConfigContext'
 import { ColorScale } from '../../types/ChartContext'
 import cloneConfig from '@cdc/core/helpers/cloneConfig'
-import { getTileDisplayTitle } from '../../helpers/smallMultiplesHelpers'
+import { getTileDisplayTitle, processTileTitle } from '../../helpers/smallMultiplesHelpers'
 import getViewport from '@cdc/core/helpers/getViewport'
 import { ChartConfig } from '../../types/ChartConfig'
 import { getAxisLabelFontSize } from '../../helpers/axisLabelFontSize'
@@ -130,6 +131,7 @@ const SmallMultipleTile: React.FC<SmallMultipleTileProps> = ({
   }
 
   const displayTitle = getTileDisplayTitle(mode, seriesKey, tileValue, tileKey, config)
+  const processedTitle = processTileTitle(config, displayTitle, tileData)
   const showTopYAxisTitle =
     titlePlacementIsTop && isFirstInRow && !config.hideYAxisLabel && Boolean(tileConfig.runtime?.yAxis?.label)
 
@@ -199,7 +201,7 @@ const SmallMultipleTile: React.FC<SmallMultipleTileProps> = ({
   return (
     <div ref={fullTileRef} className='small-multiple-tile'>
       <div ref={onHeaderRef} className={`tile-header${showTopYAxisTitle ? ' tile-header--with-top-y-axis-title' : ''}`}>
-        <div className='tile-title'>{displayTitle}</div>
+        {processedTitle.trim() && <div className='tile-title'>{parse(processedTitle)}</div>}
         {showTopYAxisTitle && (
           <div className='y-axis-top-title' style={{ fontSize: `${topYAxisTitleFontSize}px` }}>
             {tileConfig.runtime.yAxis.label}
