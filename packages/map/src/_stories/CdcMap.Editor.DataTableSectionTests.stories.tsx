@@ -2,7 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { within, userEvent, expect, waitFor } from 'storybook/test'
 import CdcMap from '../CdcMap'
 import usaStateGradientConfig from './_mock/usa-state-gradient.json'
-import { createPacedStoryAction, performAndAssert, waitForEditor, waitForPresence } from '@cdc/core/helpers/testing'
+import {
+  createPacedStoryAction,
+  openEditorAccordion,
+  performAndAssert,
+  waitForEditor,
+  waitForPresence
+} from '@cdc/core/helpers/testing'
 
 type Story = StoryObj<typeof CdcMap>
 
@@ -420,5 +426,47 @@ export const DataTableSectionTests: Story = {
         return !before.exists && after.exists && after.isHidden && after.text.includes('Download-only map title')
       }
     )
+  }
+}
+
+export const NumericColumnSorting: Story = {
+  name: 'MAP-002 — Numeric Column Sorting',
+  args: {
+    ...DEFAULT_ARGS,
+    config: {
+      ...DEFAULT_ARGS.config,
+      data: usaStateGradientConfig.data.filter(row => ['Alabama', 'Alaska', 'Arizona'].includes(row.STATE)),
+      formattedData: undefined,
+      table: { ...usaStateGradientConfig.table, expanded: true }
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    await waitForEditor(canvas)
+    const controls = within(await openEditorAccordion(canvasElement, 'Data Table'))
+    const table = (await waitForPresence('.data-table-container table.data-table', canvasElement)) as HTMLTableElement
+    const rateHeader = within(table).getByRole('columnheader', { name: /^Rate/ })
+    const values = () => Array.from(table.tBodies[0].rows, row => Number(row.cells[1].textContent))
+    const interact = createPacedStoryAction(step)
+
+    const defaultColumn = controls.getByRole('combobox', { name: /^Default Sort Column/ })
+    await interact('Sort by Rate in ascending order', defaultColumn, async () => {
+      await userEvent.selectOptions(defaultColumn, 'primary')
+      await waitFor(() => expect(values()).toEqual([0, 40, 130]))
+    })
+    const direction = controls.getByRole('combobox', { name: /^Sort Direction/ })
+    await interact('Change the default sort to descending', direction, async () => {
+      await userEvent.selectOptions(direction, 'desc')
+      await waitFor(() => expect(values()).toEqual([130, 40, 0]))
+    })
+    await interact('Clear the sort from the Rate header', rateHeader, async () => {
+      await userEvent.click(rateHeader)
+      await waitFor(() => expect(rateHeader).not.toHaveAttribute('aria-sort'))
+    })
+    await interact('Sort ascending from the Rate header', rateHeader, async () => {
+      await userEvent.click(rateHeader)
+      await waitFor(() => expect(values()).toEqual([0, 40, 130]))
+      expect(rateHeader).toHaveAttribute('aria-sort', 'ascending')
+    })
   }
 }
