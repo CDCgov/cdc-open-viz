@@ -5,6 +5,7 @@ import { editConfigKeys } from '@cdc/core/helpers/configHelpers'
 import {
   assertVisualizationRendered,
   openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForEditor,
   waitForPresence
@@ -756,22 +757,22 @@ export const WorldTimePlaybackEditorControls: Story = {
     await waitForEditor(canvas)
     await waitForPresence('.map-time-playback__transport', canvasElement)
 
-    await openAccordion(canvas, 'Columns')
-    expect(canvas.getByRole('combobox', { name: /^Geography\b(?! Display Column)/ })).toBeVisible()
-    expect(canvas.queryByRole('note', { name: 'Geography matching guidance' })).not.toBeInTheDocument()
+    const columns = within(await openEditorAccordion(canvasElement, 'Columns'))
+    await expect(columns.getByRole('combobox', { name: /^Geography\b(?! Display Column)/ })).toBeVisible()
+    await expect(columns.queryByRole('note', { name: 'Geography matching guidance' })).not.toBeInTheDocument()
 
-    expect(canvas.getByLabelText('Enable Time Playback')).toBeChecked()
-    await openAccordion(canvas, 'Type')
+    const type = within(await openEditorAccordion(canvasElement, 'Type'))
+    await expect(type.getByRole('checkbox', { name: 'Enable Time Playback' })).toBeChecked()
     await performAndAssert(
       'World playback can be disabled from the editor',
       () => Boolean(canvasElement.querySelector('.map-time-playback__transport')),
-      async () => userEvent.click(canvas.getByLabelText('Enable Time Playback')),
+      async () => userEvent.click(type.getByRole('checkbox', { name: 'Enable Time Playback' })),
       (before, after) => before && !after
     )
     await performAndAssert(
       'World playback can be re-enabled from the editor',
       () => Boolean(canvasElement.querySelector('.map-time-playback__transport')),
-      async () => userEvent.click(canvas.getByLabelText('Enable Time Playback')),
+      async () => userEvent.click(type.getByRole('checkbox', { name: 'Enable Time Playback' })),
       (before, after) => !before && after
     )
   }
