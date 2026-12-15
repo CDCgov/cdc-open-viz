@@ -41,6 +41,7 @@ const authorLegendMarkup =
 
 // Legend markup from MAP-002.
 export const RegionalLegendMarkup: Story = {
+  name: 'MAP-002 — Regional Legend Markup',
   args: {
     config: {
       ...regionalConfig,
@@ -52,6 +53,7 @@ export const RegionalLegendMarkup: Story = {
 
 // Legend markup from MAP-003.
 export const WorldLegendMarkup: Story = {
+  name: 'MAP-003 — World Legend Markup',
   args: {
     config: {
       ...worldConfig,

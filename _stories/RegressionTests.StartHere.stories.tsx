@@ -20,14 +20,28 @@ const reviewRoutes: { name: string; packageCases: CaseLink[]; sharedCases?: Case
   {
     name: 'Map',
     packageCases: [
-      ['U.S. state map editor', 'map-u-s-state-or-county-map--map-001'],
-      ['World numeric map editor', 'map-world-map--map-003']
+      ['MAP-001 — U.S. state map editor', 'map-scripts--map-001'],
+      ['MAP-002 — US Regional Map Regression', 'map-scripts--map-002'],
+      ['MAP-003 — World numeric map editor', 'map-scripts--map-003'],
+      ['MAP-003 — Selected World Countries Zoom', 'components-templates-map-zoom--selected-world-countries'],
+      ['MAP-004 — U.S. county numeric drilldown', 'map--county-numeric-drilldown'],
+      ['MAP-005 — U.S. geocode map and save/reopen', 'map-scripts--map-005'],
+      ['MAP-006 — Single-state map', 'map-scripts--map-006'],
+      ['MAP-006 — Alaska Census Year Filter', 'map-county-geography--alaska-census-year-filter'],
+      ['MAP-007 — Multi-state map', 'map-scripts--map-007'],
+      ['MAP-007 — Multi State City Markers', 'map-city-markers--multi-state-city-markers'],
+      ['MAP-008 — U.S. categorical map', 'map-scripts--map-008']
     ],
     sharedCases: [
-      ['U.S. state filters', 'shared-filters-map--us-state-filters'],
-      ['County filters', 'shared-filters-map--county-filters'],
-      ['Geocode filters', 'shared-filters-map--geocode-filters'],
-      ['World map filters', 'shared-filters-map--world-filters'],
+      ['MAP-002 — Map Text Placement', 'shared-general-text--map-text'],
+      ['MAP-002 — Regional Legend Markup', 'shared-legend-map--regional-legend-markup'],
+      ['MAP-002 — Numeric Column Sorting', 'shared-data-table-map--numeric-column-sorting'],
+      ['MAP-003 — World Legend Markup', 'shared-legend-map--world-legend-markup'],
+      ['MAP-003 — Filter Styles and Nested Selection', 'map-scripts-filters--filters-section-tests'],
+      ['U.S. state filters', 'map-scripts-filters--us-state-filters'],
+      ['County filters', 'map-scripts-filters--county-filters'],
+      ['Geocode filters', 'map-scripts-filters--geocode-filters'],
+      ['World map filters', 'map-scripts-filters--world-filters'],
       ['Map legend controls', 'shared-legend-map--legend-section-tests'],
       ['Map data table controls', 'shared-data-table-map--data-table-section-tests'],
       ['Required fields when switching map types', 'shared-required-fields-map--switches-required-fields-with-map-type']
@@ -82,7 +96,12 @@ const CaseLinks = ({ cases }: { cases: CaseLink[] }) => (
   <ul>
     {cases.map(([label, destination]) => (
       <li key={destination}>
-        <a href={`./?path=/story/regression-tests-${destination}`} target='_top'>
+        <a
+          href={`./?path=/story/${
+            destination.startsWith('components-') ? destination : `regression-tests-${destination}`
+          }`}
+          target='_top'
+        >
           {label}
         </a>
       </li>

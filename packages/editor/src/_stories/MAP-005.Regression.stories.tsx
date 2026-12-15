@@ -1,3 +1,4 @@
+import { useState, type ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { geoAlbersUsaTerritories } from 'd3-composite-projections'
@@ -20,6 +21,7 @@ import { prepareRegressionCsv } from './preparedRegressionData'
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. Geocode Map',
+  id: 'regression-tests-map-scripts',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
@@ -117,7 +119,20 @@ const requiredFields = (root: HTMLElement) =>
 
 const mapConfig = createNewMapConfig({ type: 'map' })
 
+const ReopenGeocodeEditor = (props: ComponentProps<typeof CdcEditor>) => {
+  const [session, setSession] = useState(0)
+  return (
+    <>
+      <button type='button' onClick={() => setSession(session + 1)}>
+        Start a fresh editor
+      </button>
+      <CdcEditor key={session} {...props} config={session === 0 ? props.config : {}} />
+    </>
+  )
+}
+
 export const MAP005: Story = {
+  render: args => <ReopenGeocodeEditor {...args} config={structuredClone(args.config)} />,
   name: 'MAP-005 — Build a U.S. geocode map',
   args: {
     config: {
@@ -135,9 +150,11 @@ export const MAP005: Story = {
     const unhandledRejections: unknown[] = []
     const windowErrors: unknown[] = []
     let latestConfig: Config = {}
+    let savedJson = ''
 
     const onConfig = (event: Event) => {
-      latestConfig = JSON.parse((event as CustomEvent<string>).detail)
+      savedJson = (event as CustomEvent<string>).detail
+      latestConfig = JSON.parse(savedJson)
     }
     const onConsoleError = (...args: unknown[]) => {
       consoleErrors.push(args.map(value => String(value)).join(' '))
@@ -324,6 +341,53 @@ export const MAP005: Story = {
       ).toHaveValue('Value')
       expect(labeled<HTMLSelectElement>(finalColumnsSection, 'Latitude Column', 'select')).toHaveValue('Latitude')
       expect(labeled<HTMLSelectElement>(finalColumnsSection, 'Longitude Column', 'select')).toHaveValue('Longitude')
+      const beforeOverride = markerPixels(mapCanvas(canvasElement))
+      const defaultBoston = markerPixels(mapCanvas(canvasElement), BOSTON)
+      const cityStyles = await openEditorAccordion(canvasElement, 'Visual')
+      const visualControls = within(cityStyles)
+      await user.click(visualControls.getByRole('button', { name: 'Add city style' }))
+      await user.click(visualControls.getByRole('button', { name: 'City Style 1' }))
+      await user.selectOptions(
+        labeled<HTMLSelectElement>(cityStyles, 'Column with configuration value', 'select'),
+        'City'
+      )
+      await user.type(visualControls.getByLabelText('Value to Trigger'), 'Albuquerque')
+      await user.selectOptions(labeled<HTMLSelectElement>(cityStyles, 'Shape', 'select'), 'Diamond')
+      const cityStyle = visualControls.getByLabelText('Value to Trigger').closest<HTMLElement>('.series-item')!
+      await user.type(within(cityStyle).getByLabelText('Label', { exact: true }), 'Albuquerque marker')
+      await waitFor(() => {
+        expect(latestConfig.visual.additionalCityStyles).toEqual([
+          { column: 'City', value: 'Albuquerque', shape: 'Diamond', label: 'Albuquerque marker' }
+        ])
+        expect(markerPixels(mapCanvas(canvasElement)).signature).not.toBe(beforeOverride.signature)
+        expect(markerPixels(mapCanvas(canvasElement), BOSTON)).toEqual(defaultBoston)
+        expect(canvasElement.querySelector('[aria-label="Map Legend"]')).toHaveTextContent('Albuquerque marker')
+        expect(canvasElement.querySelector('[aria-label="Map Legend"] .visx-glyph-diamond')).toBeVisible()
+      })
+      const override = markerPixels(mapCanvas(canvasElement))
+      const exportedConfig = savedJson
+      expect(JSON.parse(exportedConfig).columns).toMatchObject({
+        geo: { name: 'City' },
+        latitude: { name: 'Latitude' },
+        longitude: { name: 'Longitude' }
+      })
+      await user.click(canvas.getByRole('button', { name: 'Start a fresh editor' }))
+      const jsonInput = await waitForPresence('#pasteConfig', canvasElement)
+      await user.click(jsonInput)
+      await user.paste(exportedConfig)
+      await user.click(canvas.getByRole('button', { name: 'Load', exact: true }))
+      await user.click(await canvas.findByText('3. Configure'))
+      await waitForPresence('canvas.county-map-canvas:not(.d-none)', canvasElement)
+      const reloadedColumns = await openEditorAccordion(canvasElement, 'Columns')
+      expect(labeled<HTMLSelectElement>(reloadedColumns, 'Latitude Column', 'select')).toHaveValue('Latitude')
+      expect(labeled<HTMLSelectElement>(reloadedColumns, 'Longitude Column', 'select')).toHaveValue('Longitude')
+      expect(canvasElement.querySelector('[aria-label="Map Legend"]')).toHaveTextContent('Albuquerque marker')
+      const reopenedMap = mapCanvas(canvasElement)
+      await waitFor(() => {
+        expect(markerPixels(reopenedMap)).toEqual(override)
+        expect(markerPixels(reopenedMap, BOSTON)).toEqual(defaultBoston)
+      })
+
       expect(consoleErrors, 'Expected the MAP-005 workflow to emit no console errors').toEqual([])
       expect(unhandledRejections).toEqual([])
       expect(windowErrors).toEqual([])

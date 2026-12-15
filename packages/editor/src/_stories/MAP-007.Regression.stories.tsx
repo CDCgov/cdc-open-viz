@@ -19,6 +19,7 @@ import { prepareRegressionCsv } from './preparedRegressionData'
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. State Map',
+  id: 'regression-tests-map-scripts',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />

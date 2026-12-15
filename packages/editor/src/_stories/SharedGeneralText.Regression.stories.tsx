@@ -55,6 +55,7 @@ const editGeneralText = async (canvasElement: HTMLElement) => {
 
 // Shared Map General renderer from MAP-002 and MAP-003.
 export const MapText: Story = {
+  name: 'MAP-002 — Map Text Placement',
   args: { config: mapConfig },
   play: async ({ canvasElement }) => {
     const { controls, edit } = await editGeneralText(canvasElement)
@@ -81,6 +82,19 @@ export const MapText: Story = {
     )
     const link = within(canvasElement).getByRole('link', { name: 'View CDC positivity guidance' })
     expect(link).toHaveAttribute('href', 'https://www.cdc.gov/')
+    const superTitle = canvasElement.querySelector('.cove-title > sup')!
+    const mainTitle = within(canvasElement).getByRole('heading', { name: 'Regional positivity' })
+    const message = link.closest('.introText')!
+    const map = canvasElement.querySelector('.map-container')!
+    const superTitleBox = superTitle.getBoundingClientRect()
+    const mainTitleBox = mainTitle.getBoundingClientRect()
+    const messageBox = message.getBoundingClientRect()
+    expect(superTitleBox.bottom).toBeLessThanOrEqual(mainTitleBox.top)
+    expect(mainTitleBox.bottom).toBeLessThanOrEqual(messageBox.top)
+    expect(messageBox.bottom).toBeLessThanOrEqual(map.getBoundingClientRect().top)
+    expect(superTitleBox.left).toBeCloseTo(mainTitleBox.left, 0)
+    expect(messageBox.left).toBeCloseTo(mainTitleBox.left, 0)
+
     link.focus()
     expect(link).toHaveFocus()
     await edit(
