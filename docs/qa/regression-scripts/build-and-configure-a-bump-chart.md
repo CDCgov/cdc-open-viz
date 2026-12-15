@@ -11,7 +11,7 @@ settings, and records currently broken generic controls as deferred gaps instead
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Bump Chart`
+- Storybook area: `Regression Tests/Chart/Bump Chart`
 
 ## Test Data
 
@@ -29,7 +29,7 @@ The four chronological rows create three crossing rank series, twelve rank nodes
 
 ## Preconditions
 
-- Start the single `BUMP001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete setup and every settings section in the same continuing editor session; do not reload, remount, or inject a
   prebuilt configuration between sections.
@@ -97,7 +97,7 @@ broken generic Chart controls. Keep them in the manual inventory until separate 
 
 The `BUMP001` story currently proves these working behaviors in one empty-editor session:
 
-- exact identities and navigation for both required-field alerts; after Alpha is added only Data Key remains, and
+- exact identities and accessible actions for both required-field alerts; after Alpha is added only Data Key remains, and
   Alpha, Beta, and Gamma are all retained;
 - all twelve expected series/date/rank identities, finite non-null coordinates, matching rank labels, rank-one above
   rank-three placement, and a stable Alpha/2024-01-01 tooltip target;
@@ -105,11 +105,13 @@ The `BUMP001` story currently proves these working behaviors in one empty-editor
   Show-in-Data-Table removal/restoration; curve-step geometry and curve-linear restoration; Gamma remove/re-add;
 - date-axis reversal with exact chronological restoration;
 - Region label persistence and removal; Note column label propagation into tooltip output;
-- Legend hide/show restoration; Filter add/configure/runtime-presence/remove; static footnote authoring/removal;
+- Filter add/configure/runtime-presence/remove; static footnote authoring/removal;
 - Pattern add/key/value/remove authoring while visible pattern rendering remains deferred;
-- Data Table hide/show restoration; authored annotation rendering/removal;
-- a Note-backed markup variable rendered in the title; and an Advanced Editor JSON title edit that preserves the
-  exact Bump geometry contract.
+- authored annotation rendering and removal.
+
+The shared Markup Variables story verifies that a Note-backed variable renders in the title. The shared Advanced Editor
+story verifies that applying a JSON title edit preserves the exact Bump geometry. The shared Legend story checks
+the editor controls and hide/show restoration.
 
 ## Final Acceptance Criteria
 
@@ -122,8 +124,8 @@ The `BUMP001` story currently proves these working behaviors in one empty-editor
 
 ## Persistence and Export Boundaries
 
-- The story retains one in-memory editor configuration throughout and verifies Advanced Editor can apply it without
-  losing Bump geometry.
+- The main story retains one in-memory editor configuration throughout. The shared Advanced Editor story verifies that
+  applying an edit preserves Bump geometry.
 - Reload persistence and CSV/image/download artifact contents are not asserted in this passing regression.
 
 ## Accessibility and Interaction Checks
@@ -136,6 +138,13 @@ The `BUMP001` story currently proves these working behaviors in one empty-editor
 
 ## Notes
 
-- This is one integrated representative settings workflow, not separate panel stories.
+- The integrated workflow covers representative Bump settings.
 - Breaking assertions were removed at human direction; no production fix is authorized by this script.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/BUMP-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
+- Shared Markup Variables story: `packages/editor/src/_stories/SharedChartMarkupVariables.Regression.stories.tsx`
+- Shared Advanced Editor story: `packages/editor/src/_stories/SharedChartAdvancedEditor.Regression.stories.tsx`
+- Shared Legend story: `packages/editor/src/_stories/SharedChartLegend.Regression.stories.tsx`
+- Shared Data Table story: `packages/editor/src/_stories/SharedChartDataTable.Regression.stories.tsx`

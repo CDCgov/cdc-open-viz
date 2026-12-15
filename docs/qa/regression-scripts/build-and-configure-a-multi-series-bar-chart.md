@@ -72,4 +72,7 @@ Q4,220,140
 
 - Lollipop and Bar Highlighting require a single-series fixture and are intentionally outside BAR-001.
 - Bar Race is a distinct mode and is intentionally outside BAR-001.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/BAR-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

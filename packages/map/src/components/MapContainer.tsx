@@ -38,7 +38,9 @@ const MapContainer: React.FC<MapContainerProps> = ({
             /* logo is handled in UsaMap.State when applicable */
             // prettier-ignore
             'data' === general.type && logo && ('us' !== geoType || 'us-geocode' === general.type) && (
-              <img src={logo} alt='' className='map-logo' style={{ height: LOGO_HEIGHT, width: 'auto' }} />
+              <div className='map-logo-container'>
+                <img src={logo} alt='' className='map-logo' style={{ height: LOGO_HEIGHT, width: 'auto' }} />
+              </div>
             )
           }
         </>

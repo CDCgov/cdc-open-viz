@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { within, userEvent, expect, spyOn } from 'storybook/test'
+import { within, userEvent, expect, spyOn, waitFor } from 'storybook/test'
 import DataBite from '../CdcDataBite'
 import DataColorsConfig from '../../examples/tp5-data-colors.json'
 import DefaultConfig from '../../examples/default.json'
@@ -1209,7 +1209,7 @@ export const MarkupVariablesSectionTests: Story = {
       (before, after) => before === 'Reported value: {{reported-value}}' && after === 'Reported value: 1234'
     )
 
-    await expect(canvas.getByText(/Use variables in your content with/)).toBeVisible()
+    await waitFor(() => expect(canvas.getByText(/Use variables in your content with/)).toBeVisible())
     const addVariableButton = canvas.getByRole('button', { name: /Add Variable/ })
     await expect(addVariableButton).toBeVisible()
     const reportedValueCard = canvas.getByText('Reported Value').closest('.variable-item') as HTMLElement

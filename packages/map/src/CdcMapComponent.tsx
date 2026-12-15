@@ -57,7 +57,10 @@ import { hashObj } from '@cdc/core/helpers/hashObj'
 import { applyLegendToRow } from './helpers/applyLegendToRow'
 import { getPatternForRow } from './helpers/getPatternForRow'
 import { generateRuntimeLegend, type GeneratedLegend } from './helpers/generateRuntimeLegend'
-import generateRuntimeData, { generateBubbleLayerRuntimeData } from './helpers/generateRuntimeData'
+import generateRuntimeData, {
+  generateBubbleLayerRuntimeData,
+  rowMatchesRuntimeFilters
+} from './helpers/generateRuntimeData'
 import { reloadURLData } from './helpers/urlDataHelpers'
 import { observeMapSvgLoaded } from './helpers/mapObserverHelpers'
 import {
@@ -184,6 +187,14 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
     () => getTimePlaybackEligibility(config, runtimeFilters),
     [config, runtimeFilters]
   )
+  const playbackFilterColumn = timePlaybackEligibility.eligible ? config.timePlayback?.column : undefined
+  const previewRuntimeFilters = useMemo(
+    () =>
+      playbackFilterColumn
+        ? runtimeFilters.filter(filter => filter.columnName !== playbackFilterColumn)
+        : runtimeFilters,
+    [playbackFilterColumn, runtimeFilters]
+  )
   const playbackFrames = timePlaybackEligibility.frames
   const initialTimeFrameIndex = timePlaybackEligibility.eligible
     ? Math.max(
@@ -217,6 +228,12 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
       timePlaybackEligibility.filteredData
     ]
   )
+  const geographyPreviewData = useMemo(() => {
+    if (!isEditor || config.general.geoType !== 'world' || !playbackFrameData) return undefined
+    return previewRuntimeFilters.length
+      ? playbackFrameData.filter(row => rowMatchesRuntimeFilters(row, previewRuntimeFilters))
+      : playbackFrameData
+  }, [isEditor, config.general.geoType, playbackFrameData, previewRuntimeFilters])
   const playbackTableData = useMemo(() => {
     if (!timePlaybackEligibility.eligible) return undefined
 
@@ -410,13 +427,9 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
     }
 
     // Filters
-    const playbackColumn = timePlaybackEligibility.eligible ? config.timePlayback?.column : undefined
-    const visibleConfigFilters = playbackColumn
-      ? config.filters.filter(filter => filter.columnName !== playbackColumn)
+    const visibleConfigFilters = playbackFilterColumn
+      ? config.filters.filter(filter => filter.columnName !== playbackFilterColumn)
       : config.filters
-    const visibleRuntimeFilters = playbackColumn
-      ? runtimeFilters.filter(filter => filter.columnName !== playbackColumn)
-      : runtimeFilters
     const hashFilters = hashObj(visibleConfigFilters)
     let filters: VizFilter[]
 
@@ -424,7 +437,7 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
       filters = generateRuntimeFilters(
         { ...config, data: configObj.data, filters: visibleConfigFilters },
         hashFilters,
-        visibleRuntimeFilters
+        previewRuntimeFilters
       )
 
       if (filters) {
@@ -453,7 +466,7 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
       map: config.map,
       table: config.table,
       currentTimeFrame,
-      ...(filters || visibleRuntimeFilters)
+      ...(filters || previewRuntimeFilters)
     })
 
     // Data
@@ -461,7 +474,7 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
       const isCategoryLegend = config?.legend?.type === 'category'
       const newRuntimeData = generateRuntimeData(
         { ...config, data: playbackFrameData ?? [] },
-        filters || visibleRuntimeFilters,
+        filters || previewRuntimeFilters,
         hashData,
         isCategoryLegend,
         config.table.showNonGeoData
@@ -484,7 +497,15 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
         dispatch({ type: 'SET_RUNTIME_LEGEND', payload: legend })
       }
     }
-  }, [config, configObj.data, currentTimeFrame, playbackFrameData, runtimeFilters, timePlaybackEligibility.eligible])
+  }, [
+    config,
+    configObj.data,
+    currentTimeFrame,
+    playbackFrameData,
+    playbackFilterColumn,
+    previewRuntimeFilters,
+    runtimeFilters
+  ])
 
   useEffect(() => {
     const legendConfig = timePlaybackEligibility.eligible
@@ -722,9 +743,7 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
     config,
     runtimeData,
     sourceData: playbackFrameData ?? [],
-    runtimeFilters: timePlaybackEligibility.eligible
-      ? runtimeFilters.filter(filter => filter.columnName !== config.timePlayback?.column)
-      : runtimeFilters
+    runtimeFilters: previewRuntimeFilters
   })
   const highlightedLocationId =
     isLocationHighlighterEligible(config) &&
@@ -757,6 +776,7 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
     position,
     projection,
     runtimeData,
+    geographyPreviewData,
     runtimeFilters,
     runtimeLegend,
     runtimeBubbleLegend,
@@ -927,7 +947,6 @@ const CdcMapComponent: React.FC<CdcMapComponent> = ({
     }
   }
 
-  const playbackFilterColumn = timePlaybackEligibility.eligible ? config.timePlayback?.column : undefined
   const filterConfig = applyStateFilter(
     playbackFilterColumn
       ? { ...config, filters: config.filters.filter(filter => filter.columnName !== playbackFilterColumn) }

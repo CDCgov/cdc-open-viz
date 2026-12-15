@@ -2,26 +2,28 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/configure-multi-series-bar-data-series.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Bar Chart',
+  title: 'Regression Tests/Chart/Bar Chart',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Quarter,Cases,Hospitalizations,Deaths,Cases Label
@@ -32,17 +34,6 @@ Q4,220,140,22,C-220`
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4']
 const normalize = (value: string | null | undefined) => value?.replace(/\s+/g, ' ').trim() || ''
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
 
 const getRequiredAlerts = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('.chart-required-fields-alerts .alert-info'))
@@ -60,21 +51,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
     expect(alert, `Expected missing-field alert for ${field}`).toBeTruthy()
     expect(within(alert!).getByRole('button', { name: `Open ${section} and focus ${field}` })).toBeVisible()
   })
-}
-
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
 }
 
 const chartBody = (root: HTMLElement) => {
@@ -202,11 +178,19 @@ const visibleTooltipText = (root: HTMLElement) =>
     )?.textContent
   )
 
+const chartConfig = createNewChartConfig({ type: 'chart', visualizationType: 'Bar', orientation: 'vertical' })
+
 export const BAR002: Story = {
   name: 'BAR-002 — Configure multi-series Bar Data Series',
-  args: { config: {} },
+  args: {
+    config: {
+      ...chartConfig,
+      xAxis: { ...chartConfig.xAxis, maxTickRotation: 45 },
+      ...prepareRegressionCsv(CSV, 'bar-data-series.csv', true)
+    }
+  },
   parameters: { test: { timeout: 30000 } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, mount }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
     const originalConsoleError = console.error
@@ -225,48 +209,7 @@ export const BAR002: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Bar' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'bar-data-series.csv', { type: 'text/csv' }))
-
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
-      await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4))
-      for (const heading of ['Quarter', 'Cases', 'Hospitalizations', 'Deaths', 'Cases Label']) {
-        expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-      }
-      const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-      expect(
-        previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))
-      ).toEqual([
-        ['Q1', '120', '80', '12', 'C-120'],
-        ['Q2', '180', '110', '18', 'C-180'],
-        ['Q3', '150', '95', '15', 'C-150'],
-        ['Q4', '220', '140', '22', 'C-220']
-      ])
-
-      const vertical = canvas.getByRole('button', { name: /^Vertical/ })
-      await user.click(vertical)
-      expect(vertical).toHaveClass('active')
-      const yesSeries = canvas.getByRole('button', { name: 'Yes', exact: true })
-      const noSeries = canvas.getByRole('button', { name: 'No', exact: true })
-      await performAndAssert(
-        'Yes is the active multiple-series selection',
-        () => ({ yes: yesSeries.style.backgroundColor, no: noSeries.style.backgroundColor }),
-        () => user.click(yesSeries),
-        (_before, after) => after.yes === 'rgb(1, 93, 170)' && after.no === 'rgb(0, 52, 93)'
-      )
-      const singleRow = canvas.getByRole('button', { name: /^Single Row/ })
-      const multipleRows = canvas.getByRole('button', { name: /^Multiple Rows/ })
-      await performAndAssert(
-        'Single Row is the active multi-series layout',
-        () => ({ single: singleRow.className, multiple: multipleRows.className }),
-        () => user.click(singleRow),
-        (_before, after) => after.single.includes('active') && !after.multiple.includes('active')
-      )
-
-      await user.click(await canvas.findByRole('button', { name: 'Configure your visualization' }))
+      await mount()
       await waitForEditor(canvas)
       await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
       expectRequiredFields(canvasElement, [
@@ -274,7 +217,7 @@ export const BAR002: Story = {
         { section: 'Date/Category Axis', field: 'Data Key' }
       ])
 
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+      await openEditorAccordion(canvasElement, 'Data Series')
       const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(addSeries)
       await performAndAssert(
@@ -288,14 +231,14 @@ export const BAR002: Story = {
           after.includes('Data Key')
       )
 
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
       await user.selectOptions(dataKey, 'Quarter')
       await waitForAbsence('.chart-required-fields-alerts', canvasElement)
       await assertVisualizationRendered(canvasElement)
 
-      await openSection(canvas, canvasElement, 'Data Series')
+      await openEditorAccordion(canvasElement, 'Data Series')
       await performAndAssert(
         'Hospitalizations renders eight valid bars and two named legends',
         () => ({ bars: geometry(canvasElement), legends: legendLabels(canvasElement) }),

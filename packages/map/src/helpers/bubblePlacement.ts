@@ -5,10 +5,21 @@ import { supportedTerritories } from '../data/supported-geos'
 import { getFiniteBubbleNumber } from './bubbleLayers'
 import { displayGeoName } from './displayGeoName'
 import { SVG_WIDTH, SVG_HEIGHT } from './constants'
+import { resolveWorldBoundary } from './worldGeography'
 import type { DataRow, MapConfig } from '../types/MapConfig'
 import type { BubbleCandidate } from './bubbleRenderData'
 
 export type BubblePositionOverrides = Record<string, [number, number]>
+
+const worldBubbleCoordinates = new Map(Object.entries(countryCoordinates))
+
+// Older coordinate records can use a legacy code for the same world boundary.
+for (const [code, coordinates] of Object.entries(countryCoordinates)) {
+  const boundary = resolveWorldBoundary(code)
+  if (boundary && !worldBubbleCoordinates.has(boundary)) worldBubbleCoordinates.set(boundary, coordinates)
+}
+
+export const getWorldBubbleCoordinates = (code: string) => worldBubbleCoordinates.get(code)
 
 export const getBubbleProjection = (geoType: MapConfig['general']['geoType']) =>
   geoType === 'world' ? geoMercator() : geoAlbersUsa().translate([SVG_WIDTH / 2 + 15, SVG_HEIGHT / 2])
@@ -57,7 +68,7 @@ export const getBubbleLocation = (
     if (!geoColumnName || !dataRow.uid || !projection) return null
 
     if (geoType === 'world') {
-      const coordinates = countryCoordinates[dataRow.uid]
+      const coordinates = getWorldBubbleCoordinates(dataRow.uid)
       if (!coordinates) return null
 
       const projectedCoordinates = projection([coordinates[1], coordinates[0]])

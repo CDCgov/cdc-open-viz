@@ -152,7 +152,7 @@ These interval checks use the same domain row source selected for min/max.
 Additional scale overrides in `useScales`:
 
 - Box Plot expands min/max to include outliers and lower/upper bounds before composing the value scale.
-- Paired Bar builds mirrored `g1xScale` and `g2xScale` from the larger of the two group maxima and does not use the normal Y-domain as its displayed value domain.
+- Paired Bar uses one padded domain, `max(first series maximum * 1.02, second series maximum * 1.1)`, rounded once before building mirrored `g1xScale` and `g2xScale`. Bars, numeric ticks, and vertical gridlines share those scales and the measured category-axis margin. An empty or all-zero dataset uses a positive domain maximum so zero-width bars remain at the center. Paired Bar does not use the normal Y-domain as its displayed value domain.
 - Forest Plot uses row index for `yScale` and builds its value domain from forest plot lower/upper fields on the x-axis.
 - HeatMap does not use numeric Y-domain helpers. Its rows are categorical series labels.
 

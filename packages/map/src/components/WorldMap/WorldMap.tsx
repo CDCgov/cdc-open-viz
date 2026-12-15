@@ -255,6 +255,7 @@ const WorldMap = () => {
   const constructGeoJsx = geographies => {
     // Use the same zoom-adjusted width for country borders and the topmost outline.
     const strokeWidth = 0.9 / (position?.zoom || 1)
+    const pickedCountryCodes = new Set(getCountriesPicked(config).map(country => country.iso))
     const geosJsx = geographies.map(({ feature: geo, path }, i) => {
       // Use ISO code for lookups since runtimeData is keyed by UIDs (ISO codes)
       // Check state first for US territories that might appear in world maps
@@ -286,32 +287,15 @@ const WorldMap = () => {
       const geoStrokeColor = isHighlightedLocation ? '#000000' : getGeoStrokeColor(config)
       const geoFillColor = getGeoFillColor(config)
 
-      // Check if this country should be greyed out for multi-country selection
-      const countriesPicked = getCountriesPicked(config)
+      const isSelected = pickedCountryCodes.has(geo.properties.iso || geo.properties.name)
+      const isUnselected = pickedCountryCodes.size > 0 && !isSelected
+      const isHidden = isUnselected && config.general.hideUnselectedCountries === true
+      const isGreyedOut = isUnselected && !isHidden
 
-      const isGreyedOut = Boolean(
-        countriesPicked.length > 0 &&
-          config.general.hideUnselectedCountries !== true &&
-          !countriesPicked.some(country => country.iso === geo.properties.iso || country.name === geoDisplayName)
-      )
-
-      // Determine visual state for TDD tests
-      const isSelected = countriesPicked.some(
-        country => country.iso === geo.properties.iso || country.name === geoDisplayName
-      )
-      const isHidden = countriesPicked.length > 0 && config.general.hideUnselectedCountries === true && !isSelected
-
-      // Build CSS class names for TDD tests
       let geoClassName = ''
-      if (countriesPicked.length > 0) {
-        if (isSelected) {
-          geoClassName = 'selected'
-        } else if (isGreyedOut) {
-          geoClassName = 'grayed-out'
-        } else if (isHidden) {
-          geoClassName = 'hidden'
-        }
-      }
+      if (isSelected) geoClassName = 'selected'
+      else if (isGreyedOut) geoClassName = 'grayed-out'
+      else if (isHidden) geoClassName = 'hidden'
 
       let styles: Record<string, string | Record<string, string>> = {
         fill: geoFillColor,

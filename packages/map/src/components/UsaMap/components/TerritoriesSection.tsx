@@ -55,7 +55,7 @@ const TerritoriesSection: React.FC<TerritoriesSectionProps> = ({ territories, lo
       <>
         {/* Temporarily make the max width fit the image width */}
         <div>
-          <div className='d-flex mt-4'>
+          <div className='map-logo-container mt-4'>
             {'data' === config.general.type && logo && (
               <img src={logo} alt='' className='map-logo' style={{ height: LOGO_HEIGHT, width: 'auto' }} />
             )}

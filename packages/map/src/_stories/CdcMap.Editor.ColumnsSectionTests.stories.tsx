@@ -60,12 +60,10 @@ export const ColumnsSectionTests: Story = {
       '[data-accordion-component="AccordionItem"], .accordion__item'
     )
     expect(columnsAccordion).toBeTruthy()
-    const geoColumnLabel = Array.from(columnsAccordion?.querySelectorAll('label') || []).find(label => {
-      const columnHeading = label.querySelector('.edit-label.column-heading')
-      return columnHeading?.textContent?.includes('Geography')
-    })
-    const geoSelect = geoColumnLabel?.querySelector('select') as HTMLSelectElement
-    expect(geoSelect).toBeTruthy()
+    const geoSelect = columnsAccordion?.querySelector<HTMLSelectElement>(
+      '[data-required-field-control="map-geography"]'
+    )
+    if (!geoSelect) throw new Error('Could not find the Geography column select')
 
     const getMapAndLegendState = () => {
       const legendContainer = canvasElement.querySelector('.legend-container')

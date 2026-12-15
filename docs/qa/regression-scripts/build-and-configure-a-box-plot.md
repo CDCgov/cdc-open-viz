@@ -67,7 +67,7 @@ Group B,28
 
 - The chooser-to-editor workflow preserves both headings and all 18 deterministic long-form rows.
 - Box Plot bypasses Data Designer and makes Configure your visualization available directly after import.
-- Required-field actions expose and focus Add Data Series and Data Key while withholding the visualization until
+- Required-field alerts identify Add Data Series and Data Key while withholding the visualization until
   both are complete.
 - Score grouped by Group renders exactly two visible Box Plot boxes with finite nonzero geometry and no outliers by
   default.
@@ -97,3 +97,4 @@ Group B,28
 - Multi-series behavior and persistence are outside BOX-001.
 - Existing renderer stories continue to own numeric sorting and formatted-value statistics parity.
 - Automated story: `packages/editor/src/_stories/BOX-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

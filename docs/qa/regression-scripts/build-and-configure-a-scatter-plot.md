@@ -57,7 +57,7 @@ Exposure,Observed,Reference
 
 - The chooser-to-editor workflow preserves all three headings and all six deterministic numeric rows.
 - Scatter Plot bypasses Data Designer and makes Configure your visualization available directly after import.
-- Required-field actions expose and focus Add Data Series and Data Key while withholding the visualization until
+- Required-field alerts identify Add Data Series and Data Key while withholding the visualization until
   both are complete.
 - Observed plus Exposure renders exactly six semantically identified points with finite coordinates, radius 4.5,
   and visible fills.
@@ -87,3 +87,4 @@ Exposure,Observed,Reference
 - Hover-line portals, tooltip opacity, palettes, log scales, anchors, small multiples, filters, data tables,
   annotations, downloads, responsive viewports, and persistence are also intentionally excluded.
 - Automated story: `packages/editor/src/_stories/SCATTER-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

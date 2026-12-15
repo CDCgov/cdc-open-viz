@@ -1,4 +1,4 @@
-import { expect, userEvent } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import { waitFor } from '@testing-library/react'
 
 /**
@@ -39,6 +39,41 @@ export const MIN_ANIMATION_DELAY_MS = (() => {
   return 500
 })()
 
+export const waitForStoryPlayback = async (multiplier = 1, signal?: AbortSignal) => {
+  const delay = MIN_ANIMATION_DELAY_MS * multiplier
+  if (delay <= 0) return
+
+  signal?.throwIfAborted()
+  await new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, delay)
+    const abort = () => {
+      clearTimeout(timeout)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+  })
+}
+
+type StoryStep = (label: string, play: () => Promise<void>) => Promise<void> | void
+
+export type StorybookAction = (label: string, control: HTMLElement, action: () => Promise<void>) => Promise<void>
+
+export const createPacedStoryAction = (step: StoryStep, { delayMultiplier = 1 } = {}): StorybookAction => {
+  return async (label, control, action) => {
+    await step(label, async () => {
+      if (MIN_ANIMATION_DELAY_MS * delayMultiplier > 0) {
+        control.scrollIntoView({ block: 'center', inline: 'nearest' })
+        await waitForStoryPlayback(delayMultiplier)
+      }
+      await action()
+      await waitForStoryPlayback(delayMultiplier * 2)
+    })
+  }
+}
+
 const WAIT_FOR_TIMEOUT_MS = 30000
 
 // ============================================================================
@@ -46,12 +81,12 @@ const WAIT_FOR_TIMEOUT_MS = 30000
 // ============================================================================
 
 // Wrapper for waitFor that includes explicit animation delay
-const waitForWithDelay = async (predicate: () => void, options?: { timeout?: number }) => {
+const waitForWithDelay = async <T>(predicate: () => T, options?: { timeout?: number }) => {
   if (MIN_ANIMATION_DELAY_MS > 0) {
     await new Promise(resolve => setTimeout(resolve, MIN_ANIMATION_DELAY_MS))
   }
 
-  await waitFor(predicate, {
+  return waitFor(predicate, {
     timeout: options?.timeout || WAIT_FOR_TIMEOUT_MS
   })
 }
@@ -107,6 +142,12 @@ export const performAndAssert = async <T extends unknown>(
     if (extraAssert) extraAssert(after)
   })
 }
+
+export const createSteppedAssertion =
+  (step: StoryStep) =>
+  async <T>(...args: Parameters<typeof performAndAssert<T>>) => {
+    await step(args[0], () => performAndAssert(...args))
+  }
 
 // ============================================================================
 // ELEMENT WAITING UTILITIES
@@ -209,6 +250,77 @@ export const openAccordion = async (canvas: any, sectionName: string) => {
   await waitForWithDelay(() => {
     const accordionContent = accordion!.closest('.accordion-item, .accordion-section, [class*="accordion"]')
     expect(accordionContent).toBeTruthy()
+  })
+}
+
+const accordionItem = '[data-accordion-component="AccordionItem"]'
+const accordionPanel = '[data-accordion-component="AccordionItemPanel"]'
+
+export const findEditorAccordionButton = (root: HTMLElement, sectionName: string) =>
+  Array.from(root.querySelectorAll<HTMLElement>('.editor-panel [data-accordion-component="AccordionItemButton"]')).find(
+    button => {
+      const name = button.textContent?.replace(/\s+/g, ' ').trim().toLowerCase()
+      const parentPanel = button.closest(accordionPanel)
+      const editor = button.closest('.editor-panel')
+      return name === sectionName.toLowerCase() && (!parentPanel || !editor?.contains(parentPanel))
+    }
+  )
+
+export const getEditorAccordionPanel = (root: HTMLElement, sectionName: string) => {
+  const panel = findEditorAccordionButton(root, sectionName)
+    ?.closest(accordionItem)
+    ?.querySelector<HTMLElement>(`:scope > ${accordionPanel}`)
+  expect(panel, `Missing editor panel "${sectionName}"`).toBeInTheDocument()
+  return panel!
+}
+
+/** Open a named top-level editor accordion if needed and return its content panel. */
+export const openEditorAccordion = async (root: HTMLElement, sectionName: string, interact?: StorybookAction) => {
+  const button = await waitFor(
+    () => {
+      const match = findEditorAccordionButton(root, sectionName)
+      expect(match, `Missing editor accordion "${sectionName}"`).toBeVisible()
+      return match!
+    },
+    { timeout: WAIT_FOR_TIMEOUT_MS }
+  )
+
+  const readPanel = () => {
+    expect(findEditorAccordionButton(root, sectionName)).toHaveAttribute('aria-expanded', 'true')
+    const panel = getEditorAccordionPanel(root, sectionName)
+    expect(panel).toBeVisible()
+    return panel
+  }
+  if (button.getAttribute('aria-expanded') === 'true') return waitFor(readPanel, { timeout: WAIT_FOR_TIMEOUT_MS })
+
+  if (interact) {
+    await interact(`Open the ${sectionName} panel`, button, () => userEvent.click(button))
+    return waitFor(readPanel, { timeout: WAIT_FOR_TIMEOUT_MS })
+  }
+
+  await userEvent.click(button)
+  return waitForWithDelay(readPanel)
+}
+
+export const assertRequiredFieldNavigation = async (
+  { canvasElement, step }: { canvasElement: HTMLElement; step: Parameters<typeof createPacedStoryAction>[0] },
+  section: string,
+  field: string,
+  target: string,
+  sectionTarget = target
+) => {
+  const link = within(canvasElement).getByRole('button', { name: `Open ${section} and focus ${field}` })
+  const interact = createPacedStoryAction(step)
+  await interact(`Open ${section} and focus ${field}`, link, async () => {
+    await userEvent.click(link)
+    await waitFor(() => {
+      expect(canvasElement.querySelector('.editor-panel__toggle.collapsed')).not.toBeInTheDocument()
+      expect(canvasElement.querySelector(`[data-required-field-section="${sectionTarget}"]`)).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      )
+      expect(canvasElement.querySelector(`[data-required-field-control="${target}"]`)).toHaveFocus()
+    }, { timeout: WAIT_FOR_TIMEOUT_MS })
   })
 }
 

@@ -1,7 +1,6 @@
 import React, { useContext } from 'react'
 import { Group } from '@visx/group'
 import { Bar } from '@visx/shape'
-import { scaleLinear } from '@visx/scale'
 import { Text } from '@visx/text'
 
 import ConfigContext from '../ConfigContext'
@@ -11,7 +10,7 @@ import { getTextWidth } from '@cdc/core/helpers/getTextWidth'
 import { getSeriesValueLabel } from '@cdc/core/helpers/getSeriesName'
 import { isMobileFontViewport } from '@cdc/core/helpers/viewports'
 
-const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
+const PairedBarChart = ({ width, height, originalWidth, yAxisWidth, g1xScale, g2xScale }) => {
   const {
     config,
     colorScale,
@@ -25,17 +24,12 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
 
   const labelFontSize = isMobileFontViewport(vizViewport) ? 13 : 16
   const borderWidth = config.barHasBorder === 'true' ? 1 : 0
-  const halfWidth = width / 2
-  const offset = 1.02 // Offset of the left bar from the Axis
+  const center = g1xScale(0)
 
   const groupOne = {
     dataKey: config.series[0].dataKey,
     dataKeyLabel: getSeriesValueLabel(config.series[0].dataKey, config),
     color: colorScale(config.runtime.seriesLabels[config.series[0].dataKey]),
-    max: Math.max.apply(
-      Math,
-      data.map(item => item[config.series[0].dataKey])
-    ),
     labelColor: ''
   }
 
@@ -43,17 +37,8 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
     dataKey: config.series[1].dataKey,
     dataKeyLabel: getSeriesValueLabel(config.series[1].dataKey, config),
     color: colorScale(config.runtime.seriesLabels[config.series[1].dataKey]),
-    max: Math.max.apply(
-      Math,
-      data.map(item => item[config.series[1].dataKey])
-    ),
     labelColor: ''
   }
-
-  const xScale = scaleLinear({
-    domain: [0, Math.max(groupOne.max * offset, groupTwo.max * 1.1)],
-    range: [0, halfWidth]
-  })
 
   // Set label color
   groupOne.labelColor = groupOne.color ? getContrastColor(APP_FONT_COLOR, groupOne.color) : APP_FONT_COLOR
@@ -93,7 +78,7 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
           tabIndex={0}
         >
           <title>{`Paired bar chart graphic with the title ${config.title ? config.title : 'No Title Found'}`}</title>
-          <Group top={0} left={Number(config.xAxis.size)}>
+          <Group top={0} left={yAxisWidth}>
             {data
               .filter(item => config.series[0].dataKey === groupOne.dataKey)
               .map((d, index) => {
@@ -105,7 +90,8 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
                   config.legend.behavior === 'highlight' ||
                   seriesHighlight.length === 0 ||
                   seriesHighlight.indexOf(config.series[0].dataKey) !== -1
-                let barWidth = xScale(d[config.series[0].dataKey])
+                const barX = g1xScale(d[groupOne.dataKey])
+                const barWidth = center - barX
                 let barHeight = Number(config.barHeight) ? Number(config.barHeight) : 25
                 // update bar Y to give dynamic Y when user applyes BarSpace
                 let y = 0
@@ -126,9 +112,9 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
                         id={`bar-${groupOne.dataKey}-${d[config.dataDescription?.xKey]}`}
                         className='bar group-1'
                         key={`bar-${groupOne.dataKey}-${d[config.dataDescription?.xKey]}`}
-                        x={halfWidth - barWidth}
+                        x={barX}
                         y={y}
-                        width={xScale(d[config.series[0].dataKey])}
+                        width={barWidth}
                         height={barHeight}
                         fill={groupOne.color}
                         onMouseEnter={() => {}}
@@ -145,7 +131,7 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
                           textAnchor={textFits ? 'start' : 'end'}
                           dx={textFits ? 5 : -5}
                           verticalAnchor='middle'
-                          x={halfWidth - barWidth}
+                          x={barX}
                           y={y + config.barHeight / 2}
                           fill={textFits ? groupOne.labelColor : '#000'}
                           fontSize={labelFontSize}
@@ -160,7 +146,8 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
             {data
               .filter(item => config.series[1].dataKey === groupTwo.dataKey)
               .map((d, index) => {
-                let barWidth = xScale(d[config.series[1].dataKey])
+                const barEnd = g2xScale(d[groupTwo.dataKey])
+                const barWidth = barEnd - center
                 let transparentBar =
                   config.legend.behavior === 'highlight' &&
                   seriesHighlight.length > 0 &&
@@ -187,7 +174,7 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
                     <style>
                       {`
                       .bar-${groupTwo.dataKey}-${d[config.xAxis.dataKey]} {
-                          transform-origin: ${halfWidth}px ${y}px
+                          transform-origin: ${center}px ${y}px
                       }
 							      `}
                     </style>
@@ -196,9 +183,9 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
                         id={`bar-${groupTwo.dataKey}-${d[config.dataDescription?.xKey]}`}
                         className='bar group-2'
                         key={`bar-${groupTwo.dataKey}-${d[config.dataDescription?.xKey]}`}
-                        x={halfWidth}
+                        x={center}
                         y={y}
-                        width={xScale(d[config.series[1].dataKey])}
+                        width={barWidth}
                         height={barHeight}
                         fill={groupTwo.color}
                         onMouseEnter={() => {}}
@@ -215,7 +202,7 @@ const PairedBarChart = ({ width, height, originalWidth, yAxisWidth }) => {
                           textAnchor={isTextFits ? 'end' : 'start'}
                           dx={isTextFits ? -5 : 5}
                           verticalAnchor='middle'
-                          x={halfWidth + barWidth}
+                          x={barEnd}
                           y={y + config.barHeight / 2}
                           fill={isTextFits ? groupTwo.labelColor : '#000'}
                           fontSize={labelFontSize}

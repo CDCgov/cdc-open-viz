@@ -75,4 +75,7 @@ Q4,220,140
 - Stacked and horizontal Bars, wildcard or multiple suppression rules, tooltip and data-table substitution, gray and
   hide toggles, suppression-definition links, Axis Align, and keyboard legend behavior are intentionally deferred.
 - The matching suppressed and isolated Line regression remains a separate test.
+- The automated story opens with `Cases` and `Hospitalizations` mapped to `Quarter`, then tests suppression and
+  series isolation.
 - Automated story: `packages/editor/src/_stories/BAR-003.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`

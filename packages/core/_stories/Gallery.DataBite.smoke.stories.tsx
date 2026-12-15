@@ -10,7 +10,7 @@ const step = async (description: string, fn: () => Promise<void> | void) => {
 }
 
 const meta: Meta = {
-  title: 'Regression Tests/Gallery/Data Bites',
+  title: 'Regression Tests/_In Progress/Gallery/Data Bites',
   parameters: {
     layout: 'fullscreen',
     docs: {

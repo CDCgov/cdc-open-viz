@@ -203,6 +203,31 @@ function stripLinks(clonedTree: HTMLElement): void {
 }
 
 /**
+ * Remove interactive controls that should not be included in static image downloads
+ */
+function removeInteractiveElements(clonedTree: HTMLElement): void {
+  clonedTree.querySelectorAll('.brush-overlay').forEach(element => {
+    const overlay = element as HTMLElement
+    const overlayHeight = parseFloat(overlay.style.height) || parseFloat(getComputedStyle(overlay).height) || 0
+    const overlayMarginTop =
+      parseFloat(overlay.style.marginTop) || parseFloat(getComputedStyle(overlay).marginTop) || 0
+
+    let parent = overlay.parentElement
+    while (parent && parent !== clonedTree) {
+      const parentHeightValue = parent.style.height.trim()
+      const parentHeight = parseFloat(parentHeightValue)
+      if (parentHeightValue.endsWith('px') && Number.isFinite(parentHeight)) {
+        parent.style.height = `${Math.max(0, parentHeight - overlayHeight - overlayMarginTop)}px`
+        break
+      }
+      parent = parent.parentElement
+    }
+
+    overlay.remove()
+  })
+}
+
+/**
  * Convert canvas elements to images (canvas pixel data doesn't clone)
  */
 function convertCanvasToImages(baseSvg: HTMLElement, clonedViz: HTMLElement): void {
@@ -284,28 +309,31 @@ export function prepareScreenshotContainer(
   // 3. Strip all links (not clickable in static image)
   stripLinks(clonedTree)
 
-  // 4. Convert canvas elements to images
+  // 4. Remove interactive controls (not useful in static image)
+  removeInteractiveElements(clonedTree)
+
+  // 5. Convert canvas elements to images
   convertCanvasToImages(baseSvg, clonedViz)
 
-  // 5. Expand SVG widths to prevent clipping
+  // 6. Expand SVG widths to prevent clipping
   expandSvgWidths(clonedViz)
 
-  // 6. Calculate viz dimensions
+  // 7. Calculate viz dimensions
   const computedStyle = getComputedStyle(baseSvg)
   const vizWidth =
     parseFloat(computedStyle.width) -
     (parseFloat(computedStyle.paddingLeft) || 0) -
     (parseFloat(computedStyle.paddingRight) || 0)
 
-  // 7. Create and style container
+  // 8. Create and style container
   const container = document.createElement('div')
   container.style.width = `${vizWidth + 36}px`
   container.style.padding = '18px'
 
-  // 8. Reset viz padding
+  // 9. Reset viz padding
   clonedViz.style.padding = '0'
 
-  // 9. Append cloned tree to container
+  // 10. Append cloned tree to container
   container.appendChild(clonedTree)
 
   return container

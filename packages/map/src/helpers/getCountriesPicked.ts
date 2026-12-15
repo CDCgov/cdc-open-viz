@@ -1,4 +1,4 @@
-import { supportedCountries } from '../data/supported-geos'
+import { resolveWorldBoundary, worldGeographyOptions } from './worldGeography'
 import type { MapConfig } from '../types/MapConfig'
 
 export interface CountryPickedInfo {
@@ -12,75 +12,14 @@ export const getCountriesPicked = (config: MapConfig): CountryPickedInfo[] => {
   }
 
   return config.general.countriesPicked.map(country => {
-    // Validate that the ISO code exists in our supported countries
-    if (!supportedCountries[country.iso]) {
-      console.error(`Country ISO code "${country.iso}" not found in supported countries.`)
-    }
-
     return {
-      iso: country.iso,
+      iso: resolveWorldBoundary(country.iso) ?? resolveWorldBoundary(country.name) ?? country.iso,
       name: country.name
     }
   })
 }
 
-/**
- * ISO codes that are in supported-geos.js but don't have geometries in world-topo.json
- * These are filtered out to prevent users from selecting countries that won't render
- */
-const EXCLUDED_ISOS = new Set([
-  // US Territories (not in topology - grouped with USA or missing)
-  'ASM',
-  'GUM',
-  'MNP',
-  'VIR',
-  // Small territories/islands without separate geometries
-  'ALA',
-  'AIA',
-  'AND',
-  'ABW',
-  'BES',
-  'BMU',
-  'BVT',
-  'CXR',
-  'CCK',
-  'COK',
-  'CUW',
-  'FRO',
-  'GGY',
-  'HMD',
-  'IMN',
-  'JEY',
-  'LIE',
-  'MCO',
-  'MSR',
-  'NRU',
-  'NIU',
-  'NFK',
-  'PCN',
-  'SGS',
-  'SJM',
-  'TKL',
-  'TCA',
-  'TUV',
-  'VAT',
-  'WLF'
-])
-
-/**
- * Helper to get all supported countries formatted for dropdown options
- * Filters to only valid ISO 3166-1 alpha-3 codes and removes countries without topology
- */
-export const getSupportedCountryOptions = () => {
-  return Object.keys(supportedCountries)
-    .filter(iso => /^[A-Z]{3}$/.test(iso)) // Only proper 3-letter ISO codes
-    .filter(iso => !EXCLUDED_ISOS.has(iso)) // Exclude countries without topology
-    .map(iso => ({
-      value: iso,
-      label: supportedCountries[iso][0] // Use the first (primary) name
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label)) // Sort alphabetically by name
-}
+export const getSupportedCountryOptions = () => worldGeographyOptions.map(({ code, label }) => ({ value: code, label }))
 
 /**
  * Helper to determine if the map should show only selected countries
