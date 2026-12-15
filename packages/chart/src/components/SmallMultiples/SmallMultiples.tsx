@@ -203,12 +203,14 @@ const SmallMultiples: React.FC<SmallMultiplesProps> = ({
       headersByRow[rowIndex].push(header)
     })
 
+    const headers = headersByRow.flat()
+    if (!headers.length) return
+
     const alignHeaders = () => {
-      const headers = headersByRow.flat()
       headers.forEach(header => {
         header.style.minHeight = '0'
       })
-      const heights = headersByRow.map(row => Math.max(...row.map(header => header.offsetHeight)))
+      const heights = headersByRow.map(row => Math.max(...row.map(header => header.getBoundingClientRect().height)))
       headersByRow.forEach((row, index) => {
         row.forEach(header => {
           header.style.minHeight = `${heights[index]}px`
@@ -216,12 +218,23 @@ const SmallMultiples: React.FC<SmallMultiplesProps> = ({
       })
     }
     alignHeaders()
-    // Observe content, not the headers whose minimum heights we change, to avoid resize feedback.
-    const observer = new ResizeObserver(alignHeaders)
-    headersByRow.flat().forEach(header => {
+    if (typeof ResizeObserver === 'undefined') return
+    // Wait for the next frame before writing layout from a resize notification.
+    let frame: number | undefined
+    const observer = new ResizeObserver(() => {
+      if (frame !== undefined) return
+      frame = requestAnimationFrame(() => {
+        frame = undefined
+        alignHeaders()
+      })
+    })
+    headers.forEach(header => {
       Array.from(header.children).forEach(child => observer.observe(child))
     })
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      if (frame !== undefined) cancelAnimationFrame(frame)
+    }
   }, [tileItems, tilesPerRow, config])
 
   // Calculate container height from measured tile heights

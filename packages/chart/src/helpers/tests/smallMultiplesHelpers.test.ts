@@ -206,6 +206,26 @@ describe('small multiple title templates', () => {
     expect(applyTileOrder(items, 'asc', [], config).map(item => item.key)).toEqual(['1', '2', '10'])
   })
 
+  it.each(['first', 'all'] as const)(
+    'escapes %s column values and metadata while preserving registry icons',
+    selectionMode => {
+      const config = buildConfig({
+        enableMarkupVariables: true,
+        markupVariables: [
+          { ...variable, selectionMode },
+          { name: 'source', tag: '{{source}}', sourceType: 'metadata', metadataKey: 'source', conditions: [] },
+          { name: 'trend', tag: '{{trend}}', sourceType: 'icon', iconId: 'trend-arrow-up', conditions: [] }
+        ],
+        dataMetadata: { source: '<em>Report</em>' },
+        smallMultiples: { titleTemplate: '<b>{{tileTitle}}</b> {{value}} {{source}} {{trend}}' }
+      })
+
+      const title = processTileTitle(config, 'A', [{ Value: '<em>draft</em> & notes' }])
+      expect(title).toContain('<b>A</b> &lt;em&gt;draft&lt;/em&gt; &amp; notes &lt;em&gt;Report&lt;/em&gt;')
+      expect(title).toContain('<svg ')
+    }
+  )
+
   it('uses generic levels from each condition tile and only the latest flagged week', () => {
     const config = buildConfig({
       enableMarkupVariables: true,

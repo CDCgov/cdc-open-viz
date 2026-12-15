@@ -182,25 +182,34 @@ export const getTileDisplayTitle = (mode, seriesKey, tileValue, tileKey, config)
 export const getTileTitleTemplate = (config: ChartConfig): string =>
   typeof config.smallMultiples?.titleTemplate === 'string' ? config.smallMultiples.titleTemplate : '{{tileTitle}}'
 
-/** Keep reserved labels literal and prevent authored variables from overriding the built-in token. */
-export const processTileTitle = (config: ChartConfig, displayTitle: unknown, tileData: object[]): string => {
+/** Resolve title tokens for a text node or an already-parsed attribute value. */
+export const processTileTitle = (
+  config: ChartConfig,
+  displayTitle: unknown,
+  tileData: object[],
+  content = getTileTitleTemplate(config),
+  context: 'text' | 'attribute' = 'text'
+): string => {
   const variables = Array.isArray(config.markupVariables)
     ? config.markupVariables.filter(
         variable => variable && typeof variable === 'object' && typeof variable.tag === 'string'
       )
     : []
 
-  return getTileTitleTemplate(config)
+  const label = String(displayTitle ?? '')
+  const escapeValues = context === 'text'
+  return content
     .split('{{tileTitle}}')
     .map(part =>
       config.enableMarkupVariables && variables.length
         ? processMarkupVariables(part, tileData, variables, {
             locale: config.locale,
-            dataMetadata: config.dataMetadata
+            dataMetadata: config.dataMetadata,
+            escapeDataValues: escapeValues
           }).processedContent
         : part
     )
-    .join(escape(String(displayTitle ?? '')))
+    .join(escapeValues ? escape(label) : label)
 }
 
 /**
