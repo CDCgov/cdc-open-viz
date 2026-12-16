@@ -44,9 +44,9 @@ const MultiDashboardWrapper: React.FC<MultiDashboardProps> = ({
   const getSelectedConfig = (config: MultiDashboardConfig): number | null => {
     if (!config.multiDashboards) return null
     // if query parameter, select based on query parameter
-    const selectedConfig = getQueryParams()['cove-tab']
-    if (selectedConfig !== undefined && Number(selectedConfig) < config.multiDashboards.length) {
-      return Number(selectedConfig)
+    const selectedConfig = Number(getQueryParams()['cove-tab'])
+    if (Number.isInteger(selectedConfig) && selectedConfig >= 0 && selectedConfig < config.multiDashboards.length) {
+      return selectedConfig
     }
     // else select the first available
     return 0
