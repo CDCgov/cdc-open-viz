@@ -16,6 +16,7 @@ import data from '../components/DataImport/components/samples/valid-region-data.
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. Regional Map',
+  id: 'regression-tests-map-scripts',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
@@ -133,7 +134,7 @@ const mapConfig = createNewMapConfig({ type: 'map', data })
 const primaryColumn = 'Current Week Positivity'
 
 export const MAP002: Story = {
-  name: 'US Regional Map Regression',
+  name: 'MAP-002 — US Regional Map Regression',
   args: {
     config: {
       ...mapConfig,

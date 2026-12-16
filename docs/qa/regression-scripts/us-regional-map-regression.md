@@ -93,6 +93,9 @@ Interactivity and Visual settings.
 
 ## Notes
 
+- The [shared map text story](../../../packages/editor/src/_stories/SharedGeneralText.Regression.stories.tsx) verifies that the super title sits above and aligns with the main heading and that the message sits between the heading and the map.
+- The [shared map data table story](../../../packages/map/src/_stories/CdcMap.Editor.DataTableSectionTests.stories.tsx) verifies authored numeric sort order in both directions and sorting from the rendered column header.
+
 - The manual script exercises the complete chooser-to-editor workflow.
 - Accepted technical debt: automation ignores only the known React uncontrolled-to-controlled input warning from
   `packages/core/components/EditorPanel/Inputs.tsx` when adding the additional `Change` column; every other console

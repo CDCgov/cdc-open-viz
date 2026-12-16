@@ -113,6 +113,9 @@ HTML-enabled legend text, location links, and representative Data Table, Interac
 
 ## Notes
 
+- After authoring the special class, switch to the Boxes legend. Toggle **Show Special Classes Last** and verify that the special label moves between first and last while Argentina retains its assigned fill.
+- The [selected-country zoom story](../../../packages/map/src/_stories/CdcMap.Zoom.stories.tsx) checks that zooming in and out preserves the Canada, Mexico, and United States selection with unselected countries hidden.
+
 - This script covers the complete chooser-to-editor workflow and representative General, Data Table, Interactivity,
   and Visual controls. Time Playback, Bubble Layers, Custom Map Layers, Markup Variables, Small Multiples, and Text
   Annotations are separate feature workflows and are intentionally outside MAP-003.

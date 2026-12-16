@@ -17,6 +17,7 @@ import { createStateMapRegressionConfig } from './stateMapRegression'
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. State or County Map',
+  id: 'regression-tests-map-scripts',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />

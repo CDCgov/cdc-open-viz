@@ -14,6 +14,7 @@ import { createStateMapRegressionConfig } from './stateMapRegression'
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. State or County Map',
+  id: 'regression-tests-map-scripts',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
@@ -40,7 +41,7 @@ const getVisibleTooltipText = (canvasElement: HTMLElement) => {
 }
 
 export const MAP001: Story = {
-  name: 'Standard US State Map - No FIPS Codes',
+  name: 'MAP-001 — Standard US State Map - No FIPS Codes',
   args: { config: createStateMapRegressionConfig('Rate') },
   play: async ({ canvasElement, mount, step }) => {
     const canvas = within(canvasElement)
