@@ -1,10 +1,12 @@
+import parse from 'html-react-parser'
+import escape from 'lodash/escape'
 import React, { useContext, useRef, useEffect, useState } from 'react'
 import LinearChart from '../LinearChart'
 import { ParentSize } from '@visx/responsive'
 import ConfigContext from '../../ConfigContext'
 import { ColorScale } from '../../types/ChartContext'
 import cloneConfig from '@cdc/core/helpers/cloneConfig'
-import { getTileDisplayTitle } from '../../helpers/smallMultiplesHelpers'
+import { getTileDisplayTitle, getTileTitleTemplate, processTileTitle } from '../../helpers/smallMultiplesHelpers'
 import getViewport from '@cdc/core/helpers/getViewport'
 import { ChartConfig } from '../../types/ChartConfig'
 import { getAxisLabelFontSize } from '../../helpers/axisLabelFontSize'
@@ -130,6 +132,7 @@ const SmallMultipleTile: React.FC<SmallMultipleTileProps> = ({
   }
 
   const displayTitle = getTileDisplayTitle(mode, seriesKey, tileValue, tileKey, config)
+  const titleTemplate = getTileTitleTemplate(config)
   const showTopYAxisTitle =
     titlePlacementIsTop && isFirstInRow && !config.hideYAxisLabel && Boolean(tileConfig.runtime?.yAxis?.label)
 
@@ -199,7 +202,26 @@ const SmallMultipleTile: React.FC<SmallMultipleTileProps> = ({
   return (
     <div ref={fullTileRef} className='small-multiple-tile'>
       <div ref={onHeaderRef} className={`tile-header${showTopYAxisTitle ? ' tile-header--with-top-y-axis-title' : ''}`}>
-        <div className='tile-title'>{displayTitle}</div>
+        {titleTemplate.trim() && (
+          <div className='tile-title cove-prose'>
+            {parse(titleTemplate, {
+              replace: node => {
+                if (node.type === 'text' && node.data.includes('{{')) {
+                  const content = processTileTitle(config, displayTitle, tileData, escape(node.data))
+                  // Reparse to render registry SVGs. The processor escapes data values.
+                  return <>{parse(content)}</>
+                }
+                if (node.type !== 'tag') return
+                // Fill textual attributes after parsing so labels cannot change HTML structure.
+                for (const [name, value] of Object.entries(node.attribs)) {
+                  if (value.includes('{{') && /^(title|alt|aria-label|aria-description|data-.+)$/.test(name)) {
+                    node.attribs[name] = processTileTitle(config, displayTitle, tileData, value, 'attribute')
+                  }
+                }
+              }
+            })}
+          </div>
+        )}
         {showTopYAxisTitle && (
           <div className='y-axis-top-title' style={{ fontSize: `${topYAxisTitleFontSize}px` }}>
             {tileConfig.runtime.yAxis.label}

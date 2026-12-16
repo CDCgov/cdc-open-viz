@@ -227,6 +227,7 @@ const createInitialState = () => {
       tileOrder: [],
       tileOrderType: 'asc',
       tileTitles: {},
+      titleTemplate: '{{tileTitle}}',
       independentYAxis: false,
       colorMode: 'same',
       synchronizedTooltips: true,
