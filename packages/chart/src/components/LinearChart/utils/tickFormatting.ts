@@ -36,7 +36,7 @@ export const useTickFormatters = (options: TickFormattingOptions) => {
    * Format ticks for the left (Y) axis
    */
   const handleLeftTickFormatting = useCallback(
-    (tick: number | string, index: number, ticks: any[]) => {
+    (tick: number | string, index: number) => {
       // Handle logarithmic scale
       let processedTick = typeof tick === 'number' ? handleLogarithmicTick(tick, isLogarithmicAxis) : tick
 
@@ -51,19 +51,10 @@ export const useTickFormatters = (options: TickFormattingOptions) => {
         return formatDate(parseDate(processedTick))
       }
 
-      // Vertical orientation with small range (needs more precision)
-      if (orientation === 'vertical' && max - min < 3 && !config.dataFormat?.roundTo) {
-        return formatNumber(processedTick, 'left', shouldAbbreviate, false, false, '1', {
-          index,
-          length: ticks.length
-        })
-      }
-
-      // Standard vertical orientation formatting
       if (orientation === 'vertical') {
-        return formatNumber(processedTick, 'left', shouldAbbreviate, false, false, undefined, {
-          index,
-          length: ticks.length
+        const roundTo = max - min < 3 && !config.dataFormat?.roundTo ? '1' : undefined
+        return formatNumber(processedTick, 'left', shouldAbbreviate, false, false, roundTo, {
+          isLeftAxisTick: true
         })
       }
 

@@ -128,6 +128,9 @@ export const Wastewater_Variant_Abundance_Under_One_Percent: Story = {
         tooltip => tooltip.includes('Week ending: 2024-08-17') && tooltip.includes('LB.1: 1.04%')
       )
       const dataTable = canvasElement.querySelector('.data-table')
+      const leftAxisTickLabels = Array.from(canvasElement.querySelectorAll('.left-axis .vx-axis-tick text')).map(tick =>
+        tick.textContent?.trim()
+      )
       const tableRows = Array.from(dataTable?.querySelectorAll('tbody tr') || []).map(row =>
         Array.from(row.querySelectorAll('th, td')).map(cell => cell.textContent?.trim())
       )
@@ -136,6 +139,8 @@ export const Wastewater_Variant_Abundance_Under_One_Percent: Story = {
       expect(xecUnderOneTooltip).toBeDefined()
       expect(exactCutoffTooltip).toBeDefined()
       expect(aboveCutoffTooltip).toBeDefined()
+      expect(leftAxisTickLabels).toContain('0')
+      expect(leftAxisTickLabels).not.toContain('<1%')
       expect(dataTable).toBeInTheDocument()
       expect(tableRows[0]).toEqual(['2024-08-03', '84.16%', '9.84%', '5.52%', '<1%', '<1%'])
       expect(tableRows[1]).toEqual(['2024-08-10', '71.08%', '17.82%', '10.48%', '1%', '<1%'])

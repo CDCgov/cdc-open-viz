@@ -1015,11 +1015,11 @@ const CdcChart: React.FC<CdcChartProps> = ({
     addColPrefix,
     addColSuffix,
     addColRoundTo,
-    { index, length } = { index: null, length: null }
+    { isLeftAxisTick = false } = {}
   ) => {
     if (num === '') return 'N/A'
-    // if num is NaN return num
-    if (num === undefined || num === null) return num
+    // Preserve the bare zero label on the left axis.
+    if (num === undefined || num === null || (isLeftAxisTick && num === 0)) return num
     if (isNaN(num)) return num
     // Check if the input number is negative
     const isNegative = num < 0
@@ -1125,16 +1125,18 @@ const CdcChart: React.FC<CdcChartProps> = ({
     if (!config.dataFormat) return num
     let isBelowDataCutoff = false
     if (hasDataCutoff(config.dataCutoff)) {
-      let cutoff = numberFromString(config.dataCutoff)
+      const cutoff = numberFromString(config.dataCutoff)
 
       if (typeof cutoff === 'number' && num < cutoff) {
         num = cutoff
-        isBelowDataCutoff = true
-        const cutoffDecimalPlaces = getDataCutoffDecimalPlaces(config.dataCutoff)
-        stringFormattingOptions = {
-          ...stringFormattingOptions,
-          minimumFractionDigits: cutoffDecimalPlaces,
-          maximumFractionDigits: cutoffDecimalPlaces
+        if (!isLeftAxisTick) {
+          isBelowDataCutoff = true
+          const cutoffDecimalPlaces = getDataCutoffDecimalPlaces(config.dataCutoff)
+          stringFormattingOptions = {
+            ...stringFormattingOptions,
+            minimumFractionDigits: cutoffDecimalPlaces,
+            maximumFractionDigits: cutoffDecimalPlaces
+          }
         }
       }
     }
