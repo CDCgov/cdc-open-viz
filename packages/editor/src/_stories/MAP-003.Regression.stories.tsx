@@ -20,6 +20,7 @@ import {
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/World Map',
+  id: 'regression-tests-map-scripts',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }
@@ -120,7 +121,7 @@ const setNumberInput = (input: HTMLInputElement, value: string) => {
 }
 
 export const MAP003: Story = {
-  name: 'World Numeric Map Regressions',
+  name: 'MAP-003 — World Numeric Map Regressions',
   args: { config: {} },
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
@@ -337,6 +338,26 @@ export const MAP003: Story = {
       const unifiedLegendText = canvasElement.querySelector('[aria-label="Map Legend"]')?.textContent || ''
       for (const label of getLegendText(canvasElement)) expect(unifiedLegendText).toContain(label)
       expect(unifiedLegendText.replace(/\s+/g, '')).toContain('SpecialCategory5')
+
+      const legendStyle = getSelectByLabel(legendAccordion, 'Legend Style')
+      await user.selectOptions(legendStyle, 'boxes')
+      const specialClassesLast = getCheckbox(legendAccordion, 'Show Special Classes Last')
+      const legendItems = () =>
+        Array.from(canvasElement.querySelectorAll('[aria-label="Map Legend"] .legend-container__li-btn'), item =>
+          item.textContent?.replace(/\s+/g, ' ').trim()
+        )
+      if (!specialClassesLast.checked) await user.click(specialClassesLast)
+      await waitFor(() => expect(legendItems().at(-1)).toBe('Special Category 5'))
+      const regularItems = legendItems().slice(0, -1)
+      expect(regularItems).toHaveLength(6)
+      expect(regularItems).toContain('No data')
+      expect(getCountryFill(canvasElement, 'ARG')).toBe(specialColor)
+      await user.click(specialClassesLast)
+      await waitFor(() => expect(legendItems()).toEqual(['Special Category 5', ...regularItems]))
+      expect(getCountryFill(canvasElement, 'ARG')).toBe(specialColor)
+      await user.click(specialClassesLast)
+      await waitFor(() => expect(legendItems()).toEqual([...regularItems, 'Special Category 5']))
+      await user.selectOptions(legendStyle, 'gradient')
 
       const dataTableAccordion = await openEditorAccordion(canvasElement, 'Data Table')
       const searchCheckbox = getCheckbox(dataTableAccordion, 'Enable Search')

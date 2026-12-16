@@ -13,6 +13,7 @@ type Story = StoryObj<typeof CdcMap>
 
 const mapMeta: Meta<typeof CdcMap> = {
   title: 'Regression Tests/Shared/Filters/Map',
+  id: 'regression-tests-map-scripts-filters',
   component: CdcMap,
   parameters: {
     layout: 'fullscreen'
@@ -129,7 +130,7 @@ const FILTER_STYLES = [
 ]
 
 export const FiltersSectionTests: Story = {
-  name: 'Filter Styles',
+  name: 'MAP-003 — Filter Styles and Nested Selection',
   args: {
     ...DEFAULT_ARGS
   },
@@ -442,6 +443,29 @@ export const FiltersSectionTests: Story = {
     expect(getNestedSelect('Subgroup Description Field')).toBeEnabled()
     expect(within(getFilterBlock()).getByLabelText('Create query parameters')).toBeEnabled()
     expect(within(getFilterBlock()).getByLabelText('Display subgrouping only')).toBeEnabled()
+
+    const dropdown = canvasElement.querySelector('.cove-visualization__filters-section .nested-dropdown')!
+    const search = dropdown.querySelector<HTMLInputElement>('input.search-input')!
+    for (const [state, site, rate] of [
+      ['Alabama', 'Vehicle', '130'],
+      ['Alaska', 'Work', '40']
+    ]) {
+      await performAndAssert(
+        `${state} → ${site} updates the mapped rate`,
+        () => stateTooltip(canvasElement, state),
+        async () => {
+          await userEvent.click(search)
+          const choices = within(dropdown as HTMLElement)
+          const group = choices.getByRole('treeitem', { name: state, exact: true })
+          if (group.querySelector('[role="group"]')?.getAttribute('aria-expanded') === 'false') {
+            await userEvent.click(group)
+          }
+          await userEvent.click(choices.getByRole('treeitem', { name: `${state} ${site}`, exact: true }))
+        },
+        (_before, after) => after.includes(rate)
+      )
+    }
+    expect(stateTooltip(canvasElement, 'Alabama')).not.toContain('130')
   }
 }
 

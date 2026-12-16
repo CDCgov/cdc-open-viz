@@ -71,6 +71,10 @@ state selector and unselected-state visibility behavior unique to single-state m
 
 ## Notes
 
+- Switch Alabama → Georgia → Alabama. Confirm Georgia renders 159 counties including Cobb, then that all 67 Alabama counties and Autauga's value return.
+- The [Alaska census-year story](../../../packages/map/src/_stories/CdcMap.CountyGeography.stories.tsx) binds a Year filter to the county census year. Valdez-Cordova (`02261`) is present in 2019. Chugach (`02063`) and Copper River (`02066`) replace it in 2020. Returning to 2019 restores the original path.
+- The 2020 Alaska fixture preserves the Alaska county and state geometries and referenced arcs from the [CDC 2020 county topology](https://www.cdc.gov/TemplatePackage/contrib/data/county-topography/cb_2020_us_county_20m.json).
+
 - Dedicated map stories cover zoom behavior; this regression stays focused on the complete authoring workflow.
 - The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
   chooser and import steps.

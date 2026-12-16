@@ -19,6 +19,7 @@ import { prepareRegressionCsv } from './preparedRegressionData'
 
 const meta: Meta<typeof CdcEditor> = {
   title: 'Regression Tests/Map/U.S. State Map',
+  id: 'regression-tests-map-scripts',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' },
   render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
@@ -213,6 +214,24 @@ export const MAP006: Story = {
       )
       expect(activeHideUnselected).toBeChecked()
       await waitFor(() => expect(latestConfig.general.hideUnselectedStates).toBe(true))
+
+      const states = within(stateMultiSelect!)
+      const selectState = async (name: string) => {
+        await user.click(stateMultiSelect!.querySelector<HTMLButtonElement>('button[aria-label="Expand"]')!)
+        await user.click(states.getByRole('option', { name, exact: true }))
+      }
+      await user.click(states.getByRole('button', { name: 'Remove' }))
+      await selectState('Georgia')
+      expect(await canvas.findByRole('img', { name: 'Georgia county map' })).toBeVisible()
+      await waitFor(() => expect(counties(canvasElement)).toHaveLength(159))
+      expect(county(canvasElement, '13067', 'Cobb County')).toBeVisible()
+      expect(canvasElement.querySelector('g.county[data-geo-id="01001"]')).not.toBeInTheDocument()
+
+      await user.click(states.getByRole('button', { name: 'Remove' }))
+      await selectState('Alabama')
+      expect(await canvas.findByRole('img', { name: 'Alabama county map' })).toBeVisible()
+      await waitFor(() => expect(counties(canvasElement)).toHaveLength(67))
+      expect(tooltipText(county(canvasElement, '01001', 'Autauga County'))).toContain('Percent Vaccinated: 34.13')
 
       columnsSection = await openEditorAccordion(canvasElement, 'Columns')
       expect(
