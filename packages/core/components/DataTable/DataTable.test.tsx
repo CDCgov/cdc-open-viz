@@ -1898,6 +1898,47 @@ describe('DataTable search', () => {
   })
 })
 
+describe('DataTable grouped row_type columns', () => {
+  it.each([true, false])('keeps headers aligned when row_type visibility is %s', visible => {
+    const data = [
+      {
+        location: 'Arizona',
+        overall: '1062',
+        row_type: 'row_group_total',
+        use: 'Any Alcohol Use',
+        year_end: '2021',
+        year_start: '2020'
+      }
+    ]
+    const config = {
+      type: 'table',
+      visualizationType: 'table',
+      columns: { row_type: { name: 'row_type', dataTable: visible } },
+      dataFormat: {},
+      table: { show: true, showVertical: true, expanded: true, collapsible: false, groupBy: 'location' }
+    } as any
+
+    const { container } = render(
+      <DataTable
+        config={config}
+        rawData={data}
+        runtimeData={data}
+        expandDataTable={true}
+        tableTitle='Data Table'
+        viewport='lg'
+        tabbingId='grouped-row-type'
+      />
+    )
+
+    const headers = Array.from(container.querySelectorAll('thead th'), header => header.textContent)
+    const cells = Array.from(container.querySelectorAll('tbody tr:last-child td'), cell => cell.textContent)
+
+    expect(headers).toEqual(['overall', ...(visible ? ['row_type'] : []), 'use', 'year_end', 'year_start'])
+    expect(cells).toEqual(['1062', ...(visible ? ['row_group_total'] : []), 'Any Alcohol Use', '2021', '2020'])
+    expect(cells).toHaveLength(headers.length)
+  })
+})
+
 describe('DataTable sort control accessibility', () => {
   const assertHeaderSortWiring = (container: HTMLElement, instructionPattern: RegExp) => {
     const headers = Array.from(container.querySelectorAll('th[role="columnheader"]'))
