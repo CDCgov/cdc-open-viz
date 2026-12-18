@@ -31,11 +31,12 @@ export const generateRuntimeFilters = (state, hash, runtimeFilters) => {
       }
 
       if (type !== 'url') {
+        const savedValues = values
         values = getUniqueValues(state.data, columnName)
 
-        if (state.filters[idx].order === 'cust') {
-          if (state.filters[idx]?.values.length > 0) {
-            values = state.filters[idx].values
+        if (order === 'cust') {
+          if (Array.isArray(savedValues) && savedValues.length > 0) {
+            values = savedValues
           }
         } else {
           values = values.sort(sort)
