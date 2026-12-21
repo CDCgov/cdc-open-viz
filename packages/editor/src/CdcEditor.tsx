@@ -80,11 +80,24 @@ const CdcEditor: React.FC<WCMSProps> = ({
     modernizationActiveRef.current = modernization.isActive
   }, [modernization.isActive])
 
-  const setTempConfigAndUpdate = useCallback(config => {
-    if (modernizationActiveRef.current) return
-    updateVizConfig(cloneConfig(config))
-    dispatch({ type: 'EDITOR_TEMP_SAVE', payload: config })
-  }, [])
+  const setTempConfigAndUpdate = useCallback(
+    config => {
+      if (modernizationActiveRef.current) return
+
+      const sourceConfig = state.config
+      // Configure can supply transformed rows in data. Preserve the imported source for saves and tab changes.
+      const configToSave =
+        sourceConfig.type !== 'dashboard' &&
+        !sourceConfig.vegaConfig &&
+        !sourceConfig.vegaType &&
+        (sourceConfig.dataDescription || Array.isArray(sourceConfig.formattedData))
+          ? { ...config, data: sourceConfig.data }
+          : config
+      updateVizConfig(cloneConfig(configToSave))
+      dispatch({ type: 'EDITOR_TEMP_SAVE', payload: configToSave })
+    },
+    [state.config]
+  )
 
   const resizeObserver = new ResizeObserver(entries => {
     const container = entries[0]

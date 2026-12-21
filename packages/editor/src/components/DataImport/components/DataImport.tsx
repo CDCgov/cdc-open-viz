@@ -429,11 +429,6 @@ const DataImport = () => {
   useEffect(() => {
     const newConfig = { ...(tempConfig || config) }
 
-    if (tempConfig && usesStandaloneDataDesigner && standaloneRawData.current) {
-      // Configure can return rendered rows in data. Describe Data needs the source rows.
-      newConfig.data = standaloneRawData.current
-    }
-
     if (undefined === config.formattedData && config.dataDescription) {
       const formattedData = transform.developerStandardize(config.data, config.dataDescription)
 
@@ -442,6 +437,28 @@ const DataImport = () => {
 
     dispatch({ type: 'EDITOR_SAVE', payload: newConfig })
   }, []) // eslint-disable-line
+
+  useEffect(() => {
+    if (
+      !usesStandaloneDataDesigner ||
+      !config.dataDescription ||
+      config.data ||
+      !remotePreview ||
+      remotePreview.url !== config.dataUrl ||
+      !remotePreview.data.length
+    ) {
+      return
+    }
+
+    const transform = new DataTransform()
+    const data = transform.autoStandardize(remotePreview.data)
+    if (!data?.length) return
+
+    dispatch({
+      type: 'EDITOR_SET_CONFIG',
+      payload: { ...config, data, formattedData: transform.developerStandardize(data, config.dataDescription) }
+    })
+  }, [config, dispatch, remotePreview, usesStandaloneDataDesigner])
 
   // todo: code repetition in Widget.jsx?
   const updateDescriptionProp = (datasetKey, key, value) => {

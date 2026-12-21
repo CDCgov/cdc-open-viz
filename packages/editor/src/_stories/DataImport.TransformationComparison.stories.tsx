@@ -43,6 +43,14 @@ export default meta
 
 type Story = StoryObj<typeof CdcEditor>
 
+const enableDeveloperMode = () => {
+  const originalUrl = window.location.href
+  const developerUrl = new URL(originalUrl)
+  developerUrl.searchParams.set('isCoveDeveloper', 'true')
+  window.history.replaceState({}, '', developerUrl)
+  return () => window.history.replaceState({}, '', originalUrl)
+}
+
 const getTableStyles = (table: HTMLElement) => {
   const header = getComputedStyle(table.querySelector('thead th')!)
   const cell = getComputedStyle(table.querySelector('tbody td')!)
@@ -84,22 +92,67 @@ export const ReopenWithPartialRoles: Story = {
   }
 }
 
+const comparisonDataUrl = '/data-import-comparison.json'
+
+export const ReturnToImportWithUrlSource: Story = {
+  args: {
+    config: {
+      ...config,
+      data: undefined,
+      formattedData: undefined,
+      dataUrl: comparisonDataUrl,
+      dataFileSourceType: 'url'
+    }
+  },
+  beforeEach: () => {
+    const restoreDeveloperMode = enableDeveloperMode()
+    const originalFetch = window.fetch
+    window.fetch = (input, options) =>
+      String(input).endsWith(comparisonDataUrl)
+        ? Promise.resolve(Response.json(sourceData))
+        : originalFetch(input, options)
+    return () => {
+      window.fetch = originalFetch
+      restoreDeveloperMode()
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitForEditor(canvas)
+    await userEvent.click(canvas.getByText('2. Import Data'))
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Data Comparison' }))
+
+    const original = within(canvas.getByRole('table', { name: 'Original data' }))
+    const formatted = within(canvas.getByRole('table', { name: 'Formatted data' }))
+    expect(original.getByRole('columnheader', { name: 'Measure' })).toBeVisible()
+    expect(original.queryByRole('columnheader', { name: 'Cases' })).not.toBeInTheDocument()
+    expect(formatted.getByRole('columnheader', { name: 'Cases' })).toBeVisible()
+    expect(formatted.queryByRole('columnheader', { name: 'Measure' })).not.toBeInTheDocument()
+  }
+}
+
 export const DeveloperComparison: Story = {
   args: { config },
-  beforeEach: () => {
-    const originalUrl = window.location.href
-    const developerUrl = new URL(originalUrl)
-    developerUrl.searchParams.set('isCoveDeveloper', 'true')
-    window.history.replaceState({}, '', developerUrl)
-    return () => window.history.replaceState({}, '', originalUrl)
-  },
+  beforeEach: enableDeveloperMode,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
     await waitForEditor(canvas)
     await openAccordion(canvas, 'Data Series')
-    await user.selectOptions(await canvas.findByRole('combobox', { name: /^Add Data Series/ }), 'Cases')
+    const savedConfigs: Array<{ data?: typeof sourceData; series?: Array<{ dataKey: string }> }> = []
+    const captureConfig = (event: Event) => savedConfigs.push(JSON.parse((event as CustomEvent<string>).detail))
+    window.addEventListener('updateVizConfig', captureConfig)
+    try {
+      await user.selectOptions(await canvas.findByRole('combobox', { name: /^Add Data Series/ }), 'Cases')
+      await waitFor(() => {
+        const savedConfig = savedConfigs[savedConfigs.length - 1]
+        expect(savedConfig?.series).toEqual(expect.arrayContaining([expect.objectContaining({ dataKey: 'Cases' })]))
+        expect(savedConfig.data).toEqual(sourceData)
+      })
+    } finally {
+      window.removeEventListener('updateVizConfig', captureConfig)
+    }
     await user.click(canvas.getByText('2. Import Data'))
 
     const rightPane = canvasElement.querySelector<HTMLElement>('.right-col')!
