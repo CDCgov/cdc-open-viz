@@ -44,16 +44,19 @@ effective data =
 
 The important contract is therefore the transformed **shape**, not the continued presence of the `formattedData` property. The raw `data` and the shaping instructions in `dataDescription` remain the reproducible source for that shape.
 
-### Developer data comparison
+### Developer data preview tools
 
-When the editor URL enables COVE developer mode with `isCoveDeveloper=true`, the right-hand data pane adds two tabs:
+When the editor URL enables COVE developer mode with `isCoveDeveloper=true`, the right-hand data pane provides three tabs:
 
 - **Data Preview** remains the default and shows the existing preview table.
 - **Data Comparison** replaces that table with original and formatted JSON samples.
+- **Data Description** shows the dimensions of the original dataset and a column summary, followed by the first five rows. The summary covers every row and includes inferred types, missing and distinct counts, and minimum, mean, and maximum for numeric columns. Numeric-looking CSV text counts toward numeric statistics, while distinct counts use the original values.
+
+The **Describe Data selections** section in Data Description updates as you choose the orientation, number of series, row layout, and column assignments. It shows the choices applicable to the current layout and identifies any required selections still pending.
 
 Each JSON sample shows up to the first five records and reports the total number available. The formatted sample updates as Describe Data selections change. If the required selections are incomplete, the original sample remains visible and the formatted side explains that the transformation is not ready.
 
-The comparison is available only for standalone visualizations that use the standard Describe Data flow. It is not shown for dashboards, Forest Plot, or visualization types that bypass Describe Data. The selected tab is local UI state, is not saved in configuration, and does not change the transformation.
+These tabs appear for standalone visualizations with imported rows and the standard Describe Data flow. The selected tab is local UI state and does not affect the transformation.
 
 ## The choices at a glance
 

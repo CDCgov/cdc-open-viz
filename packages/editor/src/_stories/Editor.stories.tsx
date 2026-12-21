@@ -204,9 +204,32 @@ export const DownloadDashboardDatasetCSV: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await loadConfigFromTextArea(canvasElement, DashboardConfig)
+    const sourceFile = 'dashboard_example_map.csv'
+    const secondFile = 'second-dataset.csv'
+    await loadConfigFromTextArea(canvasElement, {
+      ...DashboardConfig,
+      datasets: {
+        ...DashboardConfig.datasets,
+        [secondFile]: { ...DashboardConfig.datasets[sourceFile], dataFileName: secondFile, preview: false }
+      }
+    })
     await user.click(canvas.getByText('2. Import Data'))
-    await expect(canvas.findByText('Data Sources')).resolves.toBeTruthy()
+    const table = await canvas.findByRole('table', { name: 'Data Sources' })
+    const dataSources = within(table)
+    expect(dataSources.getAllByRole('columnheader').map(header => header.textContent)).toEqual([
+      'File',
+      'Size',
+      'Type',
+      'Actions',
+      'Edit',
+      'Delete'
+    ])
+    expect(table.querySelector('thead')).toHaveStyle({ backgroundColor: '#005eaa' })
+    const sourceCell = dataSources.getByRole('cell', { name: sourceFile })
+    expect(sourceCell).toHaveStyle({ backgroundColor: '#eee' })
+    expect(dataSources.getByRole('cell', { name: secondFile })).toHaveStyle({ backgroundColor: '#fff' })
+    const sourceRow = within(sourceCell.closest('tr')!)
+    expect(sourceRow.getByRole('button', { name: 'Remove' })).toHaveStyle({ textDecorationLine: 'underline' })
 
     const originalCreateObjectURL = URL.createObjectURL
     const originalRevokeObjectURL = URL.revokeObjectURL
@@ -220,7 +243,7 @@ export const DownloadDashboardDatasetCSV: Story = {
     HTMLAnchorElement.prototype.click = () => {}
 
     try {
-      const downloadBtn = await canvas.findByRole('button', { name: 'Download' })
+      const downloadBtn = sourceRow.getByRole('button', { name: 'Download' })
       await user.click(downloadBtn)
 
       expect(capturedBlob).toBeTruthy()

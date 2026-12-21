@@ -1,17 +1,27 @@
 import { KeyboardEvent, ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 import { isCoveDeveloperMode } from '@cdc/core/helpers/queryStringUtils'
+import type { DataDescription } from '@cdc/core/types/DataDescription'
+
+import DataDescriptionPanel from './DataDescriptionPanel'
 
 const SAMPLE_SIZE = 5
+
+const tabs = [
+  { id: 'preview', label: 'Data Preview' },
+  { id: 'comparison', label: 'Data Comparison' },
+  { id: 'description', label: 'Data Description' }
+] as const
 
 type DataPreviewPanelProps = {
   children: ReactNode
   data?: Object[]
   formattedData?: Object[]
+  dataDescription?: Partial<DataDescription>
   eligible?: boolean
 }
 
-type PreviewTab = 'preview' | 'comparison'
+type PreviewTab = (typeof tabs)[number]['id']
 
 const stringifySample = (sample: Object[]) => {
   const ancestors: object[] = []
@@ -53,84 +63,77 @@ const JsonSample = ({ data, label, live = false }: { data: Object[]; label: stri
   )
 }
 
-const DataPreviewPanel = ({ children, data, formattedData, eligible = false }: DataPreviewPanelProps) => {
+const DataPreviewPanel = ({
+  children,
+  data,
+  formattedData,
+  dataDescription,
+  eligible = false
+}: DataPreviewPanelProps) => {
   const [activeTab, setActiveTab] = useState<PreviewTab>('preview')
   const id = useId()
-  const previewTabRef = useRef<HTMLButtonElement>(null)
-  const comparisonTabRef = useRef<HTMLButtonElement>(null)
+  const tabRefs = useRef<Partial<Record<PreviewTab, HTMLButtonElement | null>>>({})
 
-  const showComparison =
+  const showTabs =
     typeof window !== 'undefined' && eligible && isCoveDeveloperMode() && Array.isArray(data) && data.length > 0
 
   useEffect(() => {
     setActiveTab('preview')
   }, [data, eligible])
 
-  if (!showComparison) return <>{children}</>
+  if (!showTabs) return <>{children}</>
 
-  const tabIds = {
-    preview: `${id}-preview-tab`,
-    comparison: `${id}-comparison-tab`
-  }
-  const panelIds = {
-    preview: `${id}-preview-panel`,
-    comparison: `${id}-comparison-panel`
-  }
-
-  const activateTab = (tab: PreviewTab) => {
-    setActiveTab(tab)
-    const ref = tab === 'preview' ? previewTabRef : comparisonTabRef
-    ref.current?.focus()
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
 
-    if (event.key === 'Home') activateTab('preview')
-    else if (event.key === 'End') activateTab('comparison')
-    else activateTab(activeTab === 'preview' ? 'comparison' : 'preview')
+    let nextIndex = index
+    if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = tabs.length - 1
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length
+    else nextIndex = (index + 1) % tabs.length
+
+    const nextTab = tabs[nextIndex].id
+    setActiveTab(nextTab)
+    tabRefs.current[nextTab]?.focus()
   }
 
   return (
     <div className='data-preview-panel'>
       <div className='data-preview-panel__tabs' role='tablist' aria-label='Data preview display'>
-        <button
-          ref={previewTabRef}
-          type='button'
-          role='tab'
-          id={tabIds.preview}
-          aria-controls={panelIds.preview}
-          aria-selected={activeTab === 'preview'}
-          tabIndex={activeTab === 'preview' ? 0 : -1}
-          onClick={() => setActiveTab('preview')}
-          onKeyDown={handleKeyDown}
-        >
-          Data Preview
-        </button>
-        <button
-          ref={comparisonTabRef}
-          type='button'
-          role='tab'
-          id={tabIds.comparison}
-          aria-controls={panelIds.comparison}
-          aria-selected={activeTab === 'comparison'}
-          tabIndex={activeTab === 'comparison' ? 0 : -1}
-          onClick={() => setActiveTab('comparison')}
-          onKeyDown={handleKeyDown}
-        >
-          Data Comparison
-        </button>
+        {tabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            ref={button => {
+              tabRefs.current[tab.id] = button
+            }}
+            type='button'
+            role='tab'
+            id={`${id}-${tab.id}-tab`}
+            aria-controls={`${id}-${tab.id}-panel`}
+            aria-selected={activeTab === tab.id}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => setActiveTab(tab.id)}
+            onKeyDown={event => handleKeyDown(event, index)}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      <div id={panelIds.preview} role='tabpanel' aria-labelledby={tabIds.preview} hidden={activeTab !== 'preview'}>
+      <div
+        id={`${id}-preview-panel`}
+        role='tabpanel'
+        aria-labelledby={`${id}-preview-tab`}
+        hidden={activeTab !== 'preview'}
+      >
         {children}
       </div>
 
       <div
-        id={panelIds.comparison}
+        id={`${id}-comparison-panel`}
         role='tabpanel'
-        aria-labelledby={tabIds.comparison}
+        aria-labelledby={`${id}-comparison-tab`}
         hidden={activeTab !== 'comparison'}
       >
         {activeTab === 'comparison' && (
@@ -149,6 +152,18 @@ const DataPreviewPanel = ({ children, data, formattedData, eligible = false }: D
               </section>
             )}
           </div>
+        )}
+      </div>
+
+      <div
+        id={`${id}-description-panel`}
+        role='tabpanel'
+        aria-labelledby={`${id}-description-tab`}
+        hidden={activeTab !== 'description'}
+        tabIndex={0}
+      >
+        {activeTab === 'description' && (
+          <DataDescriptionPanel data={data} sampleSize={SAMPLE_SIZE} dataDescription={dataDescription} />
         )}
       </div>
     </div>

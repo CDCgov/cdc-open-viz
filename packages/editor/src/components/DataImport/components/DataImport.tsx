@@ -28,6 +28,7 @@ import { type Visualization } from '@cdc/core/types/Visualization'
 import { type DataSet } from '@cdc/core/types/DataSet'
 
 import './data-import.css'
+import '@cdc/core/components/DataTable/data-table.css'
 import '@cdc/core/components/managers/data-designer.css'
 
 import { errorMessages, maxFileSize } from '../../../helpers/errorMessages'
@@ -978,51 +979,46 @@ const DataImport = () => {
       <div className='left-col'>
         {config.type === 'dashboard' && Object.keys(config.datasets).length > 0 && (
           <>
-            <div className='heading-3'>Data Sources</div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Size</th>
-                  <th>Type</th>
-                  <th colSpan={4}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.keys(config.datasets).map(
-                  datasetKey =>
-                    config.datasets[datasetKey].dataFileName && (
-                      <tr key={`tr-${datasetKey}`}>
+            <h2 className='data-source-heading'>Data Sources</h2>
+            <div className='data-source-table-wrap' role='region' aria-label='Dataset list' tabIndex={0}>
+              <table className='data-source-table' aria-label='Data Sources'>
+                <thead>
+                  <tr>
+                    <th scope='col'>File</th>
+                    <th scope='col'>Size</th>
+                    <th scope='col'>Type</th>
+                    <th scope='col'>Actions</th>
+                    <th scope='col'>Edit</th>
+                    <th scope='col'>Delete</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.keys(config.datasets).map(datasetKey => {
+                    const dataset = config.datasets[datasetKey]
+                    if (!dataset.dataFileName) return null
+
+                    return (
+                      <tr key={datasetKey}>
                         <td>{getDatasetDisplayLabel(datasetKey, config.datasets)}</td>
-                        <td className='p-1'>{displaySize(config.datasets[datasetKey].dataFileSize)}</td>
-                        <td className='p-1'>{config.datasets[datasetKey].dataFileFormat}</td>
+                        <td>{displaySize(dataset.dataFileSize)}</td>
+                        <td>{dataset.dataFileFormat}</td>
                         <td>
-                          <Button
-                            variant='link'
-                            className='p-1'
-                            onClick={() => setGlobalDatasetProp(datasetKey, 'preview', true)}
-                          >
-                            Preview
-                          </Button>
-                        </td>
-                        <td>
-                          <button
-                            className='btn btn-link p-1'
-                            disabled={!config.datasets[datasetKey].data?.length}
-                            onClick={() =>
-                              downloadCSV(
-                                config.datasets[datasetKey].data,
-                                config.datasets[datasetKey].dataFileName || datasetKey
-                              )
-                            }
-                          >
-                            Download
-                          </button>
+                          <div className='data-source-table__actions'>
+                            <Button variant='link' onClick={() => setGlobalDatasetProp(datasetKey, 'preview', true)}>
+                              Preview
+                            </Button>
+                            <Button
+                              variant='link'
+                              disabled={!dataset.data?.length}
+                              onClick={() => downloadCSV(dataset.data, dataset.dataFileName)}
+                            >
+                              Download
+                            </Button>
+                          </div>
                         </td>
                         <td>
                           <Button
                             variant='link'
-                            className='p-1'
                             onClick={() => {
                               if (editingDataset === datasetKey) {
                                 setEditingDataset(undefined)
@@ -1030,11 +1026,9 @@ const DataImport = () => {
                                 setKeepURL(false)
                               } else {
                                 setEditingDataset(datasetKey)
-                                if (config.datasets[datasetKey].dataFileSourceType === 'url') {
-                                  setExternalURL(
-                                    config.datasets[datasetKey].dataUrl || config.datasets[datasetKey].dataFileName
-                                  )
-                                  setKeepURL(!!config.datasets[datasetKey].dataUrl)
+                                if (dataset.dataFileSourceType === 'url') {
+                                  setExternalURL(dataset.dataUrl || dataset.dataFileName)
+                                  setKeepURL(!!dataset.dataUrl)
                                 }
                               }
                             }}
@@ -1043,16 +1037,25 @@ const DataImport = () => {
                           </Button>
                         </td>
                         <td>
-                          <Button variant='danger' onClick={() => removeDataset(datasetKey)}>
-                            X
+                          <Button variant='link' onClick={() => removeDataset(datasetKey)}>
+                            Remove
                           </Button>
                         </td>
                       </tr>
                     )
-                )}
-              </tbody>
-            </table>
+                  })}
+                </tbody>
+              </table>
+            </div>
           </>
+        )}
+
+        {config.type === 'dashboard' && !addingDataset && (
+          <div className='mt-2'>
+            <Button variant='primary' onClick={() => setAddingDataset(true)}>
+              Add More Files
+            </Button>
+          </div>
         )}
 
         {configureData?.data?.length > 0 && (
@@ -1292,14 +1295,6 @@ const DataImport = () => {
           </div>
         )}
 
-        {config.type === 'dashboard' && !addingDataset && (
-          <div className='mt-2'>
-            <Button variant='primary' onClick={() => setAddingDataset(true)}>
-              + Add More Files
-            </Button>
-          </div>
-        )}
-
         {readyToConfigure && (
           <div className='mt-2'>
             <Button variant='primary' onClick={() => dispatch({ type: 'EDITOR_SET_GLOBALACTIVE', payload: 2 })}>
@@ -1321,7 +1316,12 @@ const DataImport = () => {
         </a>
       </div>
       <div className='right-col'>
-        <DataPreviewPanel data={comparisonData} formattedData={config.formattedData} eligible={showDataComparison}>
+        <DataPreviewPanel
+          data={comparisonData}
+          formattedData={config.formattedData}
+          dataDescription={configureData?.dataDescription}
+          eligible={showDataComparison}
+        >
           <PreviewDataTable />
         </DataPreviewPanel>
       </div>

@@ -43,6 +43,19 @@ export default meta
 
 type Story = StoryObj<typeof CdcEditor>
 
+const getTableStyles = (table: HTMLElement) => {
+  const header = getComputedStyle(table.querySelector('thead th')!)
+  const cell = getComputedStyle(table.querySelector('tbody td')!)
+  return {
+    headerBackground: header.backgroundColor,
+    headerColor: header.color,
+    headerPadding: header.padding,
+    cellBackground: cell.backgroundColor,
+    cellShadow: cell.boxShadow,
+    cellPadding: cell.padding
+  }
+}
+
 export const DeveloperComparison: Story = {
   args: { config },
   beforeEach: () => {
@@ -67,7 +80,26 @@ export const DeveloperComparison: Story = {
     const comparisonTab = right.getByRole('tab', { name: 'Data Comparison' })
 
     expect(previewTab).toHaveAttribute('aria-selected', 'true')
-    expect(rightPane.querySelector('table.data-table')).toBeVisible()
+    const previewHeader = right.getByRole('heading', { name: 'Data Preview' }).closest('header')!
+    expect(getComputedStyle(previewHeader).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    const previewTable = rightPane.querySelector<HTMLElement>('table.data-table')!
+    expect(previewTable).toBeVisible()
+    const previewStyles = getTableStyles(previewTable)
+    const pagination = right.getByRole('navigation', { name: 'Data preview pagination' })
+    const pager = within(pagination)
+    const pageCount = pager.getByText('Page 1 of 1').getBoundingClientRect()
+    const previous = pager.getByRole('button', { name: 'Previous Page' }).getBoundingClientRect()
+    const next = pager.getByRole('button', { name: 'Next Page' }).getBoundingClientRect()
+    const viewport = previewTable.parentElement!.getBoundingClientRect()
+    const search = right.getByRole('searchbox').getBoundingClientRect()
+
+    expect(search.left).toBeCloseTo(viewport.left, 0)
+    expect(search.right).toBeCloseTo(viewport.right, 0)
+    expect(previous.right).toBeLessThan(pageCount.left)
+    expect(pageCount.right).toBeLessThan(next.left)
+    expect(Math.abs((pageCount.left + pageCount.right) / 2 - (viewport.left + viewport.right) / 2)).toBeLessThan(1)
+    expect(Math.abs((pageCount.top + pageCount.bottom) / 2 - (previous.top + previous.bottom) / 2)).toBeLessThan(1)
+    expect(Math.abs((pageCount.top + pageCount.bottom) / 2 - (next.top + next.bottom) / 2)).toBeLessThan(1)
 
     await user.click(comparisonTab)
 
@@ -85,5 +117,50 @@ export const DeveloperComparison: Story = {
     )
 
     expect(comparisonTab).toHaveAttribute('aria-selected', 'true')
+
+    await user.click(right.getByRole('tab', { name: 'Data Description' }))
+    const description = within(right.getByRole('tabpanel', { name: 'Data Description' }))
+    const sampleTable = description.getByRole('table', { name: 'First 4 rows' })
+    const summaryTable = description.getByRole('table', { name: 'Column summary' })
+    expect(getTableStyles(sampleTable)).toEqual(previewStyles)
+    expect(getTableStyles(summaryTable)).toEqual(previewStyles)
+    const selectionRegion = description.getByRole('region', { name: 'Describe Data selections' })
+    const selections = within(selectionRegion)
+    expect(selections.getByText('Horizontal')).toBeVisible()
+    expect(selections.getByText('Multiple series')).toBeVisible()
+    expect(selections.getByText('Measure')).toBeVisible()
+    expect(selections.queryByText('Series layout')).not.toBeInTheDocument()
+    expect(description.getByText(/4 rows × 4 columns/)).toBeVisible()
+    expect(within(sampleTable).getAllByRole('cell', { name: 'Cases' })).toHaveLength(2)
+    expect(
+      within(summaryTable).getByRole('row', {
+        name: 'Value Numeric 4 0 4 1 6.25 12'
+      })
+    ).toBeVisible()
+
+    await performAndAssert(
+      'Changing orientation updates the Describe Data selections summary',
+      () => selectionRegion.textContent,
+      async () => user.click(left.getByRole('button', { name: /^Vertical/ })),
+      (before, after) => Boolean(after?.includes('Vertical') && after !== before)
+    )
+
+    expect(selections.getByText('Multiple Rows')).toBeVisible()
+    expect(selections.getByText('Year')).toBeVisible()
+    expect(selections.getByText('Value')).toBeVisible()
+    expect(selections.getByText('None')).toBeVisible()
+
+    const ignoredColumnField = left.getByText(/Which properties in the dataset should be ignored/).parentElement!
+    await user.selectOptions(within(ignoredColumnField).getByRole('combobox'), 'Region')
+    expect(selections.getByText('Region')).toBeVisible()
+
+    await user.click(left.getByRole('button', { name: /^Single Row/ }))
+    expect(selections.getByText('Single Row')).toBeVisible()
+    expect(selections.queryByText('Series column')).not.toBeInTheDocument()
+    expect(selections.queryByText('Ignored columns')).not.toBeInTheDocument()
+
+    await user.click(left.getByRole('button', { name: 'No', exact: true }))
+    expect(selections.getByText('Single series')).toBeVisible()
+    expect(selections.queryByText('Series layout')).not.toBeInTheDocument()
   }
 }

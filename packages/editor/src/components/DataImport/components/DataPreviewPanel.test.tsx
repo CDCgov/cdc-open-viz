@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import DataPreviewPanel from './DataPreviewPanel'
@@ -72,6 +72,61 @@ describe('DataPreviewPanel', () => {
     expect(
       screen.getByText('Complete the required Describe Data selections to preview the formatted data.')
     ).toBeInTheDocument()
+  })
+
+  it('describes all source rows and previews the first five with keyboard-accessible tabs', async () => {
+    enableDeveloperMode()
+    const user = userEvent.setup()
+    const data = [
+      { Value: '01', Label: 'North', Flag: false },
+      { Value: 1, Label: 'North', Flag: true },
+      { Value: '4', Label: '', Flag: null },
+      { Value: null, Label: 'South' },
+      { Value: ' ' },
+      { Value: '6', Label: 'Sample limit', Extra: 'Late column' }
+    ]
+    render(
+      <DataPreviewPanel data={data} formattedData={[{ Transformed: 12 }]} eligible>
+        {preview}
+      </DataPreviewPanel>
+    )
+
+    await user.tab()
+    const previewTab = screen.getByRole('tab', { name: 'Data Preview' })
+    expect(previewTab).toHaveFocus()
+    fireEvent.keyDown(previewTab, { key: 'End' })
+
+    const descriptionTab = screen.getByRole('tab', { name: 'Data Description' })
+    expect(descriptionTab).toHaveFocus()
+    const description = within(screen.getByRole('tabpanel', { name: 'Data Description' }))
+    const selections = within(description.getByRole('region', { name: 'Describe Data selections' }))
+    expect(selections.getAllByText('Not selected')).toHaveLength(2)
+    expect(selections.queryByText('Series layout')).not.toBeInTheDocument()
+    expect(description.getByText(/6 rows × 4 columns/)).toBeVisible()
+    const sample = within(description.getByRole('table', { name: 'First 5 rows' }))
+    expect(sample.getByRole('cell', { name: '01' })).toBeVisible()
+    expect(sample.getByRole('cell', { name: 'false' })).toBeVisible()
+    expect(sample.queryByRole('cell', { name: 'Sample limit' })).not.toBeInTheDocument()
+
+    const summary = within(description.getByRole('table', { name: 'Column summary' }))
+    expect(description.getAllByRole('table')).toEqual([
+      description.getByRole('table', { name: 'Column summary' }),
+      description.getByRole('table', { name: 'First 5 rows' })
+    ])
+    const getSummaryCells = (name: string) =>
+      within(summary.getByRole('rowheader', { name }).closest('tr')!)
+        .getAllByRole('cell')
+        .map(cell => cell.textContent)
+    expect(getSummaryCells('Value')).toEqual(['Numeric', '4', '2', '4', '1', '3', '6'])
+    expect(getSummaryCells('Extra')).toEqual(['Text', '1', '5', '1', '—', '—', '—'])
+    expect(summary.queryByRole('rowheader', { name: 'Transformed' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(descriptionTab, { key: 'ArrowRight' })
+    expect(previewTab).toHaveFocus()
+    fireEvent.keyDown(previewTab, { key: 'ArrowLeft' })
+    expect(descriptionTab).toHaveFocus()
+    fireEvent.keyDown(descriptionTab, { key: 'Home' })
+    expect(screen.getByText('Existing preview table')).toBeVisible()
   })
 
   it('limits both JSON samples to five records, reports totals, and adds no paging', async () => {

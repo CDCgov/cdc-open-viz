@@ -11,8 +11,7 @@ import {
 import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorContext'
 import { useDebounce } from 'use-debounce'
 import fetchRemoteData from '@cdc/core/helpers/fetchRemoteData'
-import { MdNavigateNext } from 'react-icons/md'
-import { GrFormPrevious } from 'react-icons/gr'
+import { MdNavigateBefore, MdNavigateNext } from 'react-icons/md'
 
 // Core
 import validateFipsCodeLength from '@cdc/core/helpers/validateFipsCodeLength'
@@ -59,36 +58,24 @@ const Header = memo(({ globalFilter, data, setGlobalFilter }: any) => (
 ))
 
 const Footer = memo(({ previousPage, nextPage, canPreviousPage, canNextPage, pageNumber, totalPages }: any) => (
-  <footer className='data-table-pagination mt-2'>
-    <ul>
-      <li>
-        <Button
-          onClick={() => previousPage()}
-          className='btn btn-prev display-flex align-items-center justify-content-center'
-          disabled={!canPreviousPage}
-          title='Previous Page'
-          flexCenter
-        >
-          {' '}
-          <GrFormPrevious />
-        </Button>
-      </li>
-      <li className='me-2'>
-        <Button
-          onClick={() => nextPage()}
-          className='btn btn-next display-flex align-items-center justify-content-center'
-          disabled={!canNextPage}
-          title='Next Page'
-          flexCenter
-        >
-          <MdNavigateNext />
-        </Button>
-      </li>
-    </ul>
-    <span>
+  <nav className='data-preview-pagination' aria-label='Data preview pagination'>
+    <Button
+      variant='secondary'
+      size='sm'
+      onClick={previousPage}
+      disabled={!canPreviousPage}
+      title='Previous Page'
+      flexCenter
+    >
+      <MdNavigateBefore />
+    </Button>
+    <span aria-live='polite' aria-atomic='true'>
       Page {pageNumber} of {totalPages}
     </span>
-  </footer>
+    <Button variant='secondary' size='sm' onClick={nextPage} disabled={!canNextPage} title='Next Page' flexCenter>
+      <MdNavigateNext />
+    </Button>
+  </nav>
 ))
 
 const PreviewDataTable = () => {
@@ -328,13 +315,13 @@ const PreviewDataTable = () => {
           })}
         </tbody>
       </table>
-      <Footer {...footerProps} />
     </div>
   )
 
   return [
     <Header key='header' data={tableData} setGlobalFilter={setGlobalFilter} globalFilter={globalFilter} />,
-    <Table key='table' />
+    <Table key='table' />,
+    <Footer key='pagination' {...footerProps} />
   ]
 }
 
