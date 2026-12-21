@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { resolve } from 'path'
+import { fileURLToPath } from 'node:url'
 
 // For multi-page setup, we need custom config instead of generateViteConfig
 // since that's designed for single-entry library builds
@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => ({
       ? {
           rollupOptions: {
             input: {
-              embed: resolve(__dirname, 'index.html'),
+              embed: fileURLToPath(new URL('./index.html', import.meta.url)),
               helper: '@cdc/core/helpers/embed/embedHelper.js'
             },
             output: {

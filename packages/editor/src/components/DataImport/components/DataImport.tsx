@@ -9,6 +9,7 @@ import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorC
 import TabPane from '../../TabPane'
 import Tabs from '../../Tabs'
 import PreviewDataTable from '../../PreviewDataTable'
+import DataPreviewPanel from './DataPreviewPanel'
 import ColumnRemapModal from './ColumnRemapModal'
 import LinkIcon from '../../../assets/icons/link.svg'
 import SampleDataContext from './samples/SampleDataContext'
@@ -940,6 +941,14 @@ const DataImport = () => {
   const showDataDesigner = !['Box Plot', 'Scatter Plot', 'Sankey', 'Network', 'Dendrogram'].includes(
     config?.visualizationType
   )
+  const comparisonData = config.data?.length ? standaloneRawData.current || config.data : config.data
+  const showDataComparison =
+    config.type !== 'dashboard' &&
+    !config.vegaType &&
+    showDataDesigner &&
+    config.visualizationType !== 'Forest Plot' &&
+    Array.isArray(comparisonData) &&
+    comparisonData.length > 0
 
   return (
     <>
@@ -1312,7 +1321,9 @@ const DataImport = () => {
         </a>
       </div>
       <div className='right-col'>
-        <PreviewDataTable />
+        <DataPreviewPanel data={comparisonData} formattedData={config.formattedData} eligible={showDataComparison}>
+          <PreviewDataTable />
+        </DataPreviewPanel>
       </div>
     </>
   )

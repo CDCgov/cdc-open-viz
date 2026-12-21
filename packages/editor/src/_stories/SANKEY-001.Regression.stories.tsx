@@ -2,25 +2,28 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
   waitForOptionsToPopulate,
   waitForPresence
 } from '@cdc/core/helpers/testing'
+import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import CdcEditor from '../CdcEditor'
+import { prepareRegressionCsv } from './preparedRegressionData'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-sankey-diagram.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Sankey',
+  title: 'Regression Tests/Chart/Sankey',
   component: CdcEditor,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  render: args => <CdcEditor {...args} config={structuredClone(args.config)} />
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
 type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Source,Target,People
@@ -29,13 +32,6 @@ Screened,Eligible,80
 Screened,Ineligible,20
 Eligible,Enrolled,60`
 
-const HEADINGS = ['Source', 'Target', 'People']
-const EXPECTED_ROWS = [
-  ['Referral', 'Screened', '100'],
-  ['Screened', 'Eligible', '80'],
-  ['Screened', 'Ineligible', '20'],
-  ['Eligible', 'Enrolled', '60']
-]
 const EXPECTED_NODES = ['Eligible', 'Enrolled', 'Ineligible', 'Referral', 'Screened']
 const EXPECTED_LINKS = ['Eligible->Enrolled', 'Referral->Screened', 'Screened->Eligible', 'Screened->Ineligible']
 const LINK_VALUES = {
@@ -140,21 +136,6 @@ const expectRequiredFields = (root: HTMLElement, fields: string[]) => {
   })
 }
 
-const assertAlertNavigation = async (canvas: Canvas, root: HTMLElement, field: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open Sankey and focus ${field}` })
-  const control = canvas.getByLabelText(field)
-  const sankeyAccordion = canvas.getByRole('button', { name: /^Sankey/ })
-  await performAndAssert(
-    `${field} guidance opens Sankey and focuses its control`,
-    () => ({
-      expanded: sankeyAccordion.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
-
 const tooltipText = (element: Element) => {
   const body = new DOMParser().parseFromString(element.getAttribute('data-tooltip-html') || '', 'text/html').body
   return normalize(body.textContent)
@@ -220,7 +201,12 @@ const replaceText = async (user: User, control: HTMLElement, value: string) => {
 
 export const SANKEY001: Story = {
   name: 'SANKEY-001 — Build and configure a Sankey diagram',
-  args: { config: {} },
+  args: {
+    config: {
+      ...createNewChartConfig({ type: 'chart', visualizationType: 'Sankey', orientation: 'vertical' }),
+      ...prepareRegressionCsv(CSV, 'sankey-regression.csv')
+    }
+  },
   decorators: [
     Story => (
       <div style={{ width: '1200px' }}>
@@ -233,35 +219,12 @@ export const SANKEY001: Story = {
     const canvas = within(canvasElement)
     const user = userEvent.setup()
 
-    await user.click(await canvas.findByRole('button', { name: 'Sankey Diagram' }))
-    await user.click(canvas.getByText('2. Import Data'))
-    const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(upload, 'Expected Data Import file input').toBeTruthy()
-    await user.upload(upload!, new File([CSV], 'sankey-regression.csv', { type: 'text/csv' }))
-
-    expect(await canvas.findByText('Data Preview')).toBeVisible()
-    await waitForPresence('table.data-table tbody tr', canvasElement)
-    expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(4)
-    HEADINGS.forEach(heading =>
-      expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
-    )
-    const previewRows = Array.from(canvasElement.querySelectorAll<HTMLElement>('table.data-table tbody tr'))
-    expect(previewRows.map(row => Array.from(row.querySelectorAll('td'), cell => normalize(cell.textContent)))).toEqual(
-      EXPECTED_ROWS
-    )
-
-    const configure = await canvas.findByRole('button', { name: 'Configure your visualization' })
-    expect(configure).toBeVisible()
-    expect(configure).toBeEnabled()
-    await user.click(configure)
     await waitForEditor(canvas)
     await waitForPresence('.chart-required-fields-alerts .alert-info', canvasElement)
 
     expectRequiredFields(canvasElement, ['Source Column', 'Target Column', 'Value Column'])
     expect(diagram(canvasElement)).toBeNull()
-    await assertAlertNavigation(canvas, canvasElement, 'Source Column', user)
-    await assertAlertNavigation(canvas, canvasElement, 'Target Column', user)
-    await assertAlertNavigation(canvas, canvasElement, 'Value Column', user)
+    await openEditorAccordion(canvasElement, 'Sankey')
 
     const source = canvas.getByLabelText('Source Column') as HTMLSelectElement
     await waitForOptionsToPopulate(source)

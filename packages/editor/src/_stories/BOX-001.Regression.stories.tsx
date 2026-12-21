@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   assertVisualizationRendered,
-  openAccordion,
+  openEditorAccordion,
   performAndAssert,
   waitForAbsence,
   waitForEditor,
@@ -10,19 +10,18 @@ import {
   waitForPresence
 } from '@cdc/core/helpers/testing'
 import CdcEditor from '../CdcEditor'
+import { chooseVisualizationForImport, uploadRegressionCsv } from './regressionDataImport'
 
 // Source regression: docs/qa/regression-scripts/build-and-configure-a-box-plot.md
 
 const meta: Meta<typeof CdcEditor> = {
-  title: 'Regression Tests/Chart Scripts/Box Plot',
+  title: 'Regression Tests/Chart/Box Plot',
   component: CdcEditor,
   parameters: { layout: 'fullscreen' }
 }
 
 export default meta
 type Story = StoryObj<typeof CdcEditor>
-type Canvas = ReturnType<typeof within>
-type User = ReturnType<typeof userEvent.setup>
 
 const CSV = `Group,Score
 Group A,10
@@ -85,33 +84,6 @@ const expectRequiredFields = (root: HTMLElement, expected: Array<{ section: stri
   })
 }
 
-const assertAlertNavigation = async (root: HTMLElement, section: string, field: string, target: string, user: User) => {
-  const action = within(root).getByRole('button', { name: `Open ${section} and focus ${field}` })
-  const control = root.querySelector(`[data-required-field-control="${target}"]`)
-  expect(control, `Expected required control for ${field}`).toBeTruthy()
-
-  await performAndAssert(
-    `The ${field} alert opens ${section} and focuses its required control`,
-    () => ({
-      expanded: root.querySelector(`[data-required-field-section="${target}"]`)?.getAttribute('aria-expanded'),
-      focused: root.ownerDocument.activeElement === control
-    }),
-    () => user.click(action),
-    (_before, after) => after.expanded === 'true' && after.focused
-  )
-}
-
-const accordionButton = (root: HTMLElement, name: string) =>
-  Array.from(root.querySelectorAll<HTMLElement>('[data-accordion-component="AccordionItemButton"]')).find(
-    button => normalize(button.textContent).toLowerCase() === name.toLowerCase() && button.closest('.editor-panel')
-  )
-
-const openSection = async (canvas: Canvas, root: HTMLElement, name: string) => {
-  await waitFor(() => expect(accordionButton(root, name), `Missing editor accordion ${name}`).toBeTruthy())
-  if (accordionButton(root, name)?.getAttribute('aria-expanded') !== 'true') await openAccordion(canvas, name)
-  await waitFor(() => expect(accordionButton(root, name)).toHaveAttribute('aria-expanded', 'true'))
-}
-
 const boxRectangles = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<SVGRectElement>('g.boxplot rect.visx-boxplot-box'))
 
@@ -171,13 +143,9 @@ export const BOX001: Story = {
     window.addEventListener('error', onWindowError)
 
     try {
-      await user.click(await canvas.findByRole('button', { name: 'Box Plot' }))
-      await user.click(canvas.getByText('2. Import Data'))
-      const upload = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
-      expect(upload, 'Expected Data Import file input').toBeTruthy()
-      await user.upload(upload!, new File([CSV], 'box-plot-regression.csv', { type: 'text/csv' }))
+      await chooseVisualizationForImport(canvas, user, 'Box Plot')
+      await uploadRegressionCsv(canvasElement, user, CSV, 'box-plot-regression.csv')
 
-      expect(await canvas.findByText('Data Preview')).toBeVisible()
       await waitFor(() => expect(canvasElement.querySelectorAll('table.data-table tbody tr')).toHaveLength(18))
       for (const heading of ['Group', 'Score']) {
         expect(canvasElement.querySelector(`table.data-table th[title="${heading}"]`)).toBeVisible()
@@ -203,7 +171,7 @@ export const BOX001: Story = {
       ])
       expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
 
-      await assertAlertNavigation(canvasElement, 'Data Series', 'Add Data Series', 'data-series', user)
+      await openEditorAccordion(canvasElement, 'Data Series')
       const addSeries = canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(addSeries)
       await performAndAssert(
@@ -221,7 +189,7 @@ export const BOX001: Story = {
           after.chart === null
       )
 
-      await assertAlertNavigation(canvasElement, 'Date/Category Axis', 'Data Key', 'date-category-axis', user)
+      await openEditorAccordion(canvasElement, 'Date/Category Axis')
       const dataKey = canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
       await waitForOptionsToPopulate(dataKey)
       await performAndAssert(
@@ -241,7 +209,7 @@ export const BOX001: Story = {
       expect(hasTwoValidBoxes(boxGeometry(canvasElement))).toBe(true)
       expect(outliers(canvasElement)).toHaveLength(0)
 
-      await openSection(canvas, canvasElement, 'Visual')
+      await openEditorAccordion(canvasElement, 'Visual')
       const plotOutliers = canvas.getByRole('checkbox', { name: 'Plot Outliers' }) as HTMLInputElement
       expect(plotOutliers).not.toBeChecked()
       await performAndAssert(

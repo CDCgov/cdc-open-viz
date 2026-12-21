@@ -17,12 +17,5 @@
         transition: 0.2s all;
       }
     }
-    .map-logo {
-      display: block;
-      margin: 0 0 0 auto;
-      max-width: 100%;
-    }
   }
 }
-
-

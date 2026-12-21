@@ -184,7 +184,8 @@ export default function CdcDashboard({
       const windowQueryParams = Object.fromEntries(new URLSearchParams(window.location.search))
       const loadQueryParam = windowQueryParams[dataset.loadQueryParam || '']
       if (dataset.dataUrl && (filters || loadQueryParam)) {
-        const dataUrl = new URL(dataset.runtimeDataUrl || dataset.dataUrl, window.location.origin)
+        // Runtime URLs belong to the last response, which may have been filtered by another tab.
+        const dataUrl = new URL(dataset.dataUrl, window.location.origin)
         const currentQSParams = Object.fromEntries(new URLSearchParams(dataUrl.search))
         const updatedQSParams = {}
         if (loadQueryParam) {
@@ -236,19 +237,22 @@ export default function CdcDashboard({
           }
         })
 
-        const dataNeedsUpdate = reloadURLHelpers.isUpdateNeeded(filters, currentQSParams, updatedQSParams)
+        const dataUrlFinal = reloadURLHelpers.getDataURL(
+          { ...currentQSParams, ...updatedQSParams },
+          dataUrl,
+          newFileName
+        )
+        const runtimeUrlChanged =
+          !!dataset.runtimeDataUrl &&
+          new URL(dataset.runtimeDataUrl, window.location.origin).href !== new URL(dataUrlFinal).href
+        const dataNeedsUpdate =
+          runtimeUrlChanged || reloadURLHelpers.isUpdateNeeded(filters, currentQSParams, updatedQSParams)
         const alreadyFetched = !!dataset.data
         if (alreadyFetched && !newFilters && !dataNeedsUpdate) {
           dataWasFetched = true
           newData[datasetKey] = dataset.data
         } else if (!!newFilters || dataNeedsUpdate) {
           dataWasFetched = true
-          const dataUrlFinal = reloadURLHelpers.getDataURL(
-            { ...currentQSParams, ...updatedQSParams },
-            dataUrl,
-            newFileName
-          )
-
           await fetchRemoteData(dataUrlFinal)
             .then(({ data: fetchedData, dataMetadata }) => {
               let data: any[] = fetchedData

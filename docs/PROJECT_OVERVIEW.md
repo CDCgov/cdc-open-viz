@@ -53,7 +53,8 @@ Core repo areas:
 | `docs/` | Contributor context docs for testing, migrations, package dependencies, config docs, and feature-specific behavior. |
 | `scripts/` | Repo utility scripts such as package usage CSV export. |
 | `patches/` | `patch-package` patches applied after install. |
-| `.vscode/` | Discoverable tasks and MCP server definitions for Storybook and Playwright. |
+| `.vscode/` | Discoverable VS Code tasks for Storybook and test workflows. |
+| `.mcp.json` | Workspace-shared MCP server definitions for Copilot, including Storybook and Playwright. |
 | `.agents/` and `_bmad/` | SI/BMad workflow support files for this repo. |
 
 The monorepo is managed by root `package.json` workspaces (`packages/*`) and `lerna.json`
@@ -159,8 +160,7 @@ Default package dev ports from root scripts:
 
 Environment assumptions:
 
-- The repo does not currently pin Node in `.nvmrc` or `.node-version`; use a Node version
-  compatible with Vite 7, Storybook 10, and the checked-in Yarn workflow.
+- CI reads the Node.js release line from [`.nvmrc`](../.nvmrc). For local development, run `nvm install` from the repo root or use Node.js 22.22.2 or later in the Node 22 release line.
 - Use root `yarn ...` scripts rather than globally installed `lerna`.
 - `patch-package` runs on `postinstall` and applies patches from `patches/`.
 - Host apps that integrate packages should include Bootstrap 4.6 CSS and, when needed,
@@ -244,7 +244,7 @@ VS Code task shortcuts are defined in `.vscode/tasks.json`, including Storybook 
 targeted Storybook tests, quick/full Storybook tests, and quick/full unit tests.
 
 The Storybook MCP server is available at `http://localhost:6006/mcp` only while Storybook is
-running. The optional Playwright MCP server is configured in `.vscode/mcp.json`.
+running. The optional Playwright MCP server is configured in the workspace-root `.mcp.json`.
 
 ## 6. Branching And Review Workflow
 

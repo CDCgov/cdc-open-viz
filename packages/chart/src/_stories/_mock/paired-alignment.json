@@ -1,0 +1,472 @@
+{
+  "type": "chart",
+  "chartMessage": {
+    "noData": "No Data Available"
+  },
+  "title": "",
+  "titleStyle": "small",
+  "showTitle": true,
+  "showDownloadMediaButton": false,
+  "enableTooltips": false,
+  "theme": "theme-blue",
+  "animate": false,
+  "lineDatapointStyle": "hover",
+  "lineDatapointColor": "Same as Line",
+  "barHasBorder": "false",
+  "isLollipopChart": false,
+  "lollipopShape": "circle",
+  "lollipopColorStyle": "two-tone",
+  "visualizationSubType": "regular",
+  "barStyle": "",
+  "roundingStyle": "standard",
+  "tipRounding": "top",
+  "isResponsiveTicks": true,
+  "general": {
+    "annotationDropdownText": "Annotations",
+    "showMissingDataLabel": true,
+    "showSuppressedSymbol": true,
+    "showZeroValueData": true,
+    "hideNullValue": true,
+    "palette": {
+      "isReversed": false,
+      "version": "2.1",
+      "name": "sequential_blue"
+    },
+    "useIntelligentLineChartLabels": false
+  },
+  "padding": {
+    "left": 5,
+    "right": 5
+  },
+  "yAxis": {
+    "hideAxis": false,
+    "displayNumbersOnBar": true,
+    "hideLabel": false,
+    "hideTicks": false,
+    "labelPlacement": "On Date/Category Axis",
+    "size": 50,
+    "gridLines": true,
+    "enablePadding": false,
+    "min": "",
+    "max": "",
+    "labelColor": "#1c1d1f",
+    "tickLabelColor": "#1c1d1f",
+    "tickColor": "#1c1d1f",
+    "rightHideAxis": false,
+    "rightAxisSize": 0,
+    "rightLabel": "",
+    "rightLabelOffsetSize": 0,
+    "rightTitlePlacement": "top",
+    "rightAxisLabelColor": "#1c1d1f",
+    "rightAxisTickLabelColor": "#1c1d1f",
+    "rightAxisTickColor": "#1c1d1f",
+    "numTicks": 4,
+    "axisPadding": 0,
+    "titlePlacement": "top",
+    "scalePadding": 10,
+    "tickRotation": 0,
+    "autoMaxStrategy": "clean-top-tick",
+    "anchors": [],
+    "rightAnchors": [],
+    "shoMissingDataLabel": true,
+    "showMissingDataLine": true,
+    "categories": [],
+    "type": "linear",
+    "label": "Cases",
+    "labelsAboveGridlines": true
+  },
+  "topAxis": {
+    "hasLine": false
+  },
+  "isLegendValue": false,
+  "barHeight": 25,
+  "barThickness": 0.8,
+  "barSpace": "30",
+  "heights": {
+    "vertical": 300,
+    "horizontal": 385
+  },
+  "xAxis": {
+    "sortDates": false,
+    "anchors": [],
+    "type": "categorical",
+    "showTargetLabel": true,
+    "targetLabel": "Target",
+    "hideAxis": true,
+    "hideLabel": false,
+    "hideTicks": true,
+    "size": 75,
+    "tickRotation": 0,
+    "min": "",
+    "max": "",
+    "labelColor": "#1c1d1f",
+    "tickLabelColor": "#1c1d1f",
+    "tickColor": "#1c1d1f",
+    "numTicks": 6,
+    "dateDisplayFormat": "%b. %-d %Y",
+    "labelOffset": 0,
+    "axisPadding": 200,
+    "target": 0,
+    "maxTickRotation": "30",
+    "padding": 5,
+    "showYearsOnce": false,
+    "sortByRecentDate": false,
+    "categoryOrder": [],
+    "categoryOrderType": "data",
+    "brushActive": false,
+    "brushDynamicYAxis": false,
+    "brushHideHatching": false,
+    "viewportNumTicks": {
+      "xs": 4,
+      "xxs": 4
+    },
+    "dataKey": "Age Group"
+  },
+  "table": {
+    "label": "Data Table",
+    "expanded": false,
+    "limitHeight": false,
+    "height": "",
+    "caption": "",
+    "showDownloadUrl": false,
+    "downloadUrlLabel": "",
+    "showDataTableLink": false,
+    "showDownloadLinkBelow": true,
+    "search": false,
+    "searchPlaceholder": "",
+    "stickyFirstColumn": false,
+    "indexLabel": "",
+    "download": true,
+    "showVertical": true,
+    "dateDisplayFormat": "%B %-d, %Y",
+    "showMissingDataLabel": true,
+    "showSuppressedSymbol": true,
+    "collapsible": true,
+    "show": true
+  },
+  "orientation": "horizontal",
+  "columns": {},
+  "legend": {
+    "hide": false,
+    "behavior": "highlight",
+    "axisAlign": true,
+    "singleRow": true,
+    "colorCode": "",
+    "reverseLabelOrder": true,
+    "description": "",
+    "dynamicLegend": false,
+    "dynamicLegendDefaultText": "Show All",
+    "dynamicLegendItemLimit": 5,
+    "dynamicLegendItemLimitMessage": "Dynamic Legend Item Limit Hit.",
+    "dynamicLegendChartMessage": "Select Options from the Legend",
+    "label": "",
+    "lineMode": false,
+    "verticalSorted": false,
+    "highlightOnHover": false,
+    "hideSuppressedLabels": false,
+    "hideSuppressionLink": false,
+    "seriesHighlight": [],
+    "style": "circles",
+    "subStyle": "linear blocks",
+    "groupBy": "",
+    "shape": "circle",
+    "tickRotation": "",
+    "order": "dataColumn",
+    "hideBorder": {
+      "side": false,
+      "topBottom": true
+    },
+    "position": "top",
+    "orderedValues": [],
+    "patterns": {},
+    "patternField": "",
+    "unified": true,
+    "expandForecastConfidenceIntervals": true
+  },
+  "exclusions": {
+    "active": false,
+    "keys": []
+  },
+  "twoColor": {
+    "palette": "monochrome-1reverse",
+    "isPaletteReversed": true
+  },
+  "labels": false,
+  "dataFormat": {
+    "commas": true,
+    "prefix": "",
+    "suffix": "",
+    "abbreviated": true,
+    "bottomSuffix": "",
+    "bottomPrefix": "",
+    "bottomAbbreviated": false
+  },
+  "filters": [
+    {
+      "values": ["2017", "2018", "2019", "2020"],
+      "id": 1792096356140,
+      "filterStyle": "dropdown",
+      "showDropdown": true,
+      "active": "2018",
+      "columnName": "Year",
+      "orderedValues": ["2017", "2018", "2019", "2020"],
+      "defaultValue": "2018",
+      "order": "desc"
+    }
+  ],
+  "confidenceKeys": {},
+  "visual": {
+    "border": false,
+    "borderColorTheme": false,
+    "accent": false,
+    "background": false,
+    "hideBackgroundColor": false,
+    "tp5Treatment": false,
+    "tp5Background": false,
+    "verticalHoverLine": false,
+    "horizontalHoverLine": false,
+    "lineDatapointSymbol": "none",
+    "maximumShapeAmount": 7
+  },
+  "useLogScale": false,
+  "filterBehavior": "Filter Change",
+  "highlightedBarValues": [],
+  "series": [
+    {
+      "dataKey": "Female",
+      "type": "Paired Bar",
+      "axis": "Left",
+      "tooltip": true
+    },
+    {
+      "dataKey": "Male",
+      "type": "Paired Bar",
+      "axis": "Left",
+      "tooltip": true
+    }
+  ],
+  "tooltips": {
+    "opacity": 90,
+    "singleSeries": false,
+    "dateDisplayFormat": "%B %-d, %Y"
+  },
+  "markupVariables": [],
+  "enableMarkupVariables": false,
+  "id": 5,
+  "category": "Charts",
+  "label": "Paired Bar",
+  "subType": "Paired Bar",
+  "visualizationType": "Paired Bar",
+  "datasets": {},
+  "version": "4.26.10",
+  "activeVizButtonID": 5,
+  "dataMetadata": {},
+  "dataFileName": "paired-alignment.json",
+  "dataFileSourceType": "file",
+  "dataDescription": {
+    "horizontal": false,
+    "series": true,
+    "singleRow": false,
+    "seriesKey": "Sex",
+    "xKey": "Age Group",
+    "valueKeysTallSupport": ["Total Cases"]
+  },
+  "data": [
+    {
+      "Age Group": "<15",
+      "Year": "2017",
+      "Male": "1019960",
+      "Female": "399980",
+      "All": "1419940"
+    },
+    {
+      "Age Group": "15-24",
+      "Year": "2017",
+      "Male": "700320",
+      "Female": "251160",
+      "All": "951480"
+    },
+    {
+      "Age Group": "25-34",
+      "Year": "2017",
+      "Male": "2393680",
+      "Female": "238700",
+      "All": "2632380"
+    },
+    {
+      "Age Group": "35-44",
+      "Year": "2017",
+      "Male": "752920",
+      "Female": "523460",
+      "All": "1276380"
+    },
+    {
+      "Age Group": "45-54",
+      "Year": "2017",
+      "Male": "578130",
+      "Female": "394310",
+      "All": "972440"
+    },
+    {
+      "Age Group": "55-64",
+      "Year": "2017",
+      "Male": "326450",
+      "Female": "56700",
+      "All": "383150"
+    },
+    {
+      "Age Group": "65+",
+      "Year": "2017",
+      "Male": "51100",
+      "Female": "28140",
+      "All": "79240"
+    },
+    {
+      "Age Group": "<15",
+      "Year": "2018",
+      "Male": "426367",
+      "Female": "327983",
+      "All": "754350"
+    },
+    {
+      "Age Group": "15-24",
+      "Year": "2018",
+      "Male": "297102",
+      "Female": "205951",
+      "All": "503053"
+    },
+    {
+      "Age Group": "25-34",
+      "Year": "2018",
+      "Male": "420000",
+      "Female": "195734",
+      "All": "615734"
+    },
+    {
+      "Age Group": "35-44",
+      "Year": "2018",
+      "Male": "617394",
+      "Female": "530224",
+      "All": "1147618"
+    },
+    {
+      "Age Group": "45-54",
+      "Year": "2018",
+      "Male": "474066",
+      "Female": "323334",
+      "All": "797400"
+    },
+    {
+      "Age Group": "55-64",
+      "Year": "2018",
+      "Male": "96078",
+      "Female": "46494",
+      "All": "142572"
+    },
+    {
+      "Age Group": "65+",
+      "Year": "2018",
+      "Male": "41902",
+      "Female": "23074",
+      "All": "64976"
+    },
+    {
+      "Age Group": "<15",
+      "Year": "2019",
+      "Male": "383730",
+      "Female": "295184",
+      "All": "678914"
+    },
+    {
+      "Age Group": "15-24",
+      "Year": "2019",
+      "Male": "320046",
+      "Female": "211355",
+      "All": "531401"
+    },
+    {
+      "Age Group": "25-34",
+      "Year": "2019",
+      "Male": "378000",
+      "Female": "176160",
+      "All": "554160"
+    },
+    {
+      "Age Group": "35-44",
+      "Year": "2019",
+      "Male": "570654",
+      "Female": "477201",
+      "All": "1047855"
+    },
+    {
+      "Age Group": "45-54",
+      "Year": "2019",
+      "Male": "426659",
+      "Female": "224000",
+      "All": "650659"
+    },
+    {
+      "Age Group": "55-64",
+      "Year": "2019",
+      "Male": "86470",
+      "Female": "41844",
+      "All": "128314"
+    },
+    {
+      "Age Group": "65+",
+      "Year": "2019",
+      "Male": "37711",
+      "Female": "20766",
+      "All": "58477"
+    },
+    {
+      "Age Group": "<15",
+      "Year": "2020",
+      "Male": "240936",
+      "Female": "200725",
+      "All": "441661"
+    },
+    {
+      "Age Group": "15-24",
+      "Year": "2020",
+      "Male": "236631",
+      "Female": "143721",
+      "All": "380352"
+    },
+    {
+      "Age Group": "25-34",
+      "Year": "2020",
+      "Male": "257040",
+      "Female": "132788",
+      "All": "389828"
+    },
+    {
+      "Age Group": "35-44",
+      "Year": "2020",
+      "Male": "388044",
+      "Female": "324496",
+      "All": "712540"
+    },
+    {
+      "Age Group": "45-54",
+      "Year": "2020",
+      "Male": "290128",
+      "Female": "152320",
+      "All": "442448"
+    },
+    {
+      "Age Group": "55-64",
+      "Year": "2020",
+      "Male": "69799",
+      "Female": "36453",
+      "All": "106252"
+    },
+    {
+      "Age Group": "65+",
+      "Year": "2020",
+      "Male": "25643",
+      "Female": "21120",
+      "All": "46763"
+    }
+  ]
+}

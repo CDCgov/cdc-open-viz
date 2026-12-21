@@ -18,8 +18,8 @@ vi.stubGlobal(
   })
 )
 
-vi.mock('@visx/responsive/lib/components/ParentSize', () => ({
-  default: ({ children }) => children({ width: 200, height: 300 })
+vi.mock('@visx/responsive', () => ({
+  ParentSize: ({ children }) => children({ width: 200, height: 300 })
 }))
 
 vi.mock('../../LinearChart', async () => {

@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import {
   Accordion,
   AccordionItem,
@@ -11,16 +11,21 @@ import Alert from '@cdc/core/components/Alert'
 import GroupedList from '@cdc/core/components/EditorPanel/GroupedList'
 import { CheckBox, Select, TextField } from '@cdc/core/components/EditorPanel/Inputs'
 import Button from '@cdc/core/components/elements/Button'
+import Note from '@cdc/core/components/elements/Note'
 import PanelSection from '@cdc/core/components/panels/PanelSection'
 import Icon from '@cdc/core/components/ui/Icon'
 import Tooltip from '@cdc/core/components/ui/Tooltip'
 import { cloneConfig } from '@cdc/core/helpers/cloneConfig'
+import { isCoveDeveloperMode } from '@cdc/core/helpers/queryStringUtils'
 import { updateFieldFactory } from '@cdc/core/helpers/updateFieldFactory'
 
 import ConfigContext from '../../../../../context'
 import { addUIDs } from '../../../../../helpers/addUIDs'
+import { getConfiguredBubbleLayers } from '../../../../../helpers/bubbleLayers'
+import { hasDuplicateWorldLocations, validateWorldGeography } from '../../../../../helpers/worldGeography'
 import useColumnsRequiredChecker from '../../../../../hooks/useColumnsRequiredChecker'
 import type { MapContext } from '../../../../../types/MapContext'
+import WorldGeographyValidation from './WorldGeographyValidation'
 
 type ColumnsPanelProps = {
   columnNames: string[]
@@ -73,9 +78,30 @@ const ColumnSection = ({ fieldKey, fieldName, show, setShow, children, requiredF
 }
 
 const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
-  const { config, setConfig } = useContext<MapContext>(ConfigContext)
+  const { config, setConfig, geographyPreviewData } = useContext<MapContext>(ConfigContext)
   const { columnsRequiredChecker } = useColumnsRequiredChecker()
-  const { columns, legend } = config
+  const { columns, data, legend } = config
+  const geographyColumn = columnNames.includes(columns.geo?.name) ? columns.geo.name : ''
+  const canValidateWorldGeography =
+    config.general.geoType === 'world' &&
+    ['data', 'map'].includes(config.general.type) &&
+    (Boolean(columns.primary?.name) || getConfiguredBubbleLayers(config).length === 0)
+  const showWorldGeographyValidation = canValidateWorldGeography && isCoveDeveloperMode()
+  const geographyReport = useMemo(
+    () =>
+      showWorldGeographyValidation && data?.length && geographyColumn
+        ? validateWorldGeography(data, geographyColumn)
+        : null,
+    [data, geographyColumn, showWorldGeographyValidation]
+  )
+  const hasDuplicateLocations = useMemo(
+    () =>
+      canValidateWorldGeography &&
+      Boolean(geographyColumn) &&
+      geographyPreviewData?.length > 1 &&
+      hasDuplicateWorldLocations(geographyPreviewData, geographyColumn),
+    [canValidateWorldGeography, geographyColumn, geographyPreviewData]
+  )
   const [columnSectionsOpen, setColumnSectionsOpen] = useState({ geo: true, primary: true })
 
   const setColumnSectionOpen = (fieldKey: 'geo' | 'primary', value: boolean) => {
@@ -273,9 +299,16 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
         setShow={setColumnSectionOpen}
         requiredFieldTarget='map-geography-section'
       >
-        <label>
-          <span className='edit-label column-heading'>
-            Geography
+        {hasDuplicateLocations && (
+          <Note aria-label='Geography matching guidance'>
+            Multiple rows match the same location in <strong>{geographyColumn}</strong>. The map uses the first matching
+            row. Use a filter or update your source data to keep one row per location in the current view.
+          </Note>
+        )}
+        <Select
+          label='Geography'
+          fieldName='geography'
+          tooltip={
             <Tooltip style={{ textTransform: 'none' }}>
               <Tooltip.Target>
                 <Icon display='question' style={{ marginLeft: '0.5rem' }} />
@@ -284,18 +317,23 @@ const ColumnsPanel = ({ columnNames }: ColumnsPanelProps) => {
                 <p>
                   Select the source column containing the map location names or, for county-level maps, the FIPS codes.
                 </p>
+                {showWorldGeographyValidation && (
+                  <p>
+                    For example, you can use <code>USA</code> for United States of America.
+                  </p>
+                )}
               </Tooltip.Content>
             </Tooltip>
-          </span>
-          <Select
-            data-required-field-control='map-geography'
-            value={config.columns.geo ? config.columns.geo.name : columnsOptions[0]}
-            options={columnsOptions.map(c => c.key)}
-            onChange={event => {
-              editColumn('geo', 'name', event.target.value)
-            }}
-          />
-        </label>
+          }
+          data-required-field-control='map-geography'
+          value={geographyColumn}
+          initial='- Select Option -'
+          options={columnNames}
+          onChange={event => {
+            editColumn('geo', 'name', event.target.value)
+          }}
+        />
+        {showWorldGeographyValidation && <WorldGeographyValidation report={geographyReport} />}
         {config.general.type === 'us-geocode' && (
           <CheckBox
             value={config.general.convertFipsCodes}

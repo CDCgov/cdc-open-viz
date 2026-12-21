@@ -11,7 +11,7 @@ const step = async (description: string, fn: () => Promise<void> | void) => {
 }
 
 const meta: Meta = {
-  title: 'Regression Tests/Pages/Excessive Alcohol Use',
+  title: 'Regression Tests/_In Progress/Pages/Excessive Alcohol Use',
   parameters: {
     layout: 'fullscreen',
     docs: {

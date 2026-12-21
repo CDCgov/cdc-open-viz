@@ -11,7 +11,7 @@ an exact hover tooltip, and synchronized table data.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Forecast Chart`
+- Storybook area: `Regression Tests/Chart/Forecast Chart`
 
 ## Test Data
 
@@ -32,7 +32,7 @@ group is authored before the 50% group so legend order cannot merely follow inse
 
 ## Preconditions
 
-- Start the single `FORECAST001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete the entire workflow in one continuing editor session.
 - Treat the uploaded bounds as precomputed inputs; this workflow does not generate a forecast.
@@ -84,4 +84,6 @@ group is authored before the 50% group so legend order cannot merely follow inse
 - Gap segmentation, palette migration, legacy legend defaults, and exhaustive legend isolation remain covered by
   existing focused Forecast stories.
 - No production-code change is authorized by this script.
+- The automated story opens with the fixture loaded and `Date` mapped. It adds the `Stage` series and configures
+  confidence intervals in the editor.
 - Automated story: `packages/editor/src/_stories/FORECAST-001.Regression.stories.tsx`

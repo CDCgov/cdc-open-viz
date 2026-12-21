@@ -3,6 +3,7 @@ import ConfigContext from '../context'
 import { publishAnalyticsEvent } from '@cdc/core/helpers/metrics/helpers'
 import { getVizTitle, getVizSubType } from '@cdc/core/helpers/metrics/utils'
 import { Select } from '@cdc/core/components/EditorPanel/Inputs'
+import Button from '@cdc/core/components/elements/Button'
 
 const NavigationMenu = ({ data, navigationHandler, options, columns, displayGeoName, mapTabbingID }) => {
   const { interactionLabel, config } = useContext(ConfigContext)
@@ -73,14 +74,14 @@ const NavigationMenu = ({ data, navigationHandler, options, columns, displayGeoN
             options={dropdownLabels}
             onChange={e => setActiveGeo(e.target.value)}
           />
-          <button
+          <Button
             type='submit'
-            className={`${options.headerColor} btn`}
+            variant='primary'
             id='cdcnavmap-dropdown-go'
-            style={{ height: '50px', width: '35%' }}
+            style={{ height: '50px', width: '35%', marginLeft: '4px' }}
           >
             {navGo}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

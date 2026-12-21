@@ -315,27 +315,18 @@ const useScales = (properties: useScaleProps) => {
 
   // handle Paired bar
   if (visualizationType === 'Paired Bar') {
-    const offset = 1.02 // Offset of the ticks/values from the Axis
-    let groupOneMax = Math.max.apply(
-      Math,
-      data.map(d => d[config.series[0]?.dataKey])
-    )
-    let groupTwoMax = Math.max.apply(
-      Math,
-      data.map(d => d[config.series[1]?.dataKey])
-    )
-
-    // group one
+    const groupOneMax = Math.max(0, ...data.map(d => Number(d[config.series[0]?.dataKey]) || 0))
+    const groupTwoMax = Math.max(0, ...data.map(d => Number(d[config.series[1]?.dataKey]) || 0))
+    // Preserve bar-label headroom, then round once before mirroring the shared domain.
+    const paddedMax = Math.max(groupOneMax * 1.02, groupTwoMax * 1.1)
     g1xScale = scaleLinear({
-      domain: [0, Math.max(groupOneMax, groupTwoMax) * offset],
-      range: [xMax / 2, 0]
+      domain: [0, paddedMax > 0 ? paddedMax : 1],
+      range: [xMax / 2, 0],
+      nice: true
     })
-
-    // group 2
     g2xScale = scaleLinear({
       domain: g1xScale.domain(),
-      range: [xMax / 2, xMax],
-      nice: true
+      range: [xMax / 2, xMax]
     })
   }
 

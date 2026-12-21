@@ -76,5 +76,9 @@ mappings, marker appearance, tooltip interaction, and state drill-down settings 
 
 ## Notes
 
+- Add an Albuquerque-specific Diamond style and confirm that Boston retains the default Star on Canvas. Capture the editor's serialized JSON, load it in a fresh editor, and verify the coordinate columns, custom legend label, and both Canvas markers.
+
 - This is a focused geocode workflow, not exhaustive coverage of shared Map editor settings.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/MAP-005.Regression.stories.tsx`

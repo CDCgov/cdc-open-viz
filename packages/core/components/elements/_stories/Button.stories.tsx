@@ -368,26 +368,13 @@ export const Primary: Story = {
         <p className='button-audit__copy'>Map editor tiles and zoom controls use their own visual language today.</p>
         <div className='cove-visualization button-audit__grid'>
           <div>
-            <p className='button-audit__copy'>Themed map navigation submit control with the bottom accent border.</p>
             <div className='button-audit__row'>
               <div className='button-audit__example'>
-                <input type='submit' value='Go' className='btn theme-blue button-audit__map-nav-submit' />
+                <Button type='submit' variant='primary' className='button-audit__map-nav-submit'>
+                  Go
+                </Button>
                 <p className='button-audit__meta'>
                   Used in map navigation menus. Ref: `packages/map/src/components/NavigationMenu.tsx`
-                </p>
-              </div>
-              <div className='button-audit__example'>
-                <input type='submit' value='Go' className='btn theme-cyan button-audit__map-nav-submit' />
-                <p className='button-audit__meta'>
-                  Used in map navigation menus with themed headers. Ref:
-                  `packages/map/src/components/NavigationMenu.tsx`
-                </p>
-              </div>
-              <div className='button-audit__example'>
-                <input type='submit' value='Go' className='btn theme-green button-audit__map-nav-submit' />
-                <p className='button-audit__meta'>
-                  Used in map navigation menus with themed headers. Ref:
-                  `packages/map/src/components/NavigationMenu.tsx`
                 </p>
               </div>
             </div>

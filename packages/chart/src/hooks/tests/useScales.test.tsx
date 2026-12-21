@@ -377,4 +377,45 @@ describe('useScales', () => {
     expect(mockGetMinMax.mock.calls[0][0].data).toBe(stableDomainRows)
     expect(mockGetMinMax.mock.calls[0][0].hasBoundarySuppression).toBe(false)
   })
+
+  describe('Paired Bar mirrored scales', () => {
+    const pairedConfig = createMockConfig({
+      visualizationType: 'Paired Bar',
+      orientation: 'horizontal',
+      xAxis: { ...config.xAxis, type: 'categorical', dataKey: 'Age Group' },
+      series: [
+        { dataKey: 'Female', type: 'Paired Bar', axis: 'Left', tooltip: true },
+        { dataKey: 'Male', type: 'Paired Bar', axis: 'Left', tooltip: true }
+      ] as any
+    })
+
+    it('shares a padded, rounded domain and equal distances on both sides', () => {
+      const data = [{ 'Age Group': '35-44', Female: 530224, Male: 617394 }]
+      const { result } = renderHook(
+        () => useScales({ ...baseProps, config: pairedConfig, data, xAxisDataMapped: ['35-44'] }),
+        { wrapper: createWrapper() }
+      )
+      const { g1xScale, g2xScale } = result.current
+
+      expect(g1xScale.domain()).toEqual(g2xScale.domain())
+      expect(g1xScale.domain()[1]).toBeGreaterThanOrEqual(617394 * 1.1)
+      expect(g1xScale(0)).toBe(150)
+      expect(g2xScale(0)).toBe(150)
+      expect(150 - g1xScale(200000)).toBeCloseTo(g2xScale(200000) - 150)
+    })
+
+    it.each([{ data: [{ 'Age Group': '35-44', Female: 0, Male: 0 }] }, { data: [] }])(
+      'keeps the zero origin at the center for zero or empty data: %j',
+      ({ data }) => {
+        const { result } = renderHook(
+          () => useScales({ ...baseProps, config: pairedConfig, data, xAxisDataMapped: data.map(d => d['Age Group']) }),
+          { wrapper: createWrapper() }
+        )
+
+        expect(result.current.g1xScale.domain()[1]).toBeGreaterThan(0)
+        expect(result.current.g1xScale(0)).toBe(150)
+        expect(result.current.g2xScale(0)).toBe(150)
+      }
+    )
+  })
 })

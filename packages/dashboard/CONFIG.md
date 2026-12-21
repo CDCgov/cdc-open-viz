@@ -154,6 +154,8 @@ File Name URL filters have a few support-boundary details worth keeping explicit
 
 Query String URL filters include filters with `filterBy: "Query String"`, `filterBy: ""`, or no `filterBy` field. For API-backed Query String filters, the selected value is added to matching dataset URLs using `queryParameter` when provided, otherwise `apiFilter.valueSelector`. `setByQueryParameter` deep-link values use the same query parameter mapping.
 
+Dataset requests are rebuilt from the configured `dataUrl` and the current tab's URL filters, so switching tabs removes URL-filter parameters introduced by the previous tab. Within a tab, visualizations sharing a dataset still share its API response, even when `usedBy` targets only one of them.
+
 ## Dashboard Conditions
 
 Dashboard conditions are optional visibility rules owned by rows and conditional widget entries.

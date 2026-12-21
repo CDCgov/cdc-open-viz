@@ -60,7 +60,7 @@ Time Period,Outreach Participants,Group
 
 - The complete chooser → import → Chart Type → required-field setup finishes without an error state.
 - Data Preview contains `Time Period`, `Outreach Participants`, and `Group` and exactly six imported rows.
-- Before setup, separate accessible alerts identify Add Data Series and Data Key and focus the correct controls.
+- Before setup, separate accessible alerts identify Add Data Series and Data Key.
 - Spark Line is selected before `Outreach Participants` is added as the only data series.
 - One accessible `svg.sparkline` is 100 pixels high and contains one non-empty line path with an ending arrow.
 - The axis displays `01/01/2016` and `06/01/2016` as its endpoint dates.
@@ -94,4 +94,7 @@ Time Period,Outreach Participants,Group
   exhaustive palette, pattern, annotation, and axis settings.
 - Spark Line intentionally does not support Legend, Data Table, Donut, Super Title, legacy Footnotes, labels-on-data,
   or Animate Visualization controls.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/SPARK-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/editor/src/_stories/SharedChartRequiredFields.Regression.stories.tsx`

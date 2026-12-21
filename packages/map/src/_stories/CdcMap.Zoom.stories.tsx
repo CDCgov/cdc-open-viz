@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { within, userEvent, expect } from 'storybook/test'
+import { within, userEvent, expect, waitFor } from 'storybook/test'
 import CdcMap from '../CdcMap'
 import SingleStateWithFilters from './_mock/DEV-8942.json'
 import MultiCountry from './_mock/multi-country.json'
@@ -107,5 +107,56 @@ export const World: Story = {
   },
   play: async ({ canvasElement }) => {
     await verifyBasicZoomCycle(canvasElement)
+  }
+}
+
+export const SelectedWorldCountries: Story = {
+  name: 'MAP-003 — Selected World Countries Zoom',
+  args: {
+    config: {
+      ...MultiCountry,
+      general: {
+        ...MultiCountry.general,
+        allowMapZoom: true,
+        hideUnselectedCountries: true,
+        countriesPicked: [
+          { iso: 'CAN', name: 'Canada' },
+          { iso: 'USA', name: 'United States' },
+          { iso: 'MEX', name: 'Mexico' }
+        ]
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await assertVisualizationRendered(canvasElement)
+    await waitForPresence('path[data-country-code="CAN"]', canvasElement)
+    const visibleCountries = () =>
+      [
+        ...new Set(
+          Array.from(canvasElement.querySelectorAll<SVGPathElement>('path[data-country-code]'))
+            .filter(path => getComputedStyle(path).display !== 'none' && getComputedStyle(path).visibility !== 'hidden')
+            .map(path => path.dataset.countryCode)
+        )
+      ].sort()
+    const chosenCountries = ['CAN', 'MEX', 'USA']
+    const readState = () => ({ ...readZoomState(canvasElement), countries: visibleCountries() })
+    expect(visibleCountries()).toEqual(chosenCountries)
+    await waitFor(() => expect(readState().scale).toBeGreaterThan(1))
+
+    await performAndAssert(
+      'Zoom in with unselected countries hidden',
+      readState,
+      async () => userEvent.click(canvas.getByRole('button', { name: 'Zoom In' })),
+      (before, after) =>
+        Math.abs(after.scale - before.scale * 1.5) < 0.0001 && after.countries.join() === chosenCountries.join()
+    )
+    await performAndAssert(
+      'Zoom out preserves the selected-country view',
+      readState,
+      async () => userEvent.click(canvas.getByRole('button', { name: 'Zoom Out' })),
+      (before, after) =>
+        Math.abs(after.scale - before.scale / 1.5) < 0.0001 && after.countries.join() === chosenCountries.join()
+    )
   }
 }

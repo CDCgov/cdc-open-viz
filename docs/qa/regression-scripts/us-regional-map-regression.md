@@ -93,10 +93,15 @@ Interactivity and Visual settings.
 
 ## Notes
 
-- This script intentionally exercises the complete chooser-to-editor workflow. Focused map editor stories may cover
-  individual controls separately when automation is added.
+- The [shared map text story](../../../packages/editor/src/_stories/SharedGeneralText.Regression.stories.tsx) verifies that the super title sits above and aligns with the main heading and that the message sits between the heading and the map.
+- The [shared map data table story](../../../packages/map/src/_stories/CdcMap.Editor.DataTableSectionTests.stories.tsx) verifies authored numeric sort order in both directions and sorting from the rendered column header.
+
+- The manual script exercises the complete chooser-to-editor workflow.
 - Accepted technical debt: automation ignores only the known React uncontrolled-to-controlled input warning from
   `packages/core/components/EditorPanel/Inputs.tsx` when adding the additional `Change` column; every other console
   error remains a failure.
 - Screenshots may be retained as diagnostic evidence, but functional and semantic checks determine pass or failure.
+- The automated story opens with the bundled regional sample mapped to `State` and `Current Week Positivity`, then
+  tests columns, legend interactions, and palette changes.
 - Automated story: `packages/editor/src/_stories/MAP-002.Regression.stories.tsx`
+- Shared Legend story: `packages/editor/src/_stories/SharedMapLegend.Regression.stories.tsx`

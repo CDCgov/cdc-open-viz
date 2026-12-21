@@ -25,6 +25,7 @@ const assertLogoRendered = async (canvasElement: HTMLElement) => {
   const logo = (await waitForPresence('img.map-logo', canvasElement)) as HTMLImageElement | null
   expect(logo).toBeInTheDocument()
   expect(logo?.getAttribute('src')).toBe(CdcLogo)
+  expect(logo?.parentElement).toHaveClass('map-logo-container')
 
   const downloadPngButton = await waitForPresence('button[aria-label="Download Map as Image"]', canvasElement)
   expect(downloadPngButton).toBeInTheDocument()

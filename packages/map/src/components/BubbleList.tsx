@@ -1,7 +1,6 @@
 import useMapHighlight from '../hooks/useMapHighlight'
 import { MAP_DIMMED_OPACITY } from '../helpers/mapHighlight'
 import React, { useContext } from 'react'
-import { countryCoordinates } from '../data/country-coordinates'
 import ConfigContext, { MapDispatchContext } from '../context'
 import { useLegendMemoContext } from '../context/LegendMemoContext'
 import { type Coordinate, DataRow } from '../types/MapConfig'
@@ -11,7 +10,12 @@ import { MapContext } from '../types/MapContext'
 import useGeoClickHandler from '../hooks/useGeoClickHandler'
 import { getConfiguredBubbleLayers } from '../helpers/bubbleLayers'
 import { getBubbleRenderData } from '../helpers/bubbleRenderData'
-import { getPlacedBubbleRows, getBubbleProjection, type BubblePositionOverrides } from '../helpers/bubblePlacement'
+import {
+  getPlacedBubbleRows,
+  getBubbleProjection,
+  getWorldBubbleCoordinates,
+  type BubblePositionOverrides
+} from '../helpers/bubblePlacement'
 import BubbleMarker from './BubbleMarker'
 
 type BubbleListProps = {
@@ -146,9 +150,9 @@ const BubbleList: React.FC<BubbleListProps> = ({
     const newRuntimeData = data.filter(item => item[geoColumnName] === dataRow[geoColumnName])
     const _filteredCountryCode = newRuntimeData[0]?.uid
     if (!_filteredCountryCode) return null
-    const coordinates = countryCoordinates[_filteredCountryCode]
-    const long = coordinates[1]
-    const lat = coordinates[0]
+    const coordinates = getWorldBubbleCoordinates(_filteredCountryCode)
+    if (!coordinates) return
+    const [lat, long] = coordinates
     const reversedCoordinates: Coordinate = [long, lat]
     const filteredCountryObj = runtimeData[_filteredCountryCode]
     const _tempRuntimeData = {

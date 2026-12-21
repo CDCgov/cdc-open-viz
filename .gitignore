@@ -18,7 +18,6 @@ nbproject
 .project
 .settings
 .vscode/*
-!.vscode/mcp.json
 !.vscode/tasks.json
 composer.lock
 *.sublime-workspace

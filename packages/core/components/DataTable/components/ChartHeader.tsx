@@ -128,8 +128,8 @@ const ChartHeader = ({
   }
 
   if (isVertical) {
-    if (hasRowType) {
-      // find the row type column and place it at the beginning of the array
+    if (hasRowType && !groupBy) {
+      // Ungrouped rows consume row_type as formatting metadata instead of a visible column.
       const rowTypeRegex = /row[_-]?type/i
       const rowTypeIndex = dataSeriesColumns.findIndex(column => rowTypeRegex.test(column))
       if (rowTypeIndex > -1) {

@@ -11,7 +11,7 @@ updates marker size and legend output, and is removed cleanly.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Line Chart`
+- Storybook area: `Regression Tests/Chart/Line Chart`
 
 ## Test Data
 
@@ -31,7 +31,7 @@ line endpoints and from every Goal value.
 
 ## Preconditions
 
-- Start the single `LINE002` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV; do not call a live endpoint.
 - Complete the workflow in one continuing editor session.
 - Do not modify production Chart or Editor behavior to satisfy the regression.
@@ -72,4 +72,6 @@ line endpoints and from every Goal value.
 
 - Dashed scope, suppression, Filled Circles, dynamic categories, filters/brush, tooltip/table substitution, and
   persistence are intentionally excluded.
+- The automated story starts with Observed and Goal mapped to the date axis. The shared Data Import stories cover
+  the chooser, CSV preview, and column mapping.
 - Automated story: `packages/editor/src/_stories/LINE-002.Regression.stories.tsx`

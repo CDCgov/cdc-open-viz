@@ -11,7 +11,7 @@ palette, tooltip, and legend output remain observable and exact.
 - Type: Chart
 - Starting point: New visualization
 - Editor mode: yes
-- Storybook area: `Regression Tests/Chart Scripts/Paired Bar`
+- Storybook area: `Regression Tests/Chart/Paired Bar`
 
 ## Test Data
 
@@ -28,7 +28,7 @@ Every numeric value is unique, so each bar, value label, and tooltip can be iden
 
 ## Preconditions
 
-- Start the single `PAIRED001` story from an empty `CdcEditor` configuration.
+- For the manual workflow, start with an empty editor configuration.
 - Use only the inline CSV and one continuing editor session.
 - Do not modify production Chart or Editor behavior to satisfy this regression.
 
@@ -66,4 +66,7 @@ Every numeric value is unique, so each bar, value label, and tooltip can be iden
 
 - Bar Borders, palette reversal, and series removal are intentionally excluded because their current behavior is coupled, unreliable, or surprising.
 - Regular/stacked Bar permutations, ranking, filters, tables, patterns, brush, annotations, and downloads remain outside this focused workflow.
+- The automated story opens at Configure with the fixture data loaded. Shared Data Import stories cover the
+  chooser and import steps.
 - Automated story: `packages/editor/src/_stories/PAIRED-001.Regression.stories.tsx`
+- Shared required-field navigation: `packages/chart/src/_stories/Chart.RequiredFields.stories.tsx`
