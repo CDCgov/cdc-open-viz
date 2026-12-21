@@ -8,6 +8,10 @@ import {
 } from '../../templates/dataDesignerTables'
 import './data-designer.css'
 import { ConfigureData } from '../../types/ConfigureData'
+import DataColumnRoles from './DataColumnRoles'
+import getColumnRoleConfigurationIssue, {
+  hasIncompleteColumnRoles
+} from '../../helpers/getColumnRoleConfigurationIssue'
 
 type DataDesignerProps = {
   configureData?: ConfigureData
@@ -50,6 +54,8 @@ const DataDesigner = (props: DataDesignerProps) => {
   const { configureData, updateDescriptionProp, config, setConfig } = props
   const seriesQuestionId = useId()
   const firstDataRow = configureData?.data?.[0] || {}
+  const description = configureData?.dataDescription
+  const hasLegacyValueFields = description?.valueKey !== undefined || description?.valueKeys !== undefined
   const hasDataOrientation = config?.visualizationType !== 'Forest Plot'
   const hasMultipleSeries = config?.visualizationType !== 'Forest Plot'
   const hasRowSelection = config?.visualizationType !== 'Forest Plot'
@@ -172,7 +178,14 @@ const DataDesigner = (props: DataDesignerProps) => {
                     />
                   </div>
                 </div>
-                {configureData.dataDescription.singleRow === false && (
+                {configureData.dataDescription.singleRow === false && !hasLegacyValueFields && (
+                  <DataColumnRoles
+                    firstRow={firstDataRow}
+                    description={configureData.dataDescription}
+                    updateDescriptionProp={updateDescriptionProp}
+                  />
+                )}
+                {configureData.dataDescription.singleRow === false && hasLegacyValueFields && (
                   <>
                     <div className='mb-2'>
                       <div className='mb-1'>
@@ -223,9 +236,10 @@ const DataDesigner = (props: DataDesignerProps) => {
                                 {valueKey}
                                 <button
                                   onClick={() => {
-                                    let newValueKeys = configureData.dataDescription.valueKeysTallSupport
-                                    newValueKeys.splice(index, 1)
-                                    updateDescriptionProp('valueKeysTallSupport', newValueKeys)
+                                    updateDescriptionProp(
+                                      'valueKeysTallSupport',
+                                      configureData.dataDescription.valueKeysTallSupport.filter((_, i) => i !== index)
+                                    )
                                   }}
                                 >
                                   X
@@ -275,9 +289,10 @@ const DataDesigner = (props: DataDesignerProps) => {
                                 {ignoredKey}
                                 <button
                                   onClick={() => {
-                                    let newIgnoredKeys = configureData.dataDescription.ignoredKeys
-                                    newIgnoredKeys.splice(index, 1)
-                                    updateDescriptionProp('ignoredKeys', newIgnoredKeys)
+                                    updateDescriptionProp(
+                                      'ignoredKeys',
+                                      configureData.dataDescription.ignoredKeys.filter((_, i) => i !== index)
+                                    )
                                   }}
                                 >
                                   X
@@ -413,7 +428,12 @@ const DataDesigner = (props: DataDesignerProps) => {
           )}
         </>
       )}
-      {configureData.dataDescription && configureData.formattedData && <div>Data configured successfully</div>}
+      {configureData.dataDescription &&
+        configureData.formattedData &&
+        !hasIncompleteColumnRoles(configureData.dataDescription) &&
+        !getColumnRoleConfigurationIssue(configureData.dataDescription, configureData.formattedData) && (
+          <div>Data configured successfully</div>
+        )}
     </div>
   )
 }

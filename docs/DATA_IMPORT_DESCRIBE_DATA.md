@@ -51,12 +51,12 @@ The important contract is therefore the transformed **shape**, not the continued
 When the editor URL enables COVE developer mode with `isCoveDeveloper=true`, the right-hand data pane provides three tabs:
 
 - **Data Preview** remains the default and shows the existing preview table.
-- **Data Comparison** replaces that table with original and formatted JSON samples.
+- **Data Comparison** shows a table of original data with a table of formatted data below it.
 - **Data Description** shows the dimensions of the original dataset and a column summary, followed by the first five rows. The summary covers every row and includes inferred types, missing and distinct counts, and minimum, mean, and maximum for numeric columns. Numeric-looking CSV text counts toward numeric statistics, while distinct counts use the original values.
 
-The **Describe Data selections** section in Data Description updates as you choose the orientation, number of series, row layout, and column assignments. It shows the choices applicable to the current layout and identifies any required selections still pending.
+The **Describe Data selections** section in Data Description updates as you choose the orientation, number of series, row layout, and column assignments. It shows which choices apply to the current layout and which are still open.
 
-Each JSON sample shows up to the first five records and reports the total number available. The formatted sample updates as Describe Data selections change. If the required selections are incomplete, the original sample remains visible and the formatted side explains that the transformation is not ready.
+Each comparison table shows up to the first five records and reports the total number available. For series in separate rows, the formatted section lists the roles still needed for the preview. You can continue to Configure with the original columns while those roles are unassigned.
 
 These tabs appear for standalone visualizations with imported rows and the standard Describe Data flow. The selected tab is local UI state and does not affect the transformation.
 
@@ -217,7 +217,9 @@ The following dropdowns supply those roles. Together, they turn the long source 
 
 ## How the separate-rows dropdowns define the transformation
 
-All dropdown options come from the property names on the first imported row. They show column headings such as `Year` and `Measure`, not individual cell values such as `2023` and `Cases`.
+The **What does each column represent?** table shows the first imported row’s column names and example values. Each dropdown shows that column’s saved roles. Add or remove one role at a time. Assigning **Series** or **Category** moves that role from its previous column, while **Data Value** selections keep the order in which you add them.
+
+The table writes the same four fields as the original dropdowns. They are `seriesKey`, `xKey`, `valueKeysTallSupport`, and `ignoredKeys`. Descriptions with legacy `valueKey` or `valueKeys` fields continue to open the original dropdown controls and use their original transformation.
 
 Use this source data as a complete example. In developer mode, select **Describe Data: Multiple Rows Example** under **Load Sample Data**, or upload [`describe-data-multiple-rows.csv`](../packages/editor/src/components/DataImport/components/samples/describe-data-multiple-rows.csv).
 
@@ -248,7 +250,7 @@ These dropdowns do not perform separate transformations. They provide different 
 
 COVE needs all required selections before it can produce the completed transformed rows. The examples below build that result in the same order.
 
-### “Which property ... represents which series the row is describing?”
+### Series
 
 This sets `seriesKey`. Its **values** become generated property names in `formattedData`.
 
@@ -277,7 +279,7 @@ Other reasonable series properties could include:
 
 Choose the property whose repeated values answer: “Which line, bar group, or independently configurable measure does this row belong to?” Do not select a numeric measurement such as `Value` here.
 
-### “Which property ... represents the values for the category/date axis or map geography?”
+### Category
 
 This sets `xKey`. The selected property remains a column in the result and identifies the observation being grouped.
 
@@ -309,9 +311,9 @@ Other reasonable category properties could include:
 
 Choose the property whose values should identify the resulting rows. Do not select the property containing the series names.
 
-### “Which properties ... represent the numeric value?”
+### Data Value
 
-This builds `valueKeysTallSupport`. Unlike the first two dropdowns, it supports selecting more than one property. Each selection appears in a removable list above the dropdown.
+Choose **Data Value** for each measurement column to append it to `valueKeysTallSupport`. Use **Remove Data Value** to remove that assignment from the selected column.
 
 The earlier selections established that the output needs:
 
@@ -351,9 +353,11 @@ If the source has more than one measurement column, additional properties can al
 
 Any unselected property other than the category and series properties is preserved as a grouping dimension and can later be treated as a filter, unless it is explicitly ignored.
 
-### “Which properties ... should be ignored?”
+### Ignore
 
-This optional multi-select builds `ignoredKeys`. Selected properties are omitted from `formattedData`; they are neither displayed as values nor preserved as possible filters. Each selection appears in a removable list.
+Choose **Ignore** to add a column to `ignoredKeys`. This excludes it as a grouping dimension. If the column also has an explicit Series, Category, or Data Value assignment, remove that assignment separately to stop using it in that role.
+
+When a standalone chart uses the original source columns because the pivot assignments are incomplete, ignored columns are hidden from the Data Series and Axis choices. They remain visible in Data Preview.
 
 Start with these source rows:
 
@@ -487,7 +491,7 @@ The transformation requires these answers before it can produce `formattedData`:
 | Horizontal, one series                   | `horizontal` and `series`                                                   |
 | Horizontal, multiple series              | The above plus `seriesKey`                                                  |
 
-When the transform returns a result, the interface displays **Data configured successfully**. The **Configure your visualization** action then moves the user to the next editor area.
+For series in separate rows, you can continue to **Configure your visualization** with some or all roles unassigned. Configure uses the original source columns until the Series, Category, and Data Value roles are assigned. Once those roles produce formatted rows, Configure uses the pivoted columns. Other source columns can stay unassigned.
 
 ## Special cases
 

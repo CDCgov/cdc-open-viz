@@ -403,6 +403,7 @@
 .cdc-editor .data-designer .data-comparison {
   display: grid;
   gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .cdc-editor .data-designer .data-comparison__panel {
@@ -428,32 +429,26 @@
   font-size: 0.8rem;
 }
 
-.cdc-editor .data-designer .data-comparison__panel pre,
 .cdc-editor .data-designer .data-comparison__incomplete {
   background: var(--white);
   border: 1px solid var(--borderGray);
   border-radius: 0.25rem;
-  margin: 0;
-}
-
-.cdc-editor .data-designer .data-comparison__panel pre {
-  font-size: 0.8rem;
-  max-height: 22rem;
-  overflow: auto;
-  padding: 0.75rem;
-  white-space: pre;
-}
-
-.cdc-editor .data-designer .data-comparison__incomplete {
   color: var(--mediumGray);
-  min-height: 5rem;
+  margin: 0;
   padding: 0.75rem;
 }
 
-@media (min-width: 1280px) {
-  .cdc-editor .data-designer .data-comparison {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.cdc-editor .data-designer .data-comparison__table {
+  overflow-x: auto;
+}
+
+.cdc-editor .data-designer .data-comparison__table th,
+.cdc-editor .data-designer .data-comparison__table td {
+  max-width: 16rem;
+}
+
+.cdc-editor .data-designer .data-comparison__table thead th {
+  cursor: default;
 }
 .cdc-editor .data-designer .right-col .data-table-header {
   background: transparent;

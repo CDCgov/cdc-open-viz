@@ -193,3 +193,49 @@
   padding: 0.25rem 0.5rem;
   text-align: left;
 }
+
+.cove-data-designer__column-roles {
+  margin-bottom: 1rem;
+  overflow-x: auto;
+}
+
+.cove-data-designer__column-roles table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.cove-data-designer__column-roles caption {
+  caption-side: top;
+  color: inherit;
+  padding: 0 0 0.65rem;
+  text-align: left;
+}
+
+.cove-data-designer__column-roles th,
+.cove-data-designer__column-roles td {
+  border: 1px solid var(--cool-gray-10);
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.cove-data-designer__column-roles thead th {
+  background: var(--primary);
+  color: var(--white);
+}
+
+.cove-data-designer__column-roles tbody tr {
+  background: var(--white);
+}
+
+.cove-data-designer__column-roles tbody tr:nth-child(odd) {
+  background: var(--silver);
+}
+
+.cove-data-designer__column-roles select {
+  background: var(--white);
+  color: var(--baseColor);
+  font: inherit;
+  width: 100%;
+}

@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { DataTransform } from '@cdc/core/helpers/DataTransform'
-import { performAndAssert, waitForEditor } from '@cdc/core/helpers/testing'
+import { openAccordion, performAndAssert, waitForEditor } from '@cdc/core/helpers/testing'
 import ChartEditorConfig from '../../../chart/src/_stories/_mock/editor-tests/bar-chart-editor-test.json'
 
 import CdcEditor from '../CdcEditor'
@@ -56,6 +56,34 @@ const getTableStyles = (table: HTMLElement) => {
   }
 }
 
+export const ReopenWithPartialRoles: Story = {
+  args: {
+    config: {
+      ...config,
+      data: [sourceData[0], sourceData[2]],
+      dataDescription: { horizontal: false, series: true, singleRow: false, seriesKey: 'Measure' },
+      formattedData: undefined,
+      series: [],
+      table: { ...config.table, expanded: true, showVertical: true },
+      yAxis: { ...config.yAxis, min: '', max: '' }
+    }
+  },
+  play: async context => {
+    const canvas = within(context.canvasElement)
+    await waitForEditor(canvas)
+    await openAccordion(canvas, 'Data Series')
+    await userEvent.selectOptions(await canvas.findByRole('combobox', { name: /^Add Data Series/ }), 'Value')
+
+    await waitFor(() => {
+      const rows = context.canvasElement.querySelectorAll('.cove-visualization__body table.data-table tbody tr')
+      expect(rows).toHaveLength(2)
+      for (const [index, value] of ['10.0', '12.0'].entries()) {
+        expect(within(rows[index]).getByRole('gridcell', { name: value })).toBeVisible()
+      }
+    })
+  }
+}
+
 export const DeveloperComparison: Story = {
   args: { config },
   beforeEach: () => {
@@ -70,6 +98,8 @@ export const DeveloperComparison: Story = {
     const user = userEvent.setup()
 
     await waitForEditor(canvas)
+    await openAccordion(canvas, 'Data Series')
+    await user.selectOptions(await canvas.findByRole('combobox', { name: /^Add Data Series/ }), 'Cases')
     await user.click(canvas.getByText('2. Import Data'))
 
     const rightPane = canvasElement.querySelector<HTMLElement>('.right-col')!
@@ -92,6 +122,11 @@ export const DeveloperComparison: Story = {
     expect(getComputedStyle(previewHeader).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     const previewTable = rightPane.querySelector<HTMLElement>('table.data-table')!
     expect(previewTable).toBeVisible()
+    expect(
+      within(previewTable)
+        .getAllByRole('columnheader', { hidden: true })
+        .map(header => header.textContent?.trim())
+    ).toEqual(['Year', 'Measure', 'Value', 'Region'])
     const previewStyles = getTableStyles(previewTable)
     const pagination = right.getByRole('navigation', { name: 'Data preview pagination' })
     const pager = within(pagination)
@@ -112,14 +147,32 @@ export const DeveloperComparison: Story = {
     await user.click(comparisonTab)
 
     expect(comparisonTab).toHaveAttribute('aria-selected', 'true')
-    expect(right.getByLabelText('Original data JSON')).toHaveTextContent('"Measure": "Cases"')
-    expect(right.getByLabelText('Formatted data JSON')).toHaveTextContent('"Cases": 10')
-    expect(left.queryByLabelText('Original data JSON')).not.toBeInTheDocument()
-    expect(rightPane.querySelector('table.data-table')).not.toBeVisible()
+    const originalTable = right.getByRole('table', { name: 'Original data' })
+    const formattedTable = right.getByRole('table', { name: 'Formatted data' })
+    expect(within(originalTable).getByRole('columnheader', { name: 'Measure' })).toBeVisible()
+    expect(within(formattedTable).getByRole('columnheader', { name: 'Cases' })).toBeVisible()
+    expect(within(formattedTable).getByRole('cell', { name: '10' })).toBeVisible()
+    expect(within(formattedTable).getByRole('columnheader', { name: 'Region' })).toBeVisible()
+    expect(getTableStyles(originalTable)).toEqual(previewStyles)
+    expect(getTableStyles(formattedTable)).toEqual(previewStyles)
+    expect(formattedTable.getBoundingClientRect().top).toBeGreaterThan(originalTable.getBoundingClientRect().bottom)
+    expect(left.queryByRole('table', { name: 'Original data' })).not.toBeInTheDocument()
+    expect(previewTable).not.toBeVisible()
+
+    const valueRole = left.getByRole('combobox', { name: 'Use Value for' })
+    await user.selectOptions(valueRole, 'valueKeysTallSupport')
+    expect(right.queryByRole('table', { name: 'Formatted data' })).not.toBeInTheDocument()
+    expect(right.getByText(/remaining column roles.*\(Data Value\)/)).toBeVisible()
+    expect(left.getByRole('button', { name: 'Configure your visualization' })).toBeEnabled()
+    await user.selectOptions(valueRole, 'valueKeysTallSupport')
+    const updatedTable = within(right.getByRole('table', { name: 'Formatted data' }))
+    expect(updatedTable.getByRole('columnheader', { name: 'Cases' })).toBeVisible()
+    expect(updatedTable.getByRole('cell', { name: '10' })).toBeVisible()
+    expect(updatedTable.getByRole('cell', { name: '12' })).toBeVisible()
 
     await performAndAssert(
       'Changing Describe Data updates the right-pane formatted comparison',
-      () => right.getByLabelText('Formatted data JSON').textContent,
+      () => right.getByRole('table', { name: 'Formatted data' }).textContent,
       async () => user.click(left.getByRole('button', { name: 'Horizontal - Values go across a row' })),
       (before, after) => Boolean(after && after !== before)
     )
@@ -158,8 +211,11 @@ export const DeveloperComparison: Story = {
     expect(selections.getByText('Value')).toBeVisible()
     expect(selections.getByText('None')).toBeVisible()
 
-    const ignoredColumnField = left.getByText(/Which properties in the dataset should be ignored/).parentElement!
-    await user.selectOptions(within(ignoredColumnField).getByRole('combobox'), 'Region')
+    const assignments = within(left.getByRole('table', { name: 'What does each column represent?' }))
+    expect(assignments.getByRole('combobox', { name: 'Use Measure for' })).toHaveDisplayValue('Series')
+    expect(assignments.getByRole('combobox', { name: 'Use Year for' })).toHaveDisplayValue('Category')
+    expect(assignments.getByRole('combobox', { name: 'Use Value for' })).toHaveDisplayValue('Data Value')
+    await user.selectOptions(assignments.getByRole('combobox', { name: 'Use Region for' }), 'ignoredKeys')
     expect(selections.getByText('Region')).toBeVisible()
 
     const multipleRowsCard = left.getByRole('button', { name: 'Series are in separate rows' })

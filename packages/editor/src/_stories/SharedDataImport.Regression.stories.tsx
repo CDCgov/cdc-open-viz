@@ -168,10 +168,10 @@ const designerSelect = (canvas: ReturnType<typeof within>, question: RegExp) =>
 export const UploadMultiRowCsv: Story = {
   args: { config: {} },
   play: async context => {
-    const columns = ['Date', 'Measure', 'Value']
+    const columns = ['Date', 'Measure', 'Value', 'Index']
     const rows = lineRows.flatMap(([date, observed, goal]) => [
-      [date, 'Observed', observed],
-      [date, 'Goal', goal]
+      [date, 'Observed', observed, '1'],
+      [date, 'Goal', goal, '2']
     ])
     const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, rows)
@@ -184,19 +184,63 @@ export const UploadMultiRowCsv: Story = {
     })
     await flow.select(
       'Identify Measure as the series field',
-      designerSelect(flow.canvas, /represents which series/),
-      'Measure'
+      flow.canvas.getByRole('combobox', { name: 'Use Measure for' }),
+      'seriesKey'
     )
     await flow.select(
+      'Ignore the Index column',
+      flow.canvas.getByRole('combobox', { name: 'Use Index for' }),
+      'ignoredKeys'
+    )
+    expect(flow.canvas.getByText('3. Configure')).not.toHaveClass('disabled')
+    expect(flow.canvas.getByRole('status')).toHaveTextContent('original columns')
+    await flow.configure()
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Add Data Series', 'data-series')
+    const series = flow.canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
+    await waitForOptionsToPopulate(series)
+    expect(within(series).getByRole('option', { name: 'Value' })).toBeInTheDocument()
+    expect(within(series).queryByRole('option', { name: 'Index' })).not.toBeInTheDocument()
+    expect(within(series).queryByRole('option', { name: 'Observed' })).not.toBeInTheDocument()
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
+    const axis = flow.canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
+    await waitForOptionsToPopulate(axis)
+    expect(within(axis).getByRole('option', { name: 'Date' })).toBeInTheDocument()
+    expect(within(axis).queryByRole('option', { name: 'Index' })).not.toBeInTheDocument()
+
+    await flow.user.click(flow.canvas.getByText('2. Import Data'))
+    expect(flow.canvas.getByText('2. Import Data')).toHaveClass('active')
+    expect(
+      within(flow.canvas.getByRole('combobox', { name: 'Use Measure for' })).getByRole('option', {
+        name: 'Remove Series'
+      })
+    ).toBeInTheDocument()
+
+    await flow.select(
       'Identify Date as the category field',
-      designerSelect(flow.canvas, /values for the category\/date axis/),
-      'Date'
+      flow.canvas.getByRole('combobox', { name: 'Use Date for' }),
+      'xKey'
     )
     await flow.select(
       'Identify Value as the numeric field',
-      designerSelect(flow.canvas, /represent the numeric value/),
-      'Value'
+      flow.canvas.getByRole('combobox', { name: 'Use Value for' }),
+      'valueKeysTallSupport'
     )
+    expect(flow.canvas.getByRole('button', configureName)).toBeEnabled()
+    await flow.select(
+      'Clear the category assignment',
+      flow.canvas.getByRole('combobox', { name: 'Use Date for' }),
+      'xKey'
+    )
+    expect(flow.canvas.getByRole('button', configureName)).toBeEnabled()
+    expect(flow.canvas.getByText('3. Configure')).not.toHaveClass('disabled')
+    expect(flow.canvas.getByRole('status')).toHaveTextContent('original columns')
+    expect(flow.canvas.queryByText('Data configured successfully')).not.toBeInTheDocument()
+    await flow.select(
+      'Restore the category assignment',
+      flow.canvas.getByRole('combobox', { name: 'Use Date for' }),
+      'xKey'
+    )
+
     await flow.configure()
     await completeLineMapping(context, flow, 'Date')
   }

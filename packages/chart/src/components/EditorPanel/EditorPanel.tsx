@@ -6,6 +6,7 @@ import { Accordion } from 'react-accessible-accordion'
 import { EditorPanel as BaseEditorPanel } from '@cdc/core/components/EditorPanel/EditorPanel'
 import AdvancedEditor from '@cdc/core/components/AdvancedEditor'
 import ModernStylesAction from '@cdc/core/components/EditorPanel/ModernStylesAction'
+import { hasIncompleteColumnRoles } from '@cdc/core/helpers/getColumnRoleConfigurationIssue'
 import { approvedCurveTypes } from '@cdc/core/helpers/lineChartHelpers'
 import { useDataColumns } from '@cdc/core/hooks/useDataColumns'
 
@@ -433,7 +434,15 @@ const EditorPanel: React.FC<ChartEditorPanelProps> = ({ datasets }) => {
   }, [unfilteredData, isDashboard, datasets, config.dataKey, config.data, rawData, data])
 
   // Extract column names from data with memoization (replaces getColumns)
-  const allColumns = useDataColumns(dataSourceForColumns)
+  const sourceColumns = useDataColumns(dataSourceForColumns)
+  const allColumns = useMemo(() => {
+    const { dataDescription } = config
+    if (isDashboard || !dataDescription?.ignoredKeys?.length || !hasIncompleteColumnRoles(dataDescription)) {
+      return sourceColumns
+    }
+
+    return sourceColumns.filter(column => !dataDescription.ignoredKeys.includes(column))
+  }, [sourceColumns, isDashboard, config.dataDescription])
   const seriesOwnedColumnNames = useMemo(() => getSeriesOwnedColumnNames(config.series), [config.series])
 
   // Filter out series columns and confidence key columns (except lower and upper)

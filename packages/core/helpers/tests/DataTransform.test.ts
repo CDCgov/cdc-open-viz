@@ -8,6 +8,28 @@ describe('DataTransform', () => {
     transformer = new DataTransform()
   })
 
+  describe('standardizeForVisualization', () => {
+    const data = [{ Year: 2023, Measure: 'Cases', Count: 10 }]
+    const layout = { horizontal: false, series: true, singleRow: false }
+
+    it.each([layout, { ...layout, seriesKey: 'Measure' }, { ...layout, seriesKey: 'Measure', xKey: '' }])(
+      'uses source rows while column roles are incomplete',
+      description => {
+        expect(transformer.developerStandardize(data, description)).toBeUndefined()
+        expect(transformer.standardizeForVisualization(data, description)).toBe(data)
+      }
+    )
+
+    it.each([
+      [{ valueKeysTallSupport: ['Count'] }, { Year: 2023, Cases: 10 }],
+      [{ valueKeys: ['Count'] }, { Year: 2023, Cases: 10, '**Numeric Value Property**': 'Count' }],
+      [{ valueKey: 'Count' }, { Year: 2023, Cases: 10 }]
+    ])('pivots complete modern and legacy descriptions', (values, expected) => {
+      const description = { ...layout, seriesKey: 'Measure', xKey: 'Year', ...values }
+      expect(transformer.standardizeForVisualization(data, description)).toEqual([expected])
+    })
+  })
+
   describe('autoStandardize', () => {
     it('returns undefined for empty data', () => {
       expect(transformer.autoStandardize([])).toBeUndefined()

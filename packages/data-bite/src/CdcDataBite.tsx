@@ -182,7 +182,7 @@ const CdcDataBite = (props: CdcDataBiteProps) => {
 
       if (newData && effectiveConfig.dataDescription) {
         newData = transform.autoStandardize(newData)
-        newData = transform.developerStandardize(newData, effectiveConfig.dataDescription)
+        newData = transform.standardizeForVisualization(newData, effectiveConfig.dataDescription)
       }
 
       if (newData) {

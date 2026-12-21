@@ -1,8 +1,11 @@
-import React, { useState, useContext, useEffect, useRef } from 'react'
+import React, { useState, useContext, useEffect, useId, useRef } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { csvFormat } from 'd3'
 
 import { DataTransform } from '@cdc/core/helpers/DataTransform'
+import getColumnRoleConfigurationIssue, {
+  hasIncompleteColumnRoles
+} from '@cdc/core/helpers/getColumnRoleConfigurationIssue'
 
 import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorContext'
 
@@ -54,8 +57,14 @@ import {
 
 const DataImport = () => {
   const { config, errors, tempConfig, sharepath } = useContext(ConfigContext)
+  const configurationStatusId = useId()
   const dispatch = useContext(EditorDispatchContext)
   const transform = new DataTransform()
+  const showDataDesigner = !['Box Plot', 'Scatter Plot', 'Sankey', 'Network', 'Dendrogram'].includes(
+    config.visualizationType
+  )
+  const usesStandaloneDataDesigner =
+    config.type !== 'dashboard' && !config.vegaType && showDataDesigner && config.visualizationType !== 'Forest Plot'
 
   const setConfig = (conf: Visualization) => {
     dispatch({ type: 'EDITOR_SET_CONFIG', payload: conf })
@@ -418,7 +427,12 @@ const DataImport = () => {
   }
 
   useEffect(() => {
-    let newConfig = { ...(tempConfig || config) }
+    const newConfig = { ...(tempConfig || config) }
+
+    if (tempConfig && usesStandaloneDataDesigner && standaloneRawData.current) {
+      // Configure can return rendered rows in data. Describe Data needs the source rows.
+      newConfig.data = standaloneRawData.current
+    }
 
     if (undefined === config.formattedData && config.dataDescription) {
       const formattedData = transform.developerStandardize(config.data, config.dataDescription)
@@ -743,29 +757,40 @@ const DataImport = () => {
     setConfig(newConfig)
   }
 
+  const configurationIssue =
+    config.type === 'dashboard'
+      ? undefined
+      : getColumnRoleConfigurationIssue(config.dataDescription, config.formattedData)
+  const useSourceRows =
+    config.type !== 'dashboard' && config.data?.length > 0 && hasIncompleteColumnRoles(config.dataDescription)
+  const configurationStatus = useSourceRows
+    ? 'You can continue with the original columns and choose how to use them in Configure.'
+    : configurationIssue
   let configureData,
-    readyToConfigure: boolean | Object[] = false
+    showConfigureAction: boolean | Object[] = false
 
   if (config.type === 'dashboard') {
-    readyToConfigure = Object.keys(config.datasets).length > 0
+    showConfigureAction = Object.keys(config.datasets).length > 0
   } else {
     configureData = config
 
-    readyToConfigure =
-      !!config.formattedData || (config.data && config.dataDescription && transform.autoStandardize(config.data))
+    showConfigureAction =
+      useSourceRows ||
+      !!config.formattedData ||
+      (config.data && config.dataDescription && (!!configurationIssue || transform.autoStandardize(config.data)))
   }
 
   if (
     (['Sankey', 'Network'].includes(config.visualizationType) && config.data) ||
     (config.visualizationType === 'Dendrogram' && Array.isArray(config.data) && config.data.length > 0)
   ) {
-    readyToConfigure = true
+    showConfigureAction = true
   }
 
   // Box plots skip the data description steps.
   // If we have data and the visualizations is a box plot proceed...
   if ((config.visualizationType === 'Box Plot' && config.data) || config.visualizationType === 'Scatter Plot') {
-    readyToConfigure = true
+    showConfigureAction = true
   }
 
   const urlFilters = (
@@ -913,17 +938,8 @@ const DataImport = () => {
     </>
   )
 
-  const showDataDesigner = !['Box Plot', 'Scatter Plot', 'Sankey', 'Network', 'Dendrogram'].includes(
-    config?.visualizationType
-  )
   const comparisonData = config.data?.length ? standaloneRawData.current || config.data : config.data
-  const showDataComparison =
-    config.type !== 'dashboard' &&
-    !config.vegaType &&
-    showDataDesigner &&
-    config.visualizationType !== 'Forest Plot' &&
-    Array.isArray(comparisonData) &&
-    comparisonData.length > 0
+  const showDataComparison = usesStandaloneDataDesigner && Array.isArray(comparisonData) && comparisonData.length > 0
 
   const isDashboard = config.type === 'dashboard'
   const hasStandaloneSource = !isDashboard && !config.vegaType && (config.data?.length > 0 || !!config.dataUrl)
@@ -1238,9 +1254,19 @@ const DataImport = () => {
           </div>
         )}
 
-        {readyToConfigure && (
+        {showConfigureAction && (
           <div className='mt-2'>
-            <Button variant='primary' onClick={() => dispatch({ type: 'EDITOR_SET_GLOBALACTIVE', payload: 2 })}>
+            {configurationStatus && (
+              <p id={configurationStatusId} role='status'>
+                {configurationStatus}
+              </p>
+            )}
+            <Button
+              variant='primary'
+              disabled={Boolean(configurationIssue)}
+              aria-describedby={configurationStatus ? configurationStatusId : undefined}
+              onClick={() => dispatch({ type: 'EDITOR_SET_GLOBALACTIVE', payload: 2 })}
+            >
               Configure your visualization
             </Button>
           </div>

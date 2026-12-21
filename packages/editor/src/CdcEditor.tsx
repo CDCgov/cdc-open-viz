@@ -2,6 +2,9 @@ import React, { useEffect, useCallback, useReducer, useMemo, useRef, useLayoutEf
 import ResizeObserver from 'resize-observer-polyfill'
 
 import getViewport from '@cdc/core/helpers/getViewport'
+import getColumnRoleConfigurationIssue, {
+  hasIncompleteColumnRoles
+} from '@cdc/core/helpers/getColumnRoleConfigurationIssue'
 
 import { GlobalContextProvider } from '@cdc/core/components/GlobalContext'
 import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorContext'
@@ -109,18 +112,20 @@ const CdcEditor: React.FC<WCMSProps> = ({
   }, [state.config])
 
   const configureDisabled = useMemo(() => {
-    let disabled = true
+    if (effectiveConfig.type === 'dashboard') return !Object.keys(effectiveConfig.datasets || {}).length
+    if (hasIncompleteColumnRoles(effectiveConfig.dataDescription)) return !effectiveConfig.data?.length
 
-    if (effectiveConfig.type !== 'dashboard') {
-      if (effectiveConfig.formattedData) {
-        disabled = false
-      }
-    } else {
-      if (effectiveConfig.datasets && Object.keys(effectiveConfig.datasets).length > 0) {
-        disabled = false
-      }
-    }
-  }, [effectiveConfig.type, effectiveConfig.datasets, effectiveConfig.formattedData])
+    return (
+      !effectiveConfig.formattedData ||
+      Boolean(getColumnRoleConfigurationIssue(effectiveConfig.dataDescription, effectiveConfig.formattedData))
+    )
+  }, [
+    effectiveConfig.type,
+    effectiveConfig.datasets,
+    effectiveConfig.data?.length,
+    effectiveConfig.formattedData,
+    effectiveConfig.dataDescription
+  ])
 
   const contextValue = useMemo(
     () => ({

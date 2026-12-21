@@ -64,7 +64,7 @@ export const reloadURLData = async (config: MapConfig, setConfig: (config: MapCo
   if (config.dataDescription) {
     const transform = new DataTransform()
     data = transform.autoStandardize(data)
-    data = transform.developerStandardize(data, config.dataDescription)
+    data = transform.standardizeForVisualization(data, config.dataDescription)
   }
 
   const newConfig = cloneConfig(config)

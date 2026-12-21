@@ -71,7 +71,7 @@ const CdcMap: React.FC<CdcMapProps> = ({
 
       if (newData && newState.dataDescription) {
         newData = transform.autoStandardize(newData)
-        newData = transform.developerStandardize(newData, newState.dataDescription)
+        newData = transform.standardizeForVisualization(newData, newState.dataDescription)
       }
 
       if (newData) {
@@ -81,7 +81,7 @@ const CdcMap: React.FC<CdcMapProps> = ({
       newState.data = newState.formattedData
     } else if (newState.dataDescription) {
       newState.data = transform.autoStandardize(newState.data)
-      newState.data = transform.developerStandardize(newState.data, newState.dataDescription)
+      newState.data = transform.standardizeForVisualization(newState.data, newState.dataDescription)
     }
 
     if (newState.columns.geo.name || newState.columns.geo.fips) {
