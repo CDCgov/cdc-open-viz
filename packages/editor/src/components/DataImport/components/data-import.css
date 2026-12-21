@@ -166,6 +166,10 @@
   overflow-x: auto;
 }
 
+.cdc-editor .data-designer .left-col .data-source-table-wrap + .cove-data-designer__container {
+  margin-block-start: 0.75rem;
+}
+
 .cdc-editor .data-designer .left-col .data-source-table {
   border: 0;
   border-collapse: collapse;
