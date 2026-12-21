@@ -3,6 +3,7 @@ import cloneDeep from 'lodash/cloneDeep'
 import uniq from 'lodash/uniq'
 import { mergeCustomOrderValues } from '@cdc/core/helpers/mergeCustomOrderValues'
 import { handleSorting } from '@cdc/core/components/Filters'
+import { getSourceOrderDropdownActive, isSourceOrderDataDropdown } from './sourceOrderDropdown'
 
 export const updateChildFilters = (newSharedFilters: SharedFilter[], data: Record<string, any>): SharedFilter[] => {
   const dataSet = Object.values(data).flat()
@@ -46,6 +47,14 @@ export const updateChildFilters = (newSharedFilters: SharedFilter[], data: Recor
 
       // Use handleSorting to apply proper sorting logic (handles asc/desc/cust/column)
       const sortedFilter = handleSorting(filterToSort)
+
+      if (isSourceOrderDataDropdown(sortedFilter)) {
+        updatedFilters[childIndex] = {
+          ...sortedFilter,
+          active: getSourceOrderDropdownActive(sortedFilter) ?? (childFilter.active || '')
+        }
+        return
+      }
 
       // Update the child filter with new values (even if empty)
       const isChildMultiSelect = childFilter.filterStyle === 'multi-select'

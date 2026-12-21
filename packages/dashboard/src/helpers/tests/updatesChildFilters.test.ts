@@ -85,7 +85,19 @@ describe('updateChildFilters', () => {
     expect(result[2].values).not.toContain('New York City') // Different state
   })
 
-  it('preserves first occurrence order for a source-ordered child filter', () => {
+  it.each([
+    ['uses an available default', 'Missing', 'San Francisco', 'Choose a city', 'San Francisco'],
+    [
+      'uses the prompt after the previous selection disappears',
+      'Missing',
+      'Unavailable',
+      'Choose a city',
+      'Choose a city'
+    ],
+    ['keeps the prompt when options become available', 'Choose a city', undefined, 'Choose a city', 'Choose a city'],
+    ['keeps a valid selection', 'San Francisco', 'Los Angeles', 'Choose a city', 'San Francisco'],
+    ['selects the first available option with no prompt', 'Missing', undefined, '', 'Los Angeles']
+  ])('%s for a source-ordered child dropdown', (_description, active, defaultValue, resetLabel, expected) => {
     const filters = [
       {
         columnName: 'state',
@@ -96,14 +108,16 @@ describe('updateChildFilters', () => {
       },
       {
         columnName: 'city',
-        active: 'Missing',
-        defaultValue: 'San Francisco',
+        active,
+        defaultValue,
         key: 'City Filter',
         order: 'data',
         parents: ['State Filter'],
-        resetLabel: 'All',
+        resetLabel,
         values: [],
-        type: 'datafilter'
+        type: 'datafilter',
+        filterStyle: 'dropdown',
+        showDropdown: true
       }
     ] as SharedFilter[]
     const data = {
@@ -118,6 +132,6 @@ describe('updateChildFilters', () => {
 
     expect(result[1].values).toEqual(['Los Angeles', 'San Francisco'])
     expect(result[1].orderedValues).toBeUndefined()
-    expect(result[1].active).toBe('San Francisco')
+    expect(result[1].active).toBe(expected)
   })
 })

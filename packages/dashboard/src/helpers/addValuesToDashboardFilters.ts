@@ -3,6 +3,7 @@ import { getQueryStringFilterValue, isFilterHiddenByQuery } from '@cdc/core/help
 import { SharedFilter } from '../types/SharedFilter'
 import { handleSorting } from '@cdc/core/components/Filters'
 import { mergeCustomOrderValues } from '@cdc/core/helpers/mergeCustomOrderValues'
+import { getNonblankResetLabel, isSourceOrderDataDropdown } from './sourceOrderDropdown'
 
 // Gets filter values from dataset
 const generateValuesForFilter = (columnName: string, data: Record<string, any[]>) => {
@@ -68,6 +69,7 @@ export const addValuesToDashboardFilters = (
     const hasPreConfiguredValues = filter.values && filter.values.length > 0
     const filterValues = hasPreConfiguredValues ? filter.values : generateValuesForFilter(getSelector(filter), data)
     const usesLiveSourceOrder = filter.order === 'data' && !hasPreConfiguredValues
+    const isSourceOrderDropdown = isSourceOrderDataDropdown(filter)
 
     filterCopy.values = filterValues
     filterCopy.optionDescriptions = filter.descriptionSelector
@@ -81,11 +83,12 @@ export const addValuesToDashboardFilters = (
       const queryStringFilterValue = getQueryStringFilterValue(filterCopy)
       if (queryStringFilterValue) {
         filterCopy.active = queryStringFilterValue
-      } else if (usesLiveSourceOrder) {
+      } else if (usesLiveSourceOrder || isSourceOrderDropdown) {
+        const resetLabel = isSourceOrderDropdown ? getNonblankResetLabel(filterCopy.resetLabel) : undefined
         const fallbackValue =
           filterCopy.defaultValue && filterCopy.values.includes(filterCopy.defaultValue)
             ? filterCopy.defaultValue
-            : filterCopy.values[0]
+            : resetLabel ?? filterCopy.values[0]
 
         if (filter.filterStyle === 'multi-select') {
           const activeValues = Array.isArray(filterCopy.active) ? filterCopy.active : [filterCopy.active]
