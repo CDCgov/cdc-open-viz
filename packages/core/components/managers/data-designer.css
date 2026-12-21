@@ -120,64 +120,71 @@
 .cove-data-designer__container .fw-normal {
   font-weight: normal;
 }
-.cove-data-designer__container .column {
-  grid-column-end: span 6;
+.cove-data-designer__choices {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin-top: 0.5rem;
 }
 
 .cove-data-designer__button {
-  background-color: transparent;
-  border: 0;
+  background: var(--white);
+  border: 1px solid var(--cool-gray-30);
+  border-radius: 0.5rem;
+  box-sizing: border-box;
+  color: var(--baseColor);
   cursor: pointer;
-  height: 100%;
-  overflow: hidden;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem;
+  text-align: left;
   width: 100%;
 }
+
+.cove-data-designer__button:hover {
+  border-color: var(--primary);
+}
+
+.cove-data-designer__button.active {
+  border-color: var(--primary);
+  border-width: 5px;
+  padding: calc(1rem - 4px);
+}
+
+.cove-data-designer__button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .cove-data-designer__button strong {
-  font-weight: bold;
+  font-weight: 700;
 }
-.cove-data-designer__button .cove-card {
-  border: 0;
-  box-sizing: border-box;
-  padding: 1em;
-  position: relative;
-  text-align: left;
+
+.cove-data-designer__choice-description {
+  color: var(--mediumGray);
+  font-size: 0.875rem;
 }
-.cove-data-designer__button .cove-card::after {
-  border: 1px solid var(--lightGray);
-  border-radius: 0.25rem;
-  bottom: 0;
-  content: '';
-  display: block;
-  left: 0;
-  position: absolute;
-  right: 0;
-  top: 0;
-}
-.cove-data-designer__button.active .cove-card::after {
-  border: 2px solid #005eaa;
-}
-.cove-data-designer__button p {
-  font-size: 0.8rem;
-  margin-bottom: 1rem;
-}
-.cove-data-designer__button table + table {
-  margin-top: 1em;
-}
+
 .cove-data-designer__button table {
-  background-color: #fff;
-  border: 1px solid var(--lightGray);
+  background: var(--white);
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  margin-top: auto;
+  width: 100%;
 }
+
 .cove-data-designer__button table th {
-  background-color: var(--primary);
-  color: white;
-  text-align: left;
+  background: var(--primary);
+  color: var(--white);
 }
+
 .cove-data-designer__button table th,
 .cove-data-designer__button table td {
-  border-bottom: 1px solid var(--lightGray);
-  border-top: 1px solid var(--lightGray);
-  padding: 0 5px;
+  border: 1px solid var(--cool-gray-10);
+  overflow-wrap: anywhere;
+  padding: 0.25rem 0.5rem;
+  text-align: left;
 }

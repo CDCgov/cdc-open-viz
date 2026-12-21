@@ -156,24 +156,6 @@
   border-top: 1px solid var(--baseColor);
   padding-top: var(--gbl-padding);
 }
-.cdc-editor .data-designer .left-col table {
-  border: 1px solid gray;
-  width: 100%;
-}
-.cdc-editor .data-designer .left-col table thead {
-  background-color: rgb(220, 220, 200);
-  border-bottom: 1px solid gray;
-}
-.cdc-editor .data-designer .left-col table td {
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cdc-editor .data-designer .left-col table td button {
-  font-size: 11pt;
-}
-
 .cdc-editor .data-designer .left-col .data-source-heading {
   color: var(--primary);
   font-size: 1.5rem;
@@ -187,6 +169,7 @@
 .cdc-editor .data-designer .left-col .data-source-table {
   border: 0;
   border-collapse: collapse;
+  width: 100%;
 }
 
 .cdc-editor .data-designer .left-col .data-source-table thead {
@@ -210,6 +193,7 @@
 
 .cdc-editor .data-designer .left-col .data-source-table td {
   background: var(--white);
+  white-space: nowrap;
 }
 
 .cdc-editor .data-designer .left-col .data-source-table tbody tr:nth-child(odd) > td {

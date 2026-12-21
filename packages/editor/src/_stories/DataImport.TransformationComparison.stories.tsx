@@ -154,7 +154,16 @@ export const DeveloperComparison: Story = {
     await user.selectOptions(within(ignoredColumnField).getByRole('combobox'), 'Region')
     expect(selections.getByText('Region')).toBeVisible()
 
-    await user.click(left.getByRole('button', { name: /^Single Row/ }))
+    const multipleRowsCard = left.getByRole('button', { name: 'Multiple Rows' })
+    const singleRowCard = left.getByRole('button', { name: 'Single Row' })
+    expect(multipleRowsCard).toHaveAttribute('aria-pressed', 'true')
+    expect(getComputedStyle(multipleRowsCard).borderTopWidth).toBe('5px')
+    expect(getComputedStyle(singleRowCard).borderTopWidth).toBe('1px')
+
+    await user.click(singleRowCard)
+    expect(singleRowCard).toHaveAttribute('aria-pressed', 'true')
+    expect(getComputedStyle(singleRowCard).borderTopWidth).toBe('5px')
+    expect(getComputedStyle(multipleRowsCard).borderTopWidth).toBe('1px')
     expect(selections.getByText('Single Row')).toBeVisible()
     expect(selections.queryByText('Series column')).not.toBeInTheDocument()
     expect(selections.queryByText('Ignored columns')).not.toBeInTheDocument()
