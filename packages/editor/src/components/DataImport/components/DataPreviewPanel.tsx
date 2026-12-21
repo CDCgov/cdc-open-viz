@@ -18,6 +18,7 @@ type DataPreviewPanelProps = {
   data?: Object[]
   formattedData?: Object[]
   dataDescription?: Partial<DataDescription>
+  previewRequest?: number
   eligible?: boolean
 }
 
@@ -68,6 +69,7 @@ const DataPreviewPanel = ({
   data,
   formattedData,
   dataDescription,
+  previewRequest,
   eligible = false
 }: DataPreviewPanelProps) => {
   const [activeTab, setActiveTab] = useState<PreviewTab>('preview')
@@ -79,7 +81,7 @@ const DataPreviewPanel = ({
 
   useEffect(() => {
     setActiveTab('preview')
-  }, [data, eligible])
+  }, [data, eligible, previewRequest])
 
   if (!showTabs) return <>{children}</>
 

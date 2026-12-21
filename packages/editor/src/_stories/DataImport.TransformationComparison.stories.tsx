@@ -162,5 +162,10 @@ export const DeveloperComparison: Story = {
     await user.click(left.getByRole('button', { name: 'No', exact: true }))
     expect(selections.getByText('Single series')).toBeVisible()
     expect(selections.queryByText('Series layout')).not.toBeInTheDocument()
+
+    const sourceTable = within(left.getByRole('table', { name: 'Data Source' }))
+    await user.click(sourceTable.getByRole('button', { name: 'Preview' }))
+    expect(previewTab).toHaveAttribute('aria-selected', 'true')
+    expect(rightPane.querySelector('table.data-table')).toBeVisible()
   }
 }

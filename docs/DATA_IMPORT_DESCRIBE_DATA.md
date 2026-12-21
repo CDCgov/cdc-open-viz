@@ -8,6 +8,8 @@ For example, choosing **Horizontal** means that dates, categories, or geographie
 
 ## Where Describe Data fits in the import flow
 
+For a standalone visualization, the **Data Source** table provides **Preview**, **Download**, **Edit**, and **Remove** for the current source. Open **Edit** to replace the file or change the URL. **Remove** opens the existing reset confirmation for the source and its visualization settings.
+
 When a CSV or JSON file is loaded, COVE can hold two versions of the data:
 
 1. `data` is the imported, row-based source data.

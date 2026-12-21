@@ -78,7 +78,9 @@ const Footer = memo(({ previousPage, nextPage, canPreviousPage, canNextPage, pag
   </nav>
 ))
 
-const PreviewDataTable = () => {
+export type RemotePreview = { url: string; data: object[] }
+
+const PreviewDataTable = ({ onRemotePreview }: { onRemotePreview?: (preview: RemotePreview) => void }) => {
   const { config, errors } = useContext(ConfigContext)
   const previewData = useMemo(() => {
     if (config.type === 'dashboard') {
@@ -132,6 +134,7 @@ const PreviewDataTable = () => {
   }
 
   useEffect(() => {
+    let active = true
     const loadData = async () => {
       if (!config.data) {
         if (config.type === 'dashboard') {
@@ -141,11 +144,14 @@ const PreviewDataTable = () => {
           }
           await handleDashboardData(config.datasets)
         } else {
-          if (config.dataUrl) {
-            const { data: remoteData } = await fetchRemoteData(config.dataUrl)
-            if (Array.isArray(remoteData)) {
-              setTableData(remoteData)
-            }
+          const url = config.dataUrl
+          setTableData(null)
+          if (!url) return
+
+          const { data: remoteData } = await fetchRemoteData(url)
+          if (active && Array.isArray(remoteData)) {
+            setTableData(remoteData)
+            onRemotePreview?.({ url, data: remoteData })
           }
         }
       } else {
@@ -154,7 +160,10 @@ const PreviewDataTable = () => {
     }
 
     loadData()
-  }, [config.data, config.dataUrl, config.datasets, config.type, previewData]) // eslint-disable-line
+    return () => {
+      active = false
+    }
+  }, [config.data, config.dataUrl, config.datasets, config.type, onRemotePreview, previewData]) // eslint-disable-line
 
   const tableColumns = useMemo(() => {
     if (!Array.isArray(tableData)) return []

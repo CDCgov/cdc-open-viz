@@ -356,23 +356,19 @@
   margin-top: 1em;
   width: 100%;
 }
-.cdc-editor .data-designer .left-col .url-source-options,
 .cdc-editor .data-designer .left-col .data-source-options {
   display: grid;
   gap: 10px;
   grid-template-columns: 1fr 100px;
   margin-bottom: 20px;
 }
-.cdc-editor .data-designer .left-col .url-source-options .btn,
 .cdc-editor .data-designer .left-col .data-source-options .btn {
   margin: 0;
 }
-.cdc-editor .data-designer .left-col .url-source-options .cdcdataviz-file-selector.loaded-file,
 .cdc-editor .data-designer .left-col .data-source-options .cdcdataviz-file-selector.loaded-file {
   font-size: 0.9em;
   padding: 0.4rem 3rem;
 }
-.cdc-editor .data-designer .left-col .url-source-options .cdcdataviz-file-selector.loaded-file svg,
 .cdc-editor .data-designer .left-col .data-source-options .cdcdataviz-file-selector.loaded-file svg {
   height: 1em;
   margin: 0;

@@ -370,6 +370,17 @@ export const DownloadSingleVizCSV: Story = {
     await loadConfigFromTextArea(canvasElement, ChartEditorConfig)
     await user.click(canvas.getByText('2. Import Data'))
     await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+    const sourceTable = within(await canvas.findByRole('table', { name: 'Data Source' }))
+    expect(sourceTable.getAllByRole('columnheader').map(header => header.textContent)).toEqual([
+      'File',
+      'Size',
+      'Type',
+      'Actions',
+      'Edit',
+      'Delete'
+    ])
+    expect(sourceTable.getAllByRole('row')).toHaveLength(2)
+    expect(canvas.queryByRole('button', { name: 'Add More Files' })).not.toBeInTheDocument()
 
     const originalCreateObjectURL = URL.createObjectURL
     const originalRevokeObjectURL = URL.revokeObjectURL
@@ -383,7 +394,7 @@ export const DownloadSingleVizCSV: Story = {
     HTMLAnchorElement.prototype.click = () => {}
 
     try {
-      const downloadBtn = await canvas.findByRole('button', { name: 'Download CSV' })
+      const downloadBtn = await sourceTable.findByRole('button', { name: 'Download' })
       await user.click(downloadBtn)
 
       expect(capturedBlob).toBeTruthy()
@@ -395,6 +406,58 @@ export const DownloadSingleVizCSV: Story = {
       URL.revokeObjectURL = originalRevokeObjectURL
       HTMLAnchorElement.prototype.click = originalAnchorClick
     }
+  }
+}
+
+export const RemoveSingleVizSource: Story = {
+  args: { config: FILE_BACKED_CHART_CONFIG },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    const originalConfirm = window.confirm
+    try {
+      await user.click(canvas.getByText('2. Import Data'))
+      const table = await canvas.findByRole('table', { name: 'Data Source' })
+      const remove = within(table).getByRole('button', { name: 'Remove' })
+
+      window.confirm = () => false
+      await user.click(remove)
+      expect(table).toBeVisible()
+
+      window.confirm = () => true
+      await user.click(remove)
+      expect(canvas.queryByRole('table', { name: 'Data Source' })).not.toBeInTheDocument()
+      expect(await canvas.findByText('Upload File')).toBeVisible()
+      expect(canvas.queryByRole('button', { name: 'Add More Files' })).not.toBeInTheDocument()
+    } finally {
+      window.confirm = originalConfirm
+    }
+  }
+}
+
+export const DownloadRemoteOnlySource: Story = {
+  args: { config: { ...LIVE_URL_CHART_CONFIG, data: undefined, formattedData: undefined } },
+  beforeEach: () => {
+    const originalFetch = window.fetch
+    window.fetch = (input, options) =>
+      String(input) === LIVE_URL
+        ? Promise.resolve(
+            new Response(JSON.stringify(ChartEditorConfig.data), {
+              headers: { 'content-type': 'application/json' }
+            })
+          )
+        : originalFetch(input, options)
+    return () => {
+      window.fetch = originalFetch
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    await user.click(canvas.getByText('2. Import Data'))
+    const source = within(await canvas.findByRole('table', { name: 'Data Source' }))
+    expect(source.getByRole('cell', { name: LIVE_URL })).toBeVisible()
+    await waitFor(() => expect(source.getByRole('button', { name: 'Download' })).toBeEnabled())
   }
 }
 
@@ -523,6 +586,11 @@ export const LoadStandaloneFromApiUrl: Story = {
       await user.click(canvas.getByText('2. Import Data'))
 
       expect(canvas.queryByLabelText('Enter Dataset Name')).not.toBeInTheDocument()
+      const source = within(await canvas.findByRole('table', { name: 'Data Source' }))
+      expect(source.getByRole('cell', { name: 'https://example.gov/api/chart.json' })).toBeVisible()
+      expect(source.getByRole('cell', { name: 'JSON' })).toBeVisible()
+      expect(source.getByRole('cell', { name: `${mockBlob.size}B` })).toBeVisible()
+      await user.click(source.getByRole('button', { name: 'Edit' }))
       await expect(canvas.findByLabelText('Load data from external URL')).resolves.toHaveValue(
         'https://example.gov/api/chart.json'
       )
@@ -560,7 +628,8 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       await user.click(canvas.getByText('2. Import Data'))
       await expect(canvas.findByText('prototype.csv')).resolves.toBeTruthy()
 
-      const replaceWithUrlButton = await canvas.findByRole('button', { name: 'or replace with URL' })
+      await user.click(await canvas.findByRole('button', { name: 'Edit' }))
+      const replaceWithUrlButton = await canvas.findByRole('button', { name: 'Replace file with URL' })
       await user.click(replaceWithUrlButton)
 
       expect(canvas.queryByLabelText('Enter Dataset Name')).not.toBeInTheDocument()
@@ -573,7 +642,8 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       expect(canvas.queryByLabelText('Load data from external URL')).not.toBeInTheDocument()
       await expect(canvas.findByText('prototype.csv')).resolves.toBeTruthy()
 
-      await user.click(await canvas.findByRole('button', { name: 'or replace with URL' }))
+      await user.click(await canvas.findByRole('button', { name: 'Edit' }))
+      await user.click(await canvas.findByRole('button', { name: 'Replace file with URL' }))
       const urlInput = await canvas.findByLabelText('Load data from external URL')
       await user.type(urlInput, 'https://example.gov/api/fails.json')
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
@@ -586,10 +656,12 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
 
       await expect(canvas.findByText('2030')).resolves.toBeTruthy()
+      expect(canvas.queryByLabelText('Load data from external URL')).not.toBeInTheDocument()
+      await user.click(await canvas.findByRole('button', { name: 'Edit' }))
       await expect(canvas.findByLabelText('Load data from external URL')).resolves.toHaveValue(
         'https://example.gov/api/chart.json'
       )
-      expect(canvas.queryByRole('button', { name: 'or replace with URL' })).not.toBeInTheDocument()
+      expect(canvas.queryByRole('button', { name: 'Replace file with URL' })).not.toBeInTheDocument()
     } finally {
       window.fetch = originalFetch
       console.error = originalConsoleError
@@ -674,6 +746,7 @@ export const SameLiveUrlShowsStableSchemaGuidance: Story = {
 
     try {
       await user.click(canvas.getByText('2. Import Data'))
+      await user.click(await canvas.findByRole('button', { name: 'Edit' }))
       await expect(canvas.findByLabelText('Load data from external URL')).resolves.toHaveValue(LIVE_URL)
       await expect(canvas.findByLabelText(/Always load from URL/)).resolves.toBeChecked()
 
@@ -721,6 +794,7 @@ export const SameNonLiveUrlRemapsColumns: Story = {
     const user = userEvent.setup()
 
     await user.click(canvas.getByText('2. Import Data'))
+    await user.click(await canvas.findByRole('button', { name: 'Edit' }))
     await expect(canvas.findByLabelText('Load data from external URL')).resolves.toHaveValue(LIVE_URL)
     await expect(canvas.findByLabelText(/Always load from URL/)).resolves.not.toBeChecked()
 
@@ -791,8 +865,8 @@ export const RemapStandaloneReplacementColumns: Story = {
     })
 
     await user.click(canvas.getByText('2. Import Data'))
-    const replacementInput = canvasElement.querySelector('input[type="file"]') as HTMLInputElement
-    expect(replacementInput).toBeTruthy()
+    await user.click(await canvas.findByRole('button', { name: 'Edit' }))
+    const replacementInput = await canvas.findByLabelText('Replace data file')
     await user.upload(replacementInput, replacementFile)
 
     await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
@@ -855,8 +929,8 @@ export const RemapGeneratedColumnsInSingleModal: Story = {
     )
 
     await user.click(canvas.getByText('2. Import Data'))
-    const replacementInput = canvasElement.querySelector('input[type="file"]') as HTMLInputElement
-    expect(replacementInput).toBeTruthy()
+    await user.click(await canvas.findByRole('button', { name: 'Edit' }))
+    const replacementInput = await canvas.findByLabelText('Replace data file')
     await user.upload(replacementInput, replacementFile)
 
     await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
