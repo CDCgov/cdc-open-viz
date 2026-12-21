@@ -62,23 +62,23 @@ These tabs appear for standalone visualizations with imported rows and the stand
 
 ## The choices at a glance
 
-| Data orientation | Multiple series? | Follow-up choice         | What COVE does                                                                                     |
+| Data orientation | Series choice    | Follow-up choice         | What COVE does                                                                                     |
 | ---------------- | ---------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
-| Vertical         | No               | None                     | Leaves the imported rows unchanged.                                                                |
-| Vertical         | Yes              | Single Row               | Leaves the imported rows unchanged because the series are already separate columns.                |
-| Vertical         | Yes              | Multiple Rows            | Asks which columns mean category, series, and value, then pivots the series into separate columns. |
-| Horizontal       | No               | None                     | Turns numeric columns into rows named `key` and `value`.                                           |
-| Horizontal       | Yes              | Series-property dropdown | Turns numeric columns into rows and pivots series values into separate columns.                    |
+| Vertical         | One Series       | None                     | Leaves the imported rows unchanged.                                                                |
+| Vertical         | Multiple Series  | Separate columns         | Leaves the imported rows unchanged because the series are already separate columns.                |
+| Vertical         | Multiple Series  | Separate rows            | Asks which columns mean category, series, and value, then pivots the series into separate columns. |
+| Horizontal       | One Series       | None                     | Turns numeric columns into rows named `key` and `value`.                                           |
+| Horizontal       | Multiple Series  | Series-property dropdown | Turns numeric columns into rows and pivots series values into separate columns.                    |
 
-The **Single Row / Multiple Rows** choice only appears for **Vertical + multiple series**. Horizontal multiple-series data follows one supported pattern: each source row describes a series, so COVE only asks which property identifies that series.
+The **Series are in separate columns / Series are in separate rows** choice only appears for **Vertical + multiple series**. Horizontal multiple-series data follows one supported pattern: each source row describes a series, so COVE only asks which property identifies that series.
 
 ### Example `dataDescription`
 
 The Describe Data controls are saved as fields in `config.dataDescription`. For example, these UI selections:
 
 - Data Orientation: **Vertical**
-- Multiple series: **Yes**
-- Series values: **Multiple Rows**
+- Series: **Multiple Series**
+- Series values: **Series are in separate rows**
 - Series property: `Measure`
 - Category/date/geography property: `Year`
 - Numeric value properties: `Value`, then `Rate`
@@ -106,7 +106,7 @@ The UI labels are not stored literally. Instead, `horizontal`, `series`, and `si
 
 ### Vertical
 
-Choose **Vertical** when the date, category, or map geography is contained in one column and each observation is a row.
+Choose **Vertical - Values go down a column** when the date, category, or map geography is contained in one column and each observation is a row.
 
 ```csv
 Year,Cases,Region
@@ -118,7 +118,7 @@ Here, `Year` is the category column. The values `2023` and `2024` run vertically
 
 ### Horizontal
 
-Choose **Horizontal** when the date, category, or geography values are column headings and their observations run across a row.
+Choose **Horizontal - Values go across a row** when the date, category, or geography values are column headings and their observations run across a row.
 
 ```csv
 Measure,Region,2023,2024
@@ -127,12 +127,12 @@ Cases,North,10,12
 
 Here, `2023` and `2024` are separate properties in each parsed row. COVE converts those properties into values in a generated `key` column.
 
-## Step 2: “Are there multiple series represented in your data?”
+## Step 2: “Does your file contain a single series or multiple series?”
 
 A **series** is a measure that may be configured and displayed independently, such as Cases and Deaths.
 
-- Choose **No** when the source represents one measure.
-- Choose **Yes** when the source represents two or more measures.
+- Choose **One Series** when the source represents one measure. This saves `dataDescription.series: false`.
+- Choose **Multiple Series** when the source represents two or more measures. This saves `dataDescription.series: true`.
 
 This answer concerns the source data, not whether the final visualization will display every available series.
 
@@ -143,7 +143,7 @@ This answer concerns the source data, not whether the final visualization will d
 Selections:
 
 - Data Orientation: **Vertical**
-- Multiple series: **No**
+- Series: **One Series**
 
 Source CSV:
 
@@ -173,15 +173,15 @@ Resulting `formattedData` is unchanged:
 
 The later configuration can use `Year` as the category axis, `Cases` as the series, and `Region` as a filter.
 
-### Multiple series in a Single Row: no transformation
+### Series are in separate columns
 
-**Single Row** means one observation row already contains a separate property for every series. In data terminology, this is commonly called a **wide** layout.
+**Series are in separate columns** means one observation row already contains a separate property for every series. In data terminology, this is commonly called a **wide** layout.
 
 Selections:
 
 - Data Orientation: **Vertical**
-- Multiple series: **Yes**
-- Series values: **Single Row**
+- Series: **Multiple Series**
+- Series values: **Series are in separate columns**
 
 Source CSV:
 
@@ -202,20 +202,20 @@ Resulting `formattedData` is unchanged:
 
 The later configuration sees `Cases` and `Deaths` as separate columns that can be configured as series.
 
-### Multiple series across Multiple Rows: pivot to columns
+### Series are in separate rows
 
-**Multiple Rows** means that the series name and its numeric value are stored in separate properties and observations for different series occupy different rows. This is commonly called a **long** or **tall** layout.
+**Series are in separate rows** means that the series name and its numeric value are stored in separate properties and observations for different series occupy different rows. This is commonly called a **long** or **tall** layout.
 
-Choosing Multiple Rows only identifies the source as needing a long-to-wide transformation. It does not identify the category or perform the transformation by itself. COVE must next know:
+Choosing **Series are in separate rows** only identifies the source as needing a long-to-wide transformation. It does not identify the category or perform the transformation by itself. COVE must next know:
 
 - which property names the series;
 - which property identifies the category, date, or geography;
 - which property contains the value; and
 - which properties, if any, should be ignored.
 
-The following dropdowns supply those roles. Together, they turn the long source into the same useful wide shape shown in the Single Row example.
+The following dropdowns supply those roles. Together, they turn the long source into the same useful wide shape shown in the separate-columns example.
 
-## How the Multiple Rows dropdowns define the transformation
+## How the separate-rows dropdowns define the transformation
 
 All dropdown options come from the property names on the first imported row. They show column headings such as `Year` and `Measure`, not individual cell values such as `2023` and `Cases`.
 
@@ -389,7 +389,7 @@ In developer mode, load **Describe Data: Horizontal Example**, or upload [`descr
 Selections:
 
 - Data Orientation: **Horizontal**
-- Multiple series: **No**
+- Series: **One Series**
 
 Source CSV:
 
@@ -423,7 +423,7 @@ In developer mode, load **Describe Data: Horizontal Multiple Series Example**, o
 Selections:
 
 - Data Orientation: **Horizontal**
-- Multiple series: **Yes**
+- Series: **Multiple Series**
 - Property that represents the series: `Measure`
 
 Source CSV:
@@ -482,8 +482,8 @@ The transformation requires these answers before it can produce `formattedData`:
 | Shape                                    | Required answers                                                            |
 | ---------------------------------------- | --------------------------------------------------------------------------- |
 | Vertical, one series                     | `horizontal` and `series`                                                   |
-| Vertical, multiple series, Single Row    | `horizontal`, `series`, and `singleRow`                                     |
-| Vertical, multiple series, Multiple Rows | The above plus `seriesKey`, `xKey`, and at least one numeric value property |
+| Vertical, multiple series, separate columns | `horizontal`, `series`, and `singleRow`                                     |
+| Vertical, multiple series, separate rows    | The above plus `seriesKey`, `xKey`, and at least one numeric value property |
 | Horizontal, one series                   | `horizontal` and `series`                                                   |
 | Horizontal, multiple series              | The above plus `seriesKey`                                                  |
 
@@ -517,13 +517,12 @@ The standard Describe Data questions are not shown in the current dashboard impo
 The current behavior suggests several areas to consider in future design work:
 
 1. **“Horizontal” and “Vertical” can sound like chart orientation.** Copy such as “categories are in columns” and “categories are in a header row” may describe the data shape more directly.
-2. **“Single Row” is easy to misread.** The option actually means that all series for one observation are stored in the same row, not that the entire file contains one row. “Series in separate columns (wide)” may be clearer.
-3. **“Multiple Rows” requires data-model knowledge.** The developer Data Comparison tab shows that series-name values become columns, but the standard user workflow still relies on explanatory copy and examples.
-4. **Horizontal inference is invisible.** Users cannot explicitly identify the category and value properties, and irregular numeric data can change the inferred result.
-5. **The numeric-value control behaves like a multi-select but looks like a dropdown.** Making the multi-select behavior and selection order visible would clarify the generated naming scheme.
-6. **Remaining properties silently become dimensions/filter candidates.** A summary such as “Preserved for filtering: Region” could make the result more predictable.
-7. **Dropdowns use only the first row’s properties.** Files with inconsistent row schemas may hide properties that occur later.
-8. **Success does not explain the result.** “Data configured successfully” confirms completion but does not summarize the generated axis, series, or filter-ready columns.
+2. **Explaining the separate-rows pivot requires examples.** The developer Data Comparison tab shows that series-name values become columns, but the standard user workflow still relies on explanatory copy and examples.
+3. **Horizontal inference is invisible.** Users cannot explicitly identify the category and value properties, and irregular numeric data can change the inferred result.
+4. **The numeric-value control behaves like a multi-select but looks like a dropdown.** Making the multi-select behavior and selection order visible would clarify the generated naming scheme.
+5. **Remaining properties silently become dimensions/filter candidates.** A summary such as “Preserved for filtering: Region” could make the result more predictable.
+6. **Dropdowns use only the first row’s properties.** Files with inconsistent row schemas may hide properties that occur later.
+7. **Success does not explain the result.** “Data configured successfully” confirms completion but does not summarize the generated axis, series, or filter-ready columns.
 
 ## Current implementation references
 

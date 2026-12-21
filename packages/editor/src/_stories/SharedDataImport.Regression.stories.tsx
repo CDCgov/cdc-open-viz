@@ -59,7 +59,7 @@ const importFlow = ({ canvasElement, step }: PlayContext) => {
     })
   }
 
-  const describeLayout = async (orientation: 'Vertical' | 'Horizontal', answer: 'Yes' | 'No') => {
+  const describeLayout = async (orientation: 'Vertical' | 'Horizontal', answer: 'One Series' | 'Multiple Series') => {
     expect(canvas.queryByRole('button', configureName)).not.toBeInTheDocument()
     const layout = canvas.getByRole('button', { name: new RegExp(`^${orientation}`) })
     await interact(`Choose ${orientation.toLowerCase()} data`, layout, async () => {
@@ -67,12 +67,14 @@ const importFlow = ({ canvasElement, step }: PlayContext) => {
       expect(layout).toHaveClass('active')
     })
     const series = canvas.getByRole('button', { name: answer })
-    await interact(answer === 'Yes' ? 'Describe multiple series' : 'Describe a single series', series, async () => {
+    await interact(`Choose ${answer.toLowerCase()}`, series, async () => {
       await user.click(series)
-      await user.unhover(series)
-      const other = canvas.getByRole('button', { name: answer === 'Yes' ? 'No' : 'Yes' })
-      expect(series.style.backgroundColor).toBe('rgb(1, 93, 170)')
-      expect(other.style.backgroundColor).toBe('rgb(0, 52, 93)')
+      const other = canvas.getByRole('button', {
+        name: answer === 'Multiple Series' ? 'One Series' : 'Multiple Series'
+      })
+      expect(series).toHaveAttribute('aria-pressed', 'true')
+      expect(getComputedStyle(series).borderTopWidth).toBe('5px')
+      expect(other).toHaveAttribute('aria-pressed', 'false')
     })
   }
 
@@ -147,13 +149,13 @@ export const UploadMultiSeriesCsv: Story = {
     const columns = ['Date', 'Observed', 'Goal']
     const csv = [columns, ...lineRows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, lineRows)
-    await flow.describeLayout('Vertical', 'Yes')
+    await flow.describeLayout('Vertical', 'Multiple Series')
 
-    const singleRow = flow.canvas.getByRole('button', { name: /^Single Row/ })
+    const singleRow = flow.canvas.getByRole('button', { name: 'Series are in separate columns' })
     await flow.interact('Use one row per date', singleRow, async () => {
       await flow.user.click(singleRow)
       expect(singleRow).toHaveClass('active')
-      expect(flow.canvas.getByRole('button', { name: /^Multiple Rows/ })).not.toHaveClass('active')
+      expect(flow.canvas.getByRole('button', { name: 'Series are in separate rows' })).not.toHaveClass('active')
     })
     await flow.configure()
     await completeLineMapping(context, flow, 'Date')
@@ -173,9 +175,9 @@ export const UploadMultiRowCsv: Story = {
     ])
     const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, rows)
-    await flow.describeLayout('Vertical', 'Yes')
+    await flow.describeLayout('Vertical', 'Multiple Series')
 
-    const multipleRows = flow.canvas.getByRole('button', { name: /^Multiple Rows/ })
+    const multipleRows = flow.canvas.getByRole('button', { name: 'Series are in separate rows' })
     await flow.interact('Use multiple rows per date', multipleRows, async () => {
       await flow.user.click(multipleRows)
       expect(multipleRows).toHaveClass('active')
@@ -210,7 +212,7 @@ export const UploadHorizontalCsv: Story = {
     ]
     const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, rows)
-    await flow.describeLayout('Horizontal', 'Yes')
+    await flow.describeLayout('Horizontal', 'Multiple Series')
     await flow.select(
       'Identify Measure as the series field',
       designerSelect(flow.canvas, /represents which series/),
@@ -237,7 +239,7 @@ export const ConfigureSankeyWithoutDataDesigner: Story = {
     await step('Upload and preview the Sankey CSV', async () => {
       const table = await uploadRegressionCsv(canvasElement, flow.user, csv, 'sankey.csv')
       assertPreview(table as HTMLElement, columns, rows)
-      expect(flow.canvas.queryByText('Data Orientation')).not.toBeInTheDocument()
+      expect(flow.canvas.queryByText('How are the values arranged in your file?')).not.toBeInTheDocument()
     })
 
     await flow.configure()
@@ -276,8 +278,8 @@ export const UseSingleSeriesMapSample: Story = {
       ])
     })
 
-    await flow.describeLayout('Vertical', 'No')
-    expect(canvas.queryByRole('button', { name: /^Single Row/ })).not.toBeInTheDocument()
+    await flow.describeLayout('Vertical', 'One Series')
+    expect(canvas.queryByRole('button', { name: 'Series are in separate columns' })).not.toBeInTheDocument()
     await flow.configure()
 
     await waitForPresence('.map-required-fields-alerts', canvasElement)

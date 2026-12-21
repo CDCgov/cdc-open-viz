@@ -168,6 +168,11 @@
   font-size: 0.875rem;
 }
 
+.cove-data-designer__choice-example {
+  display: block;
+  margin-top: 0.5rem;
+}
+
 .cove-data-designer__button table {
   background: var(--white);
   border-collapse: collapse;

@@ -78,6 +78,14 @@ export const DeveloperComparison: Story = {
     const left = within(leftPane)
     const previewTab = await right.findByRole('tab', { name: 'Data Preview' })
     const comparisonTab = right.getByRole('tab', { name: 'Data Comparison' })
+    const dataConfiguration = left.getByRole('heading', { name: 'Data Configuration' })
+    const orientationPrompt = left.getByText('How are the values arranged in your file?')
+    const verticalCard = left.getByRole('button', { name: 'Vertical - Values go down a column' })
+    const horizontalCard = left.getByRole('button', { name: 'Horizontal - Values go across a row' })
+
+    expect(dataConfiguration.compareDocumentPosition(orientationPrompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(orientationPrompt.compareDocumentPosition(verticalCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(orientationPrompt.compareDocumentPosition(horizontalCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     expect(previewTab).toHaveAttribute('aria-selected', 'true')
     const previewHeader = right.getByRole('heading', { name: 'Data Preview' }).closest('header')!
@@ -112,7 +120,7 @@ export const DeveloperComparison: Story = {
     await performAndAssert(
       'Changing Describe Data updates the right-pane formatted comparison',
       () => right.getByLabelText('Formatted data JSON').textContent,
-      async () => user.click(left.getByRole('button', { name: /^Horizontal/ })),
+      async () => user.click(left.getByRole('button', { name: 'Horizontal - Values go across a row' })),
       (before, after) => Boolean(after && after !== before)
     )
 
@@ -127,7 +135,7 @@ export const DeveloperComparison: Story = {
     const selectionRegion = description.getByRole('region', { name: 'Describe Data selections' })
     const selections = within(selectionRegion)
     expect(selections.getByText('Horizontal')).toBeVisible()
-    expect(selections.getByText('Multiple series')).toBeVisible()
+    expect(selections.getByText('Multiple Series')).toBeVisible()
     expect(selections.getByText('Measure')).toBeVisible()
     expect(selections.queryByText('Series layout')).not.toBeInTheDocument()
     expect(description.getByText(/4 rows × 4 columns/)).toBeVisible()
@@ -141,11 +149,11 @@ export const DeveloperComparison: Story = {
     await performAndAssert(
       'Changing orientation updates the Describe Data selections summary',
       () => selectionRegion.textContent,
-      async () => user.click(left.getByRole('button', { name: /^Vertical/ })),
+      async () => user.click(left.getByRole('button', { name: 'Vertical - Values go down a column' })),
       (before, after) => Boolean(after?.includes('Vertical') && after !== before)
     )
 
-    expect(selections.getByText('Multiple Rows')).toBeVisible()
+    expect(selections.getByText('Series are in separate rows')).toBeVisible()
     expect(selections.getByText('Year')).toBeVisible()
     expect(selections.getByText('Value')).toBeVisible()
     expect(selections.getByText('None')).toBeVisible()
@@ -154,8 +162,8 @@ export const DeveloperComparison: Story = {
     await user.selectOptions(within(ignoredColumnField).getByRole('combobox'), 'Region')
     expect(selections.getByText('Region')).toBeVisible()
 
-    const multipleRowsCard = left.getByRole('button', { name: 'Multiple Rows' })
-    const singleRowCard = left.getByRole('button', { name: 'Single Row' })
+    const multipleRowsCard = left.getByRole('button', { name: 'Series are in separate rows' })
+    const singleRowCard = left.getByRole('button', { name: 'Series are in separate columns' })
     expect(multipleRowsCard).toHaveAttribute('aria-pressed', 'true')
     expect(getComputedStyle(multipleRowsCard).borderTopWidth).toBe('5px')
     expect(getComputedStyle(singleRowCard).borderTopWidth).toBe('1px')
@@ -164,13 +172,43 @@ export const DeveloperComparison: Story = {
     expect(singleRowCard).toHaveAttribute('aria-pressed', 'true')
     expect(getComputedStyle(singleRowCard).borderTopWidth).toBe('5px')
     expect(getComputedStyle(multipleRowsCard).borderTopWidth).toBe('1px')
-    expect(selections.getByText('Single Row')).toBeVisible()
+    expect(selections.getByText('Series are in separate columns')).toBeVisible()
     expect(selections.queryByText('Series column')).not.toBeInTheDocument()
     expect(selections.queryByText('Ignored columns')).not.toBeInTheDocument()
 
-    await user.click(left.getByRole('button', { name: 'No', exact: true }))
-    expect(selections.getByText('Single series')).toBeVisible()
-    expect(selections.queryByText('Series layout')).not.toBeInTheDocument()
+    const seriesChoices = within(
+      left.getByRole('group', { name: 'Does your file contain a single series or multiple series?' })
+    )
+    const oneSeries = seriesChoices.getByRole('button', { name: 'One Series' })
+    const multipleSeries = seriesChoices.getByRole('button', { name: 'Multiple Series' })
+    expect(multipleSeries).toHaveAttribute('aria-pressed', 'true')
+
+    let savedSeries: boolean | undefined
+    const readSeries = (event: Event) => {
+      savedSeries = JSON.parse((event as CustomEvent<string>).detail).dataDescription?.series
+    }
+    window.addEventListener('updateVizConfig', readSeries)
+    try {
+      await performAndAssert(
+        'One Series saves false',
+        () => savedSeries,
+        () => user.click(oneSeries),
+        (_, after) => after === false
+      )
+      expect(selections.getByText('One Series')).toBeVisible()
+      expect(selections.queryByText('Series layout')).not.toBeInTheDocument()
+
+      await performAndAssert(
+        'Multiple Series saves true',
+        () => savedSeries,
+        () => user.click(multipleSeries),
+        (_, after) => after === true
+      )
+      expect(selections.getByText('Multiple Series')).toBeVisible()
+      expect(selections.getByText('Series are in separate columns')).toBeVisible()
+    } finally {
+      window.removeEventListener('updateVizConfig', readSeries)
+    }
 
     const sourceTable = within(left.getByRole('table', { name: 'Data Source' }))
     await user.click(sourceTable.getByRole('button', { name: 'Preview' }))

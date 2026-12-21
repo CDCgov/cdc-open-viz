@@ -1,7 +1,5 @@
 import { useEffect, useId, type ReactNode } from 'react'
 
-import Button from '../elements/Button'
-
 import {
   DATA_TABLE_VERTICAL,
   DATA_TABLE_HORIZONTAL,
@@ -21,8 +19,8 @@ type DataDesignerProps = {
 
 type DataChoiceProps = {
   title: string
-  description: string
-  example: ReactNode
+  description: ReactNode
+  example?: ReactNode
   selected: boolean
   onClick: () => void
 }
@@ -50,6 +48,7 @@ const DataChoice = ({ title, description, example, selected, onClick }: DataChoi
 
 const DataDesigner = (props: DataDesignerProps) => {
   const { configureData, updateDescriptionProp, config, setConfig } = props
+  const seriesQuestionId = useId()
   const firstDataRow = configureData?.data?.[0] || {}
   const hasDataOrientation = config?.visualizationType !== 'Forest Plot'
   const hasMultipleSeries = config?.visualizationType !== 'Forest Plot'
@@ -72,21 +71,21 @@ const DataDesigner = (props: DataDesignerProps) => {
   return (
     <div className='cove-data-designer__container'>
       <div className='mb-2'>
-        <div className='cove-heading--3 fw-bold mb-1'>Describe Data</div>
+        <h3 className='cove-heading--3 mb-1'>Data Configuration</h3>
         {hasDataOrientation && (
           <>
-            <div className='cove-heading--3 fw-normal mb-1'>Data Orientation</div>
+            <p className='mb-1'>How are the values arranged in your file?</p>
             <div className='cove-data-designer__choices mb-4'>
               <DataChoice
-                title='Vertical'
-                description='Dates, categories, or locations appear in a single column.'
+                title='Vertical - Values go down a column'
+                description='Each row contains one category and its value.'
                 example={DATA_TABLE_VERTICAL}
                 selected={configureData.dataDescription?.horizontal === false}
                 onClick={() => updateDescriptionProp('horizontal', false)}
               />
               <DataChoice
-                title='Horizontal'
-                description='Dates, categories, or locations appear across a row.'
+                title='Horizontal - Values go across a row'
+                description='One row contains categories, and the next row contains values.'
                 example={DATA_TABLE_HORIZONTAL}
                 selected={configureData.dataDescription?.horizontal === true}
                 onClick={() => updateDescriptionProp('horizontal', true)}
@@ -98,30 +97,35 @@ const DataDesigner = (props: DataDesignerProps) => {
       {configureData.dataDescription && (
         <>
           {hasMultipleSeries && (
-            <div className='mb-2'>
-              <div className='mb-1'>Are there multiple series represented in your data?</div>
-              <div>
-                <Button
-                  style={{ backgroundColor: '#00345d' }}
-                  hoverStyle={{ backgroundColor: '#015daa' }}
-                  className='me-1'
-                  onClick={() => {
-                    updateDescriptionProp('series', true)
-                  }}
-                  active={configureData.dataDescription.series === true}
-                >
-                  Yes
-                </Button>
-                <Button
-                  style={{ backgroundColor: '#00345d' }}
-                  hoverStyle={{ backgroundColor: '#015daa' }}
-                  onClick={() => {
-                    updateDescriptionProp('series', false)
-                  }}
-                  active={configureData.dataDescription.series === false}
-                >
-                  No
-                </Button>
+            <div className='mb-4'>
+              <p className='mb-1' id={seriesQuestionId}>
+                Does your file contain a single series or multiple series?
+              </p>
+              <div className='cove-data-designer__choices' role='group' aria-labelledby={seriesQuestionId}>
+                <DataChoice
+                  title='One Series'
+                  description={
+                    <>
+                      The dataset contains a single category.
+                      <span className='cove-data-designer__choice-example'>For example, one rate for each race.</span>
+                    </>
+                  }
+                  selected={configureData.dataDescription.series === false}
+                  onClick={() => updateDescriptionProp('series', false)}
+                />
+                <DataChoice
+                  title='Multiple Series'
+                  description={
+                    <>
+                      The dataset contains multiple categories.
+                      <span className='cove-data-designer__choice-example'>
+                        For example, one rate for each race for each year.
+                      </span>
+                    </>
+                  }
+                  selected={configureData.dataDescription.series === true}
+                  onClick={() => updateDescriptionProp('series', true)}
+                />
               </div>
             </div>
           )}
@@ -153,15 +157,15 @@ const DataDesigner = (props: DataDesignerProps) => {
                   </div>
                   <div className='cove-data-designer__choices mb-4'>
                     <DataChoice
-                      title='Single Row'
+                      title='Series are in separate columns'
                       description='Each series has its own column of values.'
                       example={DATA_TABLE_SINGLE_ROW}
                       selected={configureData.dataDescription.singleRow === true}
                       onClick={() => updateDescriptionProp('singleRow', true)}
                     />
                     <DataChoice
-                      title='Multiple Rows'
-                      description='One column identifies the series, and each row contains its value for a category.'
+                      title='Series are in separate rows'
+                      description='One column identifies the series. Each row contains a category and its value.'
                       example={DATA_TABLE_MULTI_ROW}
                       selected={configureData.dataDescription.singleRow === false}
                       onClick={() => updateDescriptionProp('singleRow', false)}

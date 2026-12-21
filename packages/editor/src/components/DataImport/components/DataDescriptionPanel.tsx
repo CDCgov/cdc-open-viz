@@ -103,13 +103,17 @@ const DescribeDataSelections = ({ dataDescription }: { dataDescription?: Partial
   const multipleRows = verticalMultipleSeries && singleRow === false
   const selections = [
     ['Data orientation', horizontal === true ? 'Horizontal' : horizontal === false ? 'Vertical' : notSelected],
-    ['Series', series === true ? 'Multiple series' : series === false ? 'Single series' : notSelected]
+    ['Series', series === true ? 'Multiple Series' : series === false ? 'One Series' : notSelected]
   ]
 
   if (verticalMultipleSeries) {
     selections.push([
       'Series layout',
-      singleRow === true ? 'Single Row' : singleRow === false ? 'Multiple Rows' : notSelected
+      singleRow === true
+        ? 'Series are in separate columns'
+        : singleRow === false
+        ? 'Series are in separate rows'
+        : notSelected
     ])
   }
   if ((horizontal === true && series === true) || multipleRows) {
