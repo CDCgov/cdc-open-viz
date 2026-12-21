@@ -96,7 +96,8 @@ export const addValuesToDashboardFilters = (
           filterCopy.active = validActiveValues.length ? validActiveValues : [fallbackValue]
         } else {
           const activeValue = filterCopy.active as string
-          filterCopy.active = activeValue && filterCopy.values.includes(activeValue) ? activeValue : fallbackValue
+          const hasValidActive = activeValue && (activeValue === resetLabel || filterCopy.values.includes(activeValue))
+          filterCopy.active = hasValidActive ? activeValue : fallbackValue
         }
       } else if (filter.multiSelect) {
         const defaultValues = filterCopy.values

@@ -77,6 +77,29 @@ describe('addValuesToDashboardFilters', () => {
     expect(result.active).toBe(expected)
   })
 
+  it('keeps an explicit source-order reset during reload even when a valid default exists', () => {
+    const sourceFilter = {
+      columnName: 'period',
+      values: [],
+      defaultValue: 'March',
+      resetLabel: 'Choose a time period',
+      order: 'data',
+      type: 'datafilter',
+      filterStyle: 'dropdown',
+      showDropdown: true
+    } as SharedFilter
+    const sourceData = { first: [{ period: 'January' }, { period: 'March' }] }
+
+    const [initialFilter] = addValuesToDashboardFilters([sourceFilter], sourceData)
+    expect(initialFilter.active).toBe('March')
+
+    const [reloadedFilter] = addValuesToDashboardFilters(
+      [{ ...initialFilter, active: sourceFilter.resetLabel }],
+      sourceData
+    )
+    expect(reloadedFilter.active).toBe('Choose a time period')
+  })
+
   it.each([
     ['January', ['January']],
     ['unavailable', ['March']]
