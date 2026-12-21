@@ -59,3 +59,47 @@ describe('VizFilterEditor filter notes', () => {
     })
   })
 })
+
+describe('VizFilterEditor source order', () => {
+  const rawData = [{ state: 'Alaska' }, { state: 'Alabama' }]
+
+  it('saves source order and clears a previous order column in the same update', () => {
+    const updateField = vi.fn()
+    const filter = { ...config.filters[0], order: 'column', orderColumn: 'rank' }
+    const { rerender } = render(
+      <VizFilterEditor config={{ ...config, filters: [filter] }} updateField={updateField} rawData={rawData} />
+    )
+
+    expect(screen.getByRole('option', { name: 'Source Data Order' })).toHaveValue('data')
+    fireEvent.change(screen.getByLabelText('Filter Order'), { target: { value: 'data' } })
+
+    expect(updateField).toHaveBeenCalledTimes(1)
+    const savedFilters = updateField.mock.calls[0][3]
+    expect(savedFilters).toEqual([{ ...filter, order: 'data', orderColumn: undefined }])
+    rerender(
+      <VizFilterEditor
+        config={JSON.parse(JSON.stringify({ ...config, filters: savedFilters }))}
+        updateField={updateField}
+        rawData={rawData}
+      />
+    )
+    expect(screen.getByLabelText('Filter Order')).toHaveValue('data')
+  })
+
+  it('uses ascending order when switching a source order filter to nested', () => {
+    const updateField = vi.fn()
+    const filter = { ...config.filters[0], order: 'data' }
+    const { rerender } = render(
+      <VizFilterEditor config={{ ...config, filters: [filter] }} updateField={updateField} rawData={rawData} />
+    )
+
+    fireEvent.change(screen.getByLabelText('Filter Style'), { target: { value: 'nested-dropdown' } })
+
+    const nestedFilters = updateField.mock.calls[0][3]
+    expect(nestedFilters[0]).toMatchObject({ filterStyle: 'nested-dropdown', order: 'asc' })
+    rerender(
+      <VizFilterEditor config={{ ...config, filters: nestedFilters }} updateField={updateField} rawData={rawData} />
+    )
+    expect(screen.queryByRole('option', { name: 'Source Data Order' })).not.toBeInTheDocument()
+  })
+})

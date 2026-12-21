@@ -52,6 +52,34 @@ const expectRate = async (rate: number) => {
 }
 
 describe('map defaults across incoming updates', () => {
+  it('follows source order for numeric-looking values across data refreshes', async () => {
+    const base = buildConfig()
+    const row = (period: string, rate: number) => ({ 'FIPS Codes': 'Alabama', Period: period, Rate: rate })
+    const config = {
+      ...base,
+      filters: [{ ...base.filters[0], order: 'data', active: undefined, defaultValue: undefined }],
+      data: [row('10', 10), row('2', 20), row('10', 10), row('1', 30)]
+    }
+    const options = () => Array.from(screen.getByRole<HTMLSelectElement>('combobox').options, option => option.value)
+    const { rerender } = render(map(config))
+
+    await expectRate(10)
+    expect(options()).toEqual(['10', '2', '1'])
+    expect(screen.getByRole('combobox')).toHaveValue('10')
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '2' } })
+    await expectRate(20)
+    rerender(map({ ...config, data: [row('1', 31), row('2', 21), row('10', 11)] }))
+    await expectRate(21)
+    expect(options()).toEqual(['1', '2', '10'])
+    expect(screen.getByRole('combobox')).toHaveValue('2')
+
+    rerender(map({ ...config, data: [row('10', 12), row('1', 32)] }))
+    await expectRate(12)
+    expect(options()).toEqual(['10', '1'])
+    expect(screen.getByRole('combobox')).toHaveValue('10')
+  })
+
   it.each(['data', 'metadata'])('preserves an interactive selection across a %s refresh', async update => {
     const config = buildConfig()
     const { rerender } = render(map(config))

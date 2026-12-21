@@ -40,6 +40,49 @@ const createFilter = (filterStyle = 'dropdown', note?: string) =>
 const renderFilters = filters =>
   render(<Filters config={{ ...baseConfig, filters }} setFilters={vi.fn()} dimensions={[1200, 800]} />)
 
+describe('Filters source order', () => {
+  it('clears a child selection to the first eligible option even with stale saved values', () => {
+    const parent = { ...createFilter(), columnName: 'region', label: 'Region', active: 'North' }
+    const child = {
+      ...createFilter(),
+      id: 2,
+      parents: [parent.id],
+      order: 'data',
+      active: '2',
+      values: ['1', '2', '10']
+    }
+    const config = {
+      ...baseConfig,
+      filterBehavior: 'Apply Button',
+      data: [
+        { region: 'South', state: '1' },
+        { region: 'North', state: '10' },
+        { region: 'North', state: '2' },
+        { region: 'North', state: '10' }
+      ],
+      filters: [parent, child]
+    }
+    const setFilters = vi.fn()
+    const { rerender } = render(<Filters config={config} setFilters={setFilters} dimensions={[1200, 800]} />)
+    const options = () =>
+      Array.from(screen.getByLabelText<HTMLSelectElement>('Filter by State').options, option => option.value)
+    expect(options()).toEqual(['10', '2'])
+
+    rerender(
+      <Filters
+        config={{ ...config, filters: [parent, { ...child, active: '10' }] }}
+        setFilters={setFilters}
+        dimensions={[1200, 800]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+    expect(setFilters.mock.calls[0][0][1].active).toBe('10')
+
+    rerender(<Filters config={{ ...config, data: [] }} setFilters={setFilters} dimensions={[1200, 800]} />)
+    expect(options()).toEqual([])
+  })
+})
+
 describe('Filters filter notes', () => {
   it('renders parsed HTML notes under the label and before dropdown controls', () => {
     const { container } = renderFilters([createFilter('dropdown', 'Choose a <strong>state</strong>.')])

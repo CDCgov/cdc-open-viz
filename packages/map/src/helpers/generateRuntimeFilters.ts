@@ -23,6 +23,7 @@ export const generateRuntimeFilters = (state, hash, runtimeFilters) => {
       },
       idx
     ) => {
+      const usesSourceOrder = type !== 'url' && order === 'data'
       const newFilter = { ...runtimeFilters[idx] }
 
       const sort = (a, b) => {
@@ -30,7 +31,14 @@ export const generateRuntimeFilters = (state, hash, runtimeFilters) => {
         return String(asc ? a : b).localeCompare(String(asc ? b : a), 'en', { numeric: true })
       }
 
-      if (type !== 'url') {
+      if (usesSourceOrder) {
+        const uniqueValues = new Set<string>()
+        for (const row of state.data ?? []) {
+          const value = row[columnName]
+          if (value !== undefined) uniqueValues.add(String(value))
+        }
+        values = Array.from(uniqueValues)
+      } else if (type !== 'url') {
         values = getUniqueValues(state.data, columnName)
 
         if (state.filters[idx].order === 'cust') {

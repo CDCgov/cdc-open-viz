@@ -17,6 +17,7 @@ export const filterOrderOptions: { label: string; value: OrderBy }[] = [
   { label: 'Source Data Order', value: 'data' }
 ]
 
-export const visualizationFilterOrderOptions = filterOrderOptions.filter(({ value }) => value !== 'data')
+export const visualizationFilterOrderOptions = filterOrderOptions
+export const visualizationNestedFilterOrderOptions = filterOrderOptions.filter(({ value }) => value !== 'data')
 export const dashboardFilterOrderOptions = filterOrderOptions.filter(({ value }) => value !== 'column')
 export const nestedFilterOrderOptions = filterOrderOptions.filter(({ value }) => value !== 'column' && value !== 'data')
