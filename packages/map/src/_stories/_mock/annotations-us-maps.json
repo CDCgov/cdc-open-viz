@@ -1,0 +1,638 @@
+{
+  "dotDensity": {
+    "enabled": false,
+    "dotValue": 100,
+    "radius": 1.5,
+    "seed": 42,
+    "unit": "cases",
+    "series": []
+  },
+  "annotations": [
+    {
+      "text": "New annotation #1 - no line, arrow showing up, can't move",
+      "anchorMode": "fixed",
+      "fontSize": 16,
+      "show": {
+        "desktop": true,
+        "tablet": true,
+        "mobile": true
+      },
+      "markerType": "arrow",
+      "connectorType": "line",
+      "selected": true,
+      "anchor": {
+        "vertical": false,
+        "horizontal": false
+      },
+      "connectionType": "line",
+      "marker": "arrow",
+      "edit": {
+        "subject": true,
+        "label": true
+      },
+      "seriesKey": "",
+      "x": 895.4305419921875,
+      "y": 508.7708435058594,
+      "dx": 0,
+      "dy": 0,
+      "opacity": "82",
+      "savedDimensions": [1790.861083984375, 1017.5416870117188]
+    },
+    {
+      "text": "2 annotation - same issue",
+      "anchorMode": "fixed",
+      "fontSize": 16,
+      "show": {
+        "desktop": true,
+        "tablet": true,
+        "mobile": true
+      },
+      "markerType": "arrow",
+      "connectorType": "line",
+      "selected": true,
+      "anchor": {
+        "vertical": false,
+        "horizontal": false
+      },
+      "connectionType": "elbow",
+      "marker": "circle",
+      "edit": {
+        "subject": true,
+        "label": true
+      },
+      "seriesKey": "",
+      "x": 895.4305419921875,
+      "y": 508.7708435058594,
+      "dx": 0,
+      "dy": 0,
+      "opacity": "63",
+      "savedDimensions": [1790.861083984375, 1017.5416870117188]
+    }
+  ],
+  "locationLinks": {
+    "enableMapNavigation": false,
+    "enableDataTableLinks": true
+  },
+  "locationHighlighter": {
+    "enabled": false,
+    "position": "above",
+    "highlightSelectedLocation": true,
+    "note": "",
+    "showResetButton": true,
+    "resetButtonLabel": "Reset",
+    "details": "",
+    "dropdownLabel": "Select a location for more information",
+    "placeholder": "- Select -",
+    "filterColumn": ""
+  },
+  "general": {
+    "navigationTarget": "_self",
+    "noDataMessage": "No State Selected",
+    "annotationDropdownText": "Annotations",
+    "geoBorderColor": "darkGray",
+    "headerColor": "theme-blue",
+    "title": "",
+    "showTitle": true,
+    "includeTitleInDownload": false,
+    "titleStyle": "small",
+    "showSidebar": true,
+    "showDownloadMediaButton": false,
+    "displayAsHex": false,
+    "displayStateLabels": true,
+    "territoriesAlwaysShow": false,
+    "language": "en",
+    "geoType": "us",
+    "geoLabelOverride": "",
+    "hasRegions": false,
+    "fullBorder": false,
+    "type": "data",
+    "convertFipsCodes": true,
+    "equalNumberOptIn": true,
+    "palette": {
+      "isReversed": false,
+      "name": "sequential_blue",
+      "version": "2.1"
+    },
+    "allowMapZoom": true,
+    "hideGeoColumnInTooltip": false,
+    "hidePrimaryColumnInTooltip": false,
+    "hideUnselectedStates": true,
+    "statesPicked": [],
+    "showAnnotationDropdown": true
+  },
+  "type": "map",
+  "columns": {
+    "geo": {
+      "name": "STATE",
+      "label": "Location",
+      "tooltip": false,
+      "dataTable": true,
+      "displayColumn": ""
+    },
+    "primary": {
+      "dataTable": true,
+      "tooltip": true,
+      "prefix": "",
+      "suffix": "",
+      "name": "Rate",
+      "label": "Rate",
+      "roundToPlace": 0
+    },
+    "navigate": {
+      "name": ""
+    },
+    "latitude": {
+      "name": ""
+    },
+    "longitude": {
+      "name": ""
+    }
+  },
+  "legend": {
+    "descriptions": {},
+    "specialClasses": [],
+    "breakpoints": [],
+    "unified": false,
+    "singleColumn": false,
+    "singleRow": false,
+    "verticalSorted": false,
+    "showSpecialClassesLast": true,
+    "dynamicDescription": false,
+    "type": "equalnumber",
+    "numberOfItems": 5,
+    "position": "top",
+    "title": "",
+    "style": "gradient",
+    "subStyle": "linear blocks",
+    "tickRotation": "",
+    "singleColumnLegend": false,
+    "hideBorder": true,
+    "groupBy": "",
+    "includeNonGeoDataInDomain": false
+  },
+  "filters": [],
+  "table": {
+    "wrapColumns": false,
+    "label": "Data Table",
+    "expanded": false,
+    "limitHeight": false,
+    "height": "",
+    "caption": "",
+    "showDownloadUrl": false,
+    "downloadUrlLabel": "",
+    "showDataTableLink": false,
+    "showDownloadLinkBelow": true,
+    "search": false,
+    "searchPlaceholder": "",
+    "stickyFirstColumn": false,
+    "showFullGeoNameInCSV": false,
+    "forceDisplay": true,
+    "download": true,
+    "indexLabel": "",
+    "cellMinWidth": "0",
+    "collapsible": true
+  },
+  "tooltips": {
+    "appearanceType": "hover",
+    "linkLabel": "Learn More",
+    "opacity": 90
+  },
+  "runtime": {
+    "editorErrorMessage": []
+  },
+  "visual": {
+    "border": false,
+    "borderColorTheme": false,
+    "accent": false,
+    "background": false,
+    "hideBackgroundColor": false,
+    "tp5Treatment": false,
+    "tp5Background": false,
+    "cityStyle": "circle",
+    "cityStyleLabel": "",
+    "additionalCityStyles": [],
+    "geoCodeCircleSize": 8
+  },
+  "bubble": {
+    "layers": []
+  },
+  "mapPosition": {
+    "coordinates": [0, 30],
+    "zoom": 1
+  },
+  "map": {
+    "layers": [],
+    "patterns": []
+  },
+  "hexMap": {
+    "type": "",
+    "shapeGroups": [
+      {
+        "legendTitle": "",
+        "legendDescription": "",
+        "items": [
+          {
+            "key": "",
+            "shape": "Arrow Up",
+            "column": "",
+            "operator": "=",
+            "value": ""
+          }
+        ]
+      }
+    ]
+  },
+  "filterBehavior": "Filter Change",
+  "filterIntro": "",
+  "smallMultiples": {
+    "mode": "",
+    "tileColumn": "",
+    "tilesPerRowDesktop": 2,
+    "tilesPerRowMobile": 1,
+    "tileOrderType": "asc",
+    "tileOrder": [],
+    "tileTitles": {},
+    "synchronizedTooltips": true
+  },
+  "markupVariables": [],
+  "enableMarkupVariables": false,
+  "id": 19,
+  "category": "Maps",
+  "label": "United States (State- or County-Level)",
+  "subType": "us",
+  "icon": {
+    "type": {},
+    "key": null,
+    "ref": null,
+    "props": {},
+    "_owner": null
+  },
+  "content": "Present a U.S. choropleth map at state or county level.",
+  "position": "right",
+  "datasets": {},
+  "version": "4.26.11",
+  "activeVizButtonID": 19,
+  "dataMetadata": {},
+  "dataFileName": "valid-data-map.csv",
+  "dataFileSourceType": "file",
+  "dataDescription": {
+    "horizontal": false,
+    "series": false
+  },
+  "data": [
+    {
+      "STATE": "Overall",
+      "Rate": "55",
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov"
+    },
+    {
+      "STATE": "Alabama",
+      "Rate": 130,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Alaska",
+      "Rate": 40,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "American Samoa",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Arizona",
+      "Rate": 57,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Arkansas",
+      "Rate": 60,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "California",
+      "Rate": 30,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Colorado",
+      "Rate": 40,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Connecticut",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Delaware",
+      "Rate": 57,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "DC",
+      "Rate": 60,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Florida",
+      "Rate": 30,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Georgia",
+      "Rate": 40,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Guam",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Hawaii",
+      "Rate": 57,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Idaho",
+      "Rate": 60,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Illinois",
+      "Rate": 30,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Indiana",
+      "Rate": 40,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Iowa",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Kansas",
+      "Rate": 57,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Kentucky",
+      "Rate": 60,
+      "Location": "NA",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Louisiana",
+      "Rate": 30,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Maine",
+      "Rate": 40,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Marshall Islands",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Maryland",
+      "Rate": 57,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Massachusetts",
+      "Rate": 60,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Michigan",
+      "Rate": 12,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Micronesia",
+      "Rate": 65,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Minnesota",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Mississippi",
+      "Rate": 57,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Montana",
+      "Rate": 60,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Montana",
+      "Rate": 30,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Nebraska",
+      "Rate": 40,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Nevada",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "New Hampshire",
+      "Rate": 57,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "New Jersey",
+      "Rate": 60,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "New Mexico",
+      "Rate": 12,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "New York",
+      "Rate": 40,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "North Carolina",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "North Dakota",
+      "Rate": 57,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Northern Mariana Islands",
+      "Rate": 60,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Ohio",
+      "Rate": 88,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Oklahoma",
+      "Rate": 40,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Oregon",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Palau",
+      "Rate": 15,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Pennsylvania",
+      "Rate": 60,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Puerto Rico",
+      "Rate": 30,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Rhode Island",
+      "Rate": 40,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "South Carolina",
+      "Rate": 55,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "South Dakota",
+      "Rate": 86,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Tennessee",
+      "Rate": 60,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Texas",
+      "Rate": 30,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Utah",
+      "Rate": 54,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Vermont",
+      "Rate": 40,
+      "Location": "Home",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Virgin Islands",
+      "Rate": 55,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Virginia",
+      "Rate": 57,
+      "Location": "School",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Washington",
+      "Rate": 62,
+      "Location": "Work",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "West Virginia",
+      "Rate": 25,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    },
+    {
+      "STATE": "Wyoming",
+      "Rate": 43,
+      "Location": "Vehicle",
+      "URL": "https://www.cdc.gov/"
+    }
+  ]
+}

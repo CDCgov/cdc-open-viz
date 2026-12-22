@@ -172,9 +172,29 @@ const Annotations: React.FC<AnnotationsProps> = ({ annotationViewBox, onDragStat
   return (
     annotations &&
     annotations.map((annotation, index) => {
-      const { marker, x, y, dx, dy, edit, connectionType } = annotation
-      const localX = x - viewBoxX
-      const localY = y - viewBoxY
+      const { marker, x, y, dx, dy, edit, connectionType, savedDimensions, coordinateSpace } = annotation
+      const hasSavedDimensions =
+        Array.isArray(savedDimensions) &&
+        savedDimensions.length === 2 &&
+        savedDimensions.every(value => Number.isFinite(value) && value > 0)
+      // Recover only the reported legacy creation pattern. A dimension mismatch
+      // alone can also mean a valid SVG annotation is being shown in a new viewBox.
+      const isLegacyDefault =
+        coordinateSpace == null &&
+        config.general?.geoType === 'us' &&
+        hasSavedDimensions &&
+        dx === 0 &&
+        dy === 0 &&
+        x === savedDimensions[0] / 2 &&
+        y === savedDimensions[1] / 2 &&
+        (x > viewBoxX + width || y > viewBoxY + height)
+      const isPixelGeometry = hasSavedDimensions && (coordinateSpace === 'pixels' || isLegacyDefault)
+      const scaleX = isPixelGeometry ? width / savedDimensions[0] : 1
+      const scaleY = isPixelGeometry ? height / savedDimensions[1] : 1
+      const localX = isPixelGeometry ? x * scaleX : x - viewBoxX
+      const localY = isPixelGeometry ? y * scaleY : y - viewBoxY
+      const localDx = dx * scaleX
+      const localDy = dy * scaleY
       const markerId = `map-annotation-marker-${markerIdPrefix}-${index}`
       const pathProps = marker === 'arrow' ? { markerStart: `url(#${markerId})` } : undefined
 
@@ -185,9 +205,7 @@ const Annotations: React.FC<AnnotationsProps> = ({ annotationViewBox, onDragStat
               style={{
                 padding: '10px',
                 borderRadius: 5,
-                backgroundColor: `rgba(255, 255, 255, ${
-                  annotation?.opacity ? Number(annotation?.opacity) / 100 : 1
-                })`
+                backgroundColor: `rgba(255, 255, 255, ${annotation?.opacity ? Number(annotation?.opacity) / 100 : 1})`
               }}
               role='presentation'
               // ! IMPORTANT: Workaround for 508
@@ -203,9 +221,7 @@ const Annotations: React.FC<AnnotationsProps> = ({ annotationViewBox, onDragStat
 
           {connectionType === 'elbow' && <Connector type='elbow' stroke={APP_FONT_COLOR} pathProps={pathProps} />}
 
-          {marker === 'circle' && (
-            <CircleSubject className='circle-subject' stroke={APP_FONT_COLOR} radius={8} />
-          )}
+          {marker === 'circle' && <CircleSubject className='circle-subject' stroke={APP_FONT_COLOR} radius={8} />}
         </>
       )
 
@@ -218,7 +234,9 @@ const Annotations: React.FC<AnnotationsProps> = ({ annotationViewBox, onDragStat
               x: geometry.x + viewBoxX,
               y: geometry.y + viewBoxY,
               dx: geometry.dx,
-              dy: geometry.dy
+              dy: geometry.dy,
+              savedDimensions: [width, height],
+              coordinateSpace: 'viewBox'
             }
           }
           return savedAnnotation
@@ -248,8 +266,8 @@ const Annotations: React.FC<AnnotationsProps> = ({ annotationViewBox, onDragStat
               <ControlledEditableAnnotation
                 width={width}
                 height={height}
-                dx={dx}
-                dy={dy}
+                dx={localDx}
+                dy={localDy}
                 x={localX}
                 y={localY}
                 canEditLabel={edit.label || false}
@@ -260,7 +278,7 @@ const Annotations: React.FC<AnnotationsProps> = ({ annotationViewBox, onDragStat
                 {annotationContents}
               </ControlledEditableAnnotation>
             ) : (
-              <VisxAnnotation x={localX} y={localY} dx={dx} dy={dy}>
+              <VisxAnnotation x={localX} y={localY} dx={localDx} dy={localDy}>
                 {annotationContents}
               </VisxAnnotation>
             )}

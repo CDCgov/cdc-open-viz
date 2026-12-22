@@ -43,8 +43,6 @@ const TextAnnotationsPanel: React.FC = props => {
   const handleAnnotationUpdate = (value, property, index) => {
     const annotations = [...config?.annotations]
     annotations[index][property] = value
-    const { width, height } = getMapCoordinateSpace()
-    annotations[index].savedDimensions = [width, height]
 
     setConfig({
       ...config,
@@ -78,6 +76,7 @@ const TextAnnotationsPanel: React.FC = props => {
         label: true
       },
       seriesKey: '',
+      coordinateSpace: 'viewBox' as const,
       x: x + width / 2,
       y: y + height / 2,
       dx: 20,
