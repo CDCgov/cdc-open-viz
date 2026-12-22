@@ -37,7 +37,7 @@ describe('editor reducer dashboard datasets', () => {
       errors: [],
       currentViewport: 'lg',
       globalActive: 0
-    }) satisfies EditorState
+    } satisfies EditorState)
 
   const createEmptyDashboardState = (): EditorState =>
     ({
@@ -50,7 +50,7 @@ describe('editor reducer dashboard datasets', () => {
       errors: [],
       currentViewport: 'lg',
       globalActive: 0
-    }) satisfies EditorState
+    } satisfies EditorState)
 
   const createGeneratedTable = (dataKey: string, label = dataKey) => ({
     type: 'table',
@@ -80,6 +80,51 @@ describe('editor reducer dashboard datasets', () => {
       ([, viz]: [string, any]) => viz.generatedBy === 'dataset-import' && viz.dataKey === dataKey
     )
 
+  it.each([true, false])('records file-to-URL conversion on the root (live URL: %s)', live => {
+    const state = createState()
+    state.config.datasets.old_source.dataFileSourceType = 'file'
+    state.config.tracking = { modernizationAccepted: true, existingMarker: true } as any
+    state.config.multiDashboards = [{ rows: [{ dataKey: 'old_source' }], visualizations: {} }] as any
+
+    const next = reducer(state, {
+      type: 'SET_DASHBOARD_DATASET',
+      payload: {
+        datasetKey: 'old_source',
+        dataset: { ...importedDataset, ...(live ? { dataUrl: 'https://example.gov/new.csv' } : {}) }
+      }
+    })
+
+    expect(next.config.tracking).toEqual({
+      modernizationAccepted: true,
+      existingMarker: true,
+      fileToUrlConverted: true
+    })
+    expect(next.config.datasets.old_source.data).toEqual(importedDataset.data)
+    expect(next.config.multiDashboards[0].rows[0].dataKey).toBe('old_source')
+    expect(next.config.multiDashboards[0].tracking).toBeUndefined()
+    expect(state.config.tracking).toEqual({ modernizationAccepted: true, existingMarker: true })
+
+    const later = reducer(next, {
+      type: 'SET_DASHBOARD_DATASET',
+      payload: { datasetKey: 'old_source', dataset: { ...importedDataset, dataFileSourceType: 'file' } }
+    })
+    expect(later.config.tracking).toEqual(next.config.tracking)
+  })
+
+  it.each([
+    ['file', 'file'],
+    ['url', 'url'],
+    [undefined, 'url']
+  ])('does not infer conversion for %s to %s', (previousType, nextType) => {
+    const state = createState()
+    state.config.datasets.old_source.dataFileSourceType = previousType
+    const next = reducer(state, {
+      type: 'SET_DASHBOARD_DATASET',
+      payload: { datasetKey: 'old_source', dataset: { ...importedDataset, dataFileSourceType: nextType } }
+    })
+    expect(next.config.tracking).toBeUndefined()
+  })
+
   it('creates one generated dashboard table row for a brand-new single-dashboard dataset', () => {
     const nextState = reducer(createEmptyDashboardState(), {
       type: 'SET_DASHBOARD_DATASET',
@@ -90,6 +135,7 @@ describe('editor reducer dashboard datasets', () => {
     } as any)
 
     expect(nextState.config.datasets.new_source.data).toEqual([{ value: 'new-row' }])
+    expect(nextState.config.tracking).toBeUndefined()
     expect(Object.keys(nextState.config.visualizations)).toEqual(['dashboard-table-new-source'])
     expect(nextState.config.visualizations['dashboard-table-new-source']).toMatchObject({
       type: 'table',
@@ -214,7 +260,12 @@ describe('editor reducer dashboard datasets', () => {
     state.config.rows = [
       { columns: [{ width: 12, widget: 'generatedTable' }] },
       { columns: [{ width: 12, widget: 'manualChart' }] },
-      { columns: [{ width: 6, widget: 'generatedTable' }, { width: 6, widget: 'manualChart' }] }
+      {
+        columns: [
+          { width: 6, widget: 'generatedTable' },
+          { width: 6, widget: 'manualChart' }
+        ]
+      }
     ]
     state.config.visualizations = {
       generatedTable: createGeneratedTable('old_source'),
@@ -364,10 +415,7 @@ describe('editor reducer dashboard datasets', () => {
       {
         label: 'Tab B',
         dashboard: { sharedFilters: [] },
-        rows: [
-          { columns: [{ width: 12, widget: 'tableB' }] },
-          { columns: [{ width: 12, widget: 'manualB' }] }
-        ],
+        rows: [{ columns: [{ width: 12, widget: 'tableB' }] }, { columns: [{ width: 12, widget: 'manualB' }] }],
         visualizations: {
           tableB: createGeneratedTable('old_source'),
           manualB: { type: 'chart', dataKey: 'secondary' }

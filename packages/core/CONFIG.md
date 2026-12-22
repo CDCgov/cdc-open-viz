@@ -323,7 +323,7 @@ Shared annotation structures are used by charts and maps that support text or ca
 | `showDatasetLink` | `boolean` | No | Shows the dataset link for dashboard table widgets when the widget's `dataKey` resolves to a dashboard dataset with `dataUrl`. | Defaults to `false`. The link text can be overridden with `downloadUrlLabel`. |
 | `search` | `boolean` | No | Shows a text search input for filtering table rows. | Searches the visible/rendered table values using accent-insensitive token-AND matching; hidden or excluded columns are not searched. |
 | `searchPlaceholder` | `string` | No | Placeholder text for the table search input. | Runtime falls back to `Filter...` when omitted or blank. |
-| `groupBy` | `string` | No | Groups rows by a source column. | Optional. |
+| `groupBy` | `string` | No | Groups rows by a source column. | Optional. Grouped vertical tables display an included `row_type` column as data, with its header. |
 | `excludeColumns` | `string[]` | No | Hides specific columns. | Optional. |
 | `pivot` | `Pivot` | No | Pivots one column into multiple value columns. | `Pivot` stores `columnName` and `valueColumns`. |
 | `defaultSort` | `DefaultSort` | No | Default sort for the table. | Stores `column`, `sortDirection`, and optional `customOrder`. |
@@ -432,6 +432,7 @@ These fields commonly show up in exported or runtime-hydrated configs, but packa
 
 - `runtime.*`, `showEditorPanel`, `newViz`, `uid`, and `generatedBy` on `Visualization`
 - `tracking.modernizationAccepted` and `tracking.modernizationDiscarded`, optional editor metadata recording whether each modernization outcome has ever occurred
+- `tracking.fileToUrlConverted`, `tracking.columnRemappingApplied`, and `tracking.dashboardComponentPasted`, optional editor adoption history described below
 - `formattedData`, `runtimeDataUrl`, `dataFileSourceType`, `dataFileFormat`, `dataFileName`, `dataFileSize`, and `preview` on dataset-driven configs. The editor also records file size and format for standalone imports when available.
 - `values`, `active`, `queuedActive`, `id`, and `parents` on `FilterBase`/`VizFilter`
 - `active` on `SubGrouping`, plus runtime-generated `valuesLookup` outside configs that intentionally persist nested-dropdown options
@@ -440,3 +441,17 @@ These fields commonly show up in exported or runtime-hydrated configs, but packa
 - `hideOnNull` on `MarkupVariable`, which is persisted editor-authored metadata. Current shared processing omits empty/nullish replacements based on resolved output, regardless of this flag.
 - `table.sharedFilterColumns`, which is runtime-added helper state for dashboard/shared-filter flows
 - `general.palette.backups[]`, which is migration/rollback metadata
+
+### Editor adoption history
+
+These optional boolean fields live on the **root saved visualization/dashboard config**, including actions involving dashboard tabs. They are written as `true` only after successful actions, preserve other tracking fields, and remain true on later saves. Reporting can inspect them without fetching datasets.
+
+| Saved field | Action recorded |
+| --- | --- |
+| `tracking.fileToUrlConverted` | Successful conversion of an existing source explicitly recorded as `file` to a URL source. Includes live URLs and URL imports saved inline; excludes initial imports, file-to-file replacement, and URL-to-URL updates. |
+| `tracking.columnRemappingApplied` | Applying a valid column mapping that rewrites at least one configuration reference. A file-to-URL conversion requiring remapping sets both markers. |
+| `tracking.dashboardComponentPasted` | Successfully pasting a copied component into the destination dashboard, including across tabs. Copying alone does not count. |
+
+Canceled or failed actions do not set markers. These fields have no creation default or historical backfill; absence means **no recorded use**, not proof that a feature has never been used. Legacy sources with missing `dataFileSourceType` do not count as file-to-URL conversions by inference. Vega retains its existing data-import path and does not support column remapping.
+
+Tracking begins with the release that first ships these writes. The implementation checkout uses package version `4.26.11`; that existing version is not a confirmed release assignment for the new markers.

@@ -154,6 +154,8 @@ File Name URL filters have a few support-boundary details worth keeping explicit
 
 Query String URL filters include filters with `filterBy: "Query String"`, `filterBy: ""`, or no `filterBy` field. For API-backed Query String filters, the selected value is added to matching dataset URLs using `queryParameter` when provided, otherwise `apiFilter.valueSelector`. `setByQueryParameter` deep-link values use the same query parameter mapping.
 
+Dataset requests are rebuilt from the configured `dataUrl` and the current tab's URL filters, so switching tabs removes URL-filter parameters introduced by the previous tab. Within a tab, visualizations sharing a dataset still share its API response, even when `usedBy` targets only one of them.
+
 ## Dashboard Conditions
 
 Dashboard conditions are optional visibility rules owned by rows and conditional widget entries.
@@ -243,6 +245,7 @@ These fields often appear in saved configs, editor exports, or migration output,
 | --- | --- |
 | `runtime.*` | Internal runtime state created during load and render. |
 | `tracking.modernizationAccepted`, `tracking.modernizationDiscarded` | Optional editor metadata recording whether each modernization outcome has ever occurred. The fields are absent until the corresponding action occurs. |
+| `tracking.dashboardComponentPasted` | Optional historical editor metadata set to `true` after a successful component paste. Stored on the root config, including pastes across dashboard tabs; copying alone does not set it. |
 | Top-level `uuid`, `id`, `category`, `subType`, `orientation`, and `label` | Export/editor metadata that may appear around dashboard configs; these are not required for rendering. |
 | `migrations.*` | Migration bookkeeping that records which update steps have run. |
 | `visualizations.*.migrations.generatedFromDashboardTable` | Marks standalone table widgets that were generated from deprecated root dashboard-wide table settings. |

@@ -913,7 +913,12 @@ const UsaMap = () => {
             {({ features, projection }) => constructGeoJsx(features, projection)}
           </AlbersUsa>
         )}
-        {annotations?.length > 0 && <Annotation.Draggable onDragStateChange={handleDragStateChange} />}
+        {annotations?.length > 0 && (
+          <Annotation.Draggable
+            annotationViewBox={{ x: 0, y: 0, width: SVG_WIDTH, height: SVG_HEIGHT }}
+            onDragStateChange={handleDragStateChange}
+          />
+        )}
       </svg>
 
       <FilterControls />

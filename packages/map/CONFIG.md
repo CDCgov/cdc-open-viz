@@ -356,6 +356,8 @@ Only supported for `us`, `single-state`, and `us-region` map types.
 
 These structures are shared with core. In map configs, annotation dropdown markup renders when annotations exist; `general.showAnnotationDropdown` controls the desktop visibility treatment. Markup variables are applied to title, intro, subtext, legend, and other supported text fields when `enableMarkupVariables` is true.
 
+U.S. SVG maps use viewBox coordinates for annotation positions and label offsets. New and dragged annotations save `coordinateSpace: 'viewBox'`, so changing the viewBox does not rescale their geometry. Explicit `'pixels'` coordinates are scaled using valid `savedDimensions`. Missing or unrecognized coordinate spaces retain SVG coordinates, except for the known legacy U.S. creation pattern: a zero-offset annotation at the center of its saved pixel dimensions, outside the current SVG. Editing text preserves the coordinate basis. Missing or invalid saved dimensions leave coordinates unchanged. Zero label offsets are preserved.
+
 ## Layout And Interactivity
 
 ### Accessibility
@@ -428,6 +430,8 @@ For configs older than `4.26.11`, migration enables missing direct-map and data-
 ## Fields You Can Ignore
 
 These fields may appear in saved configs, editor exports, or runtime state, but consumers usually do not need to author them directly:
+
+`annotations[].coordinateSpace` records whether map annotation geometry uses SVG viewBox units (`'viewBox'`) or saved rendered pixels (`'pixels'`). The editor maintains this marker when creating or dragging annotations.
 
 | Field or group                                                                                                                                                                                | Why you can ignore it                                                                                                                                                                                                                                                                                                                 |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

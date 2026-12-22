@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { within, userEvent, expect } from 'storybook/test'
 import CdcMap from '../CdcMap'
 import usaStateGradientConfig from './_mock/usa-state-gradient.json'
+import reportedAnnotationsConfig from './_mock/annotations-us-maps.json'
 import multiCountryConfig from './_mock/multi-country.json'
 import wastewaterMapSmallMultiplesConfig from './_mock/small_multiples/wastewater-map-small-multiples.json'
 import { performAndAssert, waitForEditor, waitForPresence, openAccordion } from '@cdc/core/helpers/testing'
@@ -137,6 +138,86 @@ export const TextAnnotationsSectionTests: Story = {
         return after.annotationCount < before.annotationCount
       }
     )
+  }
+}
+
+export const SavedAnnotationsDragging: Story = {
+  name: 'Saved U.S. annotations with overlapping subjects and labels',
+  args: { config: reportedAnnotationsConfig, isEditor: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitForEditor(canvas)
+    await waitForPresence('.annotation__label-drag-handle', canvasElement)
+
+    const svg = canvasElement.querySelector<SVGSVGElement>('.map-container > section > svg')!
+    expect(svg).toBeInTheDocument()
+    const handles = svg.querySelectorAll<SVGCircleElement>('.annotation__label-drag-handle')
+    const connectors = svg.querySelectorAll<SVGPathElement>('.visx-annotation-connector')
+    expect(handles).toHaveLength(2)
+    expect(connectors).toHaveLength(2)
+    // DOM presence alone does not prove an SVG element is inside the visible map.
+    for (const handle of handles) {
+      expect(Number(handle.getAttribute('cx'))).toBeCloseTo(svg.viewBox.baseVal.width / 2)
+      expect(Number(handle.getAttribute('cy'))).toBeCloseTo(svg.viewBox.baseVal.height / 2)
+    }
+
+    await openAccordion(canvas, 'Text Annotations')
+    await userEvent.click(canvas.getByRole('button', { name: 'New annotation ...' }))
+    await performAndAssert(
+      'Editing legacy annotation text preserves its visible position',
+      () => svg.querySelector('[aria-label^="Annotation text that reads:"]')?.textContent,
+      async () => {
+        const input = canvas.getAllByLabelText('Annotation Text:')[0]
+        await userEvent.clear(input)
+        await userEvent.type(input, 'Legacy annotation')
+      },
+      (_before, after) => after === 'Legacy annotation'
+    )
+    expect(Number(handles[0].getAttribute('cx'))).toBeCloseTo(svg.viewBox.baseVal.width / 2)
+    expect(Number(handles[0].getAttribute('cy'))).toBeCloseTo(svg.viewBox.baseVal.height / 2)
+
+    // The report saves both labels directly on their subjects. Preserve that explicit
+    // placement, but allow each label to be dragged out to reveal its connector.
+    for (const index of [1, 0]) {
+      const handle = handles[index]
+      const subject = svg.querySelectorAll('.annotation__subject-drag-handle')[index]
+      const subjectX = subject.getAttribute('cx')
+      const subjectY = subject.getAttribute('cy')
+      expect(handle.getAttribute('cx')).toBe(subjectX)
+      expect(handle.getAttribute('cy')).toBe(subjectY)
+      const bounds = handle.getBoundingClientRect()
+      const start = { clientX: bounds.x + bounds.width / 2, clientY: bounds.y + bounds.height / 2 }
+      const end = { clientX: start.clientX + 80, clientY: start.clientY - 60 }
+      const label = svg.querySelectorAll('.visx-annotationlabel')[index]
+      const readGeometry = () => ({
+        path: connectors[index].getAttribute('d'),
+        label: label.getAttribute('transform')
+      })
+
+      await performAndAssert(
+        `Drag saved annotation ${index + 1}: label and connector move together`,
+        readGeometry,
+        async () => {
+          await userEvent.pointer([
+            { target: handle, keys: '[MouseLeft>]', coords: start },
+            { target: handle, coords: end },
+            { target: handle, keys: '[/MouseLeft]', coords: end }
+          ])
+        },
+        (before, after) => before.path !== after.path && before.label !== after.label
+      )
+      // Moving the label must leave its subject fixed and create a visible length.
+      expect(subject).toHaveAttribute('cx', subjectX!)
+      expect(subject).toHaveAttribute('cy', subjectY!)
+      expect(Number(handle.getAttribute('cx'))).toBeGreaterThan(Number(subjectX))
+      expect(Number(handle.getAttribute('cy'))).toBeLessThan(Number(subjectY))
+    }
+
+    const arrowId = connectors[0].getAttribute('marker-start')?.match(/^url\(#(.+)\)$/)?.[1]
+    expect(arrowId).toBeTruthy()
+    expect(svg.querySelector(`marker[id="${arrowId}"]`)).toBeInTheDocument()
+    expect(connectors[1]).not.toHaveAttribute('marker-start')
+    expect(svg.querySelector('.circle-subject')).toBeInTheDocument()
   }
 }
 

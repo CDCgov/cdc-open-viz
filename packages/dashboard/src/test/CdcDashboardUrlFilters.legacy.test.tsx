@@ -527,6 +527,113 @@ describe('CdcDashboard legacy URL filter behavior', () => {
     vi.restoreAllMocks()
   })
 
+  it.each(['Harmful, Chronic', 'Harmful, Acute', 'Summary', 'Other'])(
+    'isolates the shared API dataset when switching from %s to the age-filtered tab and back',
+    async category => {
+      const allAgesRow = { age: 'All Ages', cause_type: 'All-ages total', overall: 100 }
+      const under21Row = { age: 'Under 21', cause_type: 'Under-21 total', overall: 10 }
+      const categories = ['Summary', 'Other', 'Harmful, Chronic', 'Harmful, Acute']
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async input => {
+          const url = new URL(String(input))
+          requestedUrls.push(String(input))
+          if (url.pathname === '/api/categories.json') {
+            return jsonResponse(categories.map(data_category => ({ data_category })))
+          }
+          const selectedCategory = url.searchParams.get('data_category')?.replaceAll('"', '')
+          return jsonResponse(selectedCategory?.startsWith('Harmful') ? [allAgesRow] : [allAgesRow, under21Row])
+        })
+      )
+      const state = createMinimalUrlFilterState({
+        dataUrl: 'https://data.test/api-data.json?$datakey=ardi_aad',
+        filtersApplied: true,
+        sharedFilters: [
+          createApiFilter({
+            key: 'Category',
+            filterBy: undefined,
+            active: 'Summary',
+            apiFilter: {
+              apiEndpoint: 'https://api.test/api/categories.json',
+              valueSelector: 'data_category',
+              textSelector: 'data_category'
+            }
+          })
+        ]
+      })
+      const ageTab = {
+        label: 'API Dashboard 2',
+        dashboard: {
+          ...state.config.dashboard,
+          sharedFilters: [
+            {
+              key: 'Age',
+              type: 'datafilter',
+              columnName: 'age',
+              showDropdown: true,
+              values: ['All Ages', 'Under 21'],
+              defaultValue: 'All Ages',
+              active: 'All Ages',
+              usedBy: ['ageTable']
+            }
+          ]
+        },
+        visualizations: {
+          filters: { ...state.config.visualizations.filters, filterBehavior: 'Filter Change' },
+          ageTable: {
+            uid: 'ageTable',
+            type: 'table',
+            visualizationType: 'table',
+            dataKey: 'apiData',
+            filters: [],
+            columns: {},
+            dataFormat: {},
+            table: { label: 'Age data', show: true, expanded: true, collapsible: false, showVertical: true }
+          }
+        },
+        rows: [{ columns: [{ width: 12, widget: 'filters' }] }, { columns: [{ width: 12, widget: 'ageTable' }] }]
+      }
+      state.config.activeDashboard = 0
+      state.config.multiDashboards = [
+        {
+          label: 'API Dashboard',
+          dashboard: state.config.dashboard,
+          visualizations: state.config.visualizations,
+          rows: state.config.rows
+        },
+        ageTab
+      ] as any
+
+      render(<CdcDashboardComponent initialState={state} interactionLabel='api-tab-isolation' isEditor={false} />)
+      await screen.findByTestId('dataset-apiData')
+      await waitFor(() => expect(screen.getByLabelText('Category').querySelectorAll('option')).toHaveLength(4))
+      fireEvent.change(screen.getByLabelText('Category'), { target: { value: category } })
+      fireEvent.click(screen.getByRole('button', { name: 'GO!' }))
+      await waitFor(() =>
+        expect(new URL(readDatasetProbe('dataset-apiData').runtimeDataUrl).searchParams.get('data_category')).toBe(
+          '"' + category + '"'
+        )
+      )
+
+      fireEvent.click(screen.getByRole('link', { name: 'API Dashboard 2' }))
+      await waitFor(() => {
+        const lastRequest = new URL(requestedUrls.at(-1)!)
+        expect(lastRequest.searchParams.get('$datakey')).toBe('ardi_aad')
+        expect(lastRequest.searchParams.has('data_category')).toBe(false)
+      })
+      fireEvent.change(screen.getByLabelText('Age'), { target: { value: 'Under 21' } })
+      expect(await screen.findByText('Under-21 total')).toBeInTheDocument()
+      expect(screen.queryByText('All-ages total')).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('link', { name: 'API Dashboard', exact: true }))
+      await waitFor(() => {
+        const probe = readDatasetProbe('dataset-apiData')
+        expect(new URL(probe.runtimeDataUrl).searchParams.get('data_category')).toBe('"' + category + '"')
+        expect(probe.data).toEqual(category.startsWith('Harmful') ? [allAgesRow] : [allAgesRow, under21Row])
+      })
+    }
+  )
+
   it('suppresses fetch error alerts for failed datasets used only by hidden dashboard-condition modules', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -613,13 +720,13 @@ describe('CdcDashboard legacy URL filter behavior', () => {
     await waitFor(() => expect(requestedUrls).toHaveLength(7))
 
     expect(decodedRequestedUrls()).toEqual([
-      'https://data.test/viz.json?$limit=5000&stale="old"&globalScope="Everywhere"&year=2024&footnoteType="detail"&region="North East"',
-      'https://data.test/row.json?globalScope="Everywhere"&audience="Adults"&region="North East"',
-      'https://data.test/footnote.json?globalScope="Everywhere"&year=2024&footnoteType="detail"&region="North East"',
-      'https://data.test/condition.json?globalScope="Everywhere"&audience="Adults"&region="North East"',
-      'https://data.test/files/Weekly_New_York_City_Report.json?globalScope="Everywhere"&region="North East"',
-      'https://data.test/files/Weekly_New_York_City_Report_Data_Bite.json?globalScope="Everywhere"&region="North East"',
-      'https://data.test/files/static.json?globalScope="Everywhere"&region="North East"'
+      'https://data.test/viz.json?$limit=5000&stale="old"&region="North East"&globalScope="Everywhere"&year=2024&footnoteType="detail"',
+      'https://data.test/row.json?region="North East"&globalScope="Everywhere"&audience="Adults"',
+      'https://data.test/footnote.json?region="North East"&globalScope="Everywhere"&year=2024&footnoteType="detail"',
+      'https://data.test/condition.json?region="North East"&globalScope="Everywhere"&audience="Adults"',
+      'https://data.test/files/Weekly_New_York_City_Report.json?region="North East"&globalScope="Everywhere"',
+      'https://data.test/files/Weekly_New_York_City_Report_Data_Bite.json?region="North East"&globalScope="Everywhere"',
+      'https://data.test/files/static.json?region="North East"&globalScope="Everywhere"'
     ])
 
     await screen.findByTestId('dataset-vizData')
@@ -627,41 +734,41 @@ describe('CdcDashboard legacy URL filter behavior', () => {
     expect(readDatasetProbe('dataset-vizData')).toEqual({
       data: routeData['/viz.json'],
       runtimeDataUrl:
-        'https://data.test/viz.json?$limit=5000&stale="old"&globalScope="Everywhere"&year=2024&footnoteType="detail"&region="North East"'
+        'https://data.test/viz.json?$limit=5000&stale="old"&region="North East"&globalScope="Everywhere"&year=2024&footnoteType="detail"'
     })
     expect(readDatasetProbe('dataset-filenameData')).toEqual({
       data: routeData['/files/Weekly_New_York_City_Report.json'],
       runtimeDataUrl:
-        'https://data.test/files/Weekly_New_York_City_Report.json?globalScope="Everywhere"&region="North East"'
+        'https://data.test/files/Weekly_New_York_City_Report.json?region="North East"&globalScope="Everywhere"'
     })
     expect(readDatasetProbe('dataset-filenameBiteData')).toEqual({
       data: routeData['/files/Weekly_New_York_City_Report_Data_Bite.json'],
       runtimeDataUrl:
-        'https://data.test/files/Weekly_New_York_City_Report_Data_Bite.json?globalScope="Everywhere"&region="North East"'
+        'https://data.test/files/Weekly_New_York_City_Report_Data_Bite.json?region="North East"&globalScope="Everywhere"'
     })
     expect(readDatasetProbe('dataset-filenameUntargetedData')).toEqual({
       data: routeData['/files/static.json'],
-      runtimeDataUrl: 'https://data.test/files/static.json?globalScope="Everywhere"&region="North East"'
+      runtimeDataUrl: 'https://data.test/files/static.json?region="North East"&globalScope="Everywhere"'
     })
 
     const datasets = readDatasetsProbe()
     expect(datasets.rowData).toEqual({
       dataUrl: 'https://data.test/row.json',
       data: routeData['/row.json'],
-      runtimeDataUrl: 'https://data.test/row.json?globalScope="Everywhere"&audience="Adults"&region="North East"',
+      runtimeDataUrl: 'https://data.test/row.json?region="North East"&globalScope="Everywhere"&audience="Adults"',
       dataMetadata: {}
     })
     expect(datasets.footnoteData).toEqual({
       dataUrl: 'https://data.test/footnote.json',
       data: routeData['/footnote.json'],
       runtimeDataUrl:
-        'https://data.test/footnote.json?globalScope="Everywhere"&year=2024&footnoteType="detail"&region="North East"',
+        'https://data.test/footnote.json?region="North East"&globalScope="Everywhere"&year=2024&footnoteType="detail"',
       dataMetadata: {}
     })
     expect(datasets.conditionData).toEqual({
       dataUrl: 'https://data.test/condition.json',
       data: routeData['/condition.json'],
-      runtimeDataUrl: 'https://data.test/condition.json?globalScope="Everywhere"&audience="Adults"&region="North East"',
+      runtimeDataUrl: 'https://data.test/condition.json?region="North East"&globalScope="Everywhere"&audience="Adults"',
       dataMetadata: {}
     })
   })
@@ -1275,19 +1382,19 @@ describe('CdcDashboard legacy URL filter behavior', () => {
     const [vizUrl, rowUrl, footnoteUrl, conditionUrl, filenameUrl, filenameBiteUrl, filenameUntargetedUrl] =
       decodedRequestedUrls()
 
-    expect(rowUrl).toBe('https://data.test/row.json?globalScope="Everywhere"&audience="Adults"&region="North East"')
+    expect(rowUrl).toBe('https://data.test/row.json?region="North East"&globalScope="Everywhere"&audience="Adults"')
     expect(conditionUrl).toBe(
-      'https://data.test/condition.json?globalScope="Everywhere"&audience="Adults"&region="North East"'
+      'https://data.test/condition.json?region="North East"&globalScope="Everywhere"&audience="Adults"'
     )
     expect(vizUrl).not.toContain('audience=')
     expect(filenameUrl).not.toContain('audience=')
     expect(filenameBiteUrl).not.toContain('audience=')
     expect(filenameBiteUrl).toContain('/Weekly_New_York_City_Report_Data_Bite.json')
     expect(filenameUntargetedUrl).toBe(
-      'https://data.test/files/static.json?globalScope="Everywhere"&region="North East"'
+      'https://data.test/files/static.json?region="North East"&globalScope="Everywhere"'
     )
     expect(footnoteUrl).toBe(
-      'https://data.test/footnote.json?globalScope="Everywhere"&year=2024&footnoteType="detail"&region="North East"'
+      'https://data.test/footnote.json?region="North East"&globalScope="Everywhere"&year=2024&footnoteType="detail"'
     )
   })
 
