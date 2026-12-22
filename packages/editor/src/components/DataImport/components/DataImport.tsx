@@ -90,6 +90,10 @@ const DataImport = () => {
   const [remotePreview, setRemotePreview] = useState<RemotePreview>()
   const previewPane = useRef<HTMLDivElement>(null)
   const [pendingReplacement, setPendingReplacement] = useState<PendingDataReplacement>(undefined)
+  const datasetName =
+    newDatasetName ??
+    (replacingFileWithUrl ? undefined : replacementFile?.name) ??
+    (editingDataset ? getDatasetLabel(editingDataset, config.datasets?.[editingDataset]) : '')
   const standaloneRawData = useRef<Object[]>(undefined)
   if (
     Array.isArray(config.data) &&
@@ -100,7 +104,7 @@ const DataImport = () => {
   }
   const setEditingDataset = (datasetKey: string) => {
     _setEditingDataset(datasetKey)
-    setNewDatasetName(datasetKey ? getDatasetLabel(datasetKey, config.datasets?.[datasetKey]) : undefined)
+    setNewDatasetName(undefined)
     setReplacementFile(undefined)
     setReplacingFileWithUrl(false)
   }
@@ -220,14 +224,14 @@ const DataImport = () => {
       keepURL && fileSourceType === 'url' && currentSource?.dataUrl && currentSource.dataUrl === fileSource
 
     if (unchangedLiveURL) {
-      if (editingDatasetKey && newDatasetName?.trim()) {
+      if (editingDatasetKey && datasetName.trim()) {
         setConfig({
           ...config,
           datasets: {
             ...config.datasets,
             [editingDatasetKey]: {
               ...config.datasets[editingDatasetKey],
-              label: newDatasetName.trim()
+              label: datasetName.trim()
             }
           }
         })
@@ -272,7 +276,7 @@ const DataImport = () => {
         const setDataURL = keepURL && fileSourceType === 'url'
         if (config.type === 'dashboard') {
           const dataFileFormat = mimeType.split('/')[1].toUpperCase()
-          const datasetLabel = (newDatasetName || fileSource).trim()
+          const datasetLabel = (datasetName || fileSource).trim()
           const dataset = {
             label: datasetLabel,
             data: newData,
@@ -385,7 +389,7 @@ const DataImport = () => {
             fileSize,
             mimeType,
             replacementDatasetKey,
-            replacementDatasetKey ? newDatasetName?.trim() : undefined,
+            replacementDatasetKey ? datasetName.trim() : undefined,
             oldDataOverride
           )
         ) {
@@ -497,17 +501,17 @@ const DataImport = () => {
   })
 
   const requiresDatasetName = config.type === 'dashboard'
-  const urlLoadDisabled = !externalURL || (requiresDatasetName && !newDatasetName?.trim())
+  const urlLoadDisabled = !externalURL || (requiresDatasetName && !datasetName.trim())
 
   const saveFileDatasetLabel = () => {
-    if (!editingDataset || !newDatasetName?.trim()) return
+    if (!editingDataset || !datasetName.trim()) return
     setConfig({
       ...config,
       datasets: {
         ...config.datasets,
         [editingDataset]: {
           ...config.datasets[editingDataset],
-          label: newDatasetName.trim()
+          label: datasetName.trim()
         }
       }
     })
@@ -531,7 +535,7 @@ const DataImport = () => {
           placeholder='Enter Dataset Name'
           type='text'
           aria-label='Enter Dataset Name'
-          value={newDatasetName || ''}
+          value={datasetName}
           className='form-control'
           onChange={e => setNewDatasetName(e.target.value)}
         />
@@ -584,7 +588,7 @@ const DataImport = () => {
         <Button
           className='btn btn-primary px-4'
           type='button'
-          disabled={!newDatasetName?.trim()}
+          disabled={!datasetName.trim()}
           onClick={saveFileDatasetChanges}
         >
           {replacementFile ? 'Save & Load' : 'Save'}
@@ -618,7 +622,7 @@ const DataImport = () => {
               placeholder='Enter Dataset Name'
               type='text'
               aria-label='Enter Dataset Name'
-              value={newDatasetName}
+              value={datasetName}
               className='form-control'
               onChange={e => setNewDatasetName(e.target.value)}
             />

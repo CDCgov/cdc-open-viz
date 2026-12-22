@@ -348,7 +348,9 @@ export const ReplaceDashboardFileDataset: Story = {
     try {
       await loadConfigFromTextArea(canvasElement, DashboardConfig)
       await user.click(canvas.getByText('2. Import Data'))
-      await expect(canvas.findByText('Data Sources')).resolves.toBeTruthy()
+      const sources = within(await canvas.findByRole('table', { name: 'Data Sources' }))
+      const originalFile = 'dashboard_example_map.csv'
+      await expect(sources.findByRole('cell', { name: originalFile })).resolves.toBeVisible()
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
       const replacementFile = new File(['Location,Rate\nReplacement State,9876'], 'replacement.csv', {
@@ -356,14 +358,26 @@ export const ReplaceDashboardFileDataset: Story = {
       })
       await user.upload(await canvas.findByLabelText('Replace dataset file'), replacementFile)
 
-      await expect(canvas.findByText('replacement.csv')).resolves.toBeTruthy()
+      expect(canvas.getByLabelText('Enter Dataset Name')).toHaveValue('replacement.csv')
+      expect(sources.getByRole('cell', { name: originalFile })).toBeVisible()
       await expect(canvas.findByText('Alabama')).resolves.toBeTruthy()
       expect(canvas.queryByText('Replacement State')).not.toBeInTheDocument()
+      await user.click(canvas.getByRole('button', { name: 'Cancel' }))
+      expect(sources.getByRole('cell', { name: originalFile })).toBeVisible()
+
+      await user.click(sources.getByRole('button', { name: 'Edit' }))
+      expect(canvas.getByLabelText('Enter Dataset Name')).toHaveValue(originalFile)
+      await user.upload(await canvas.findByLabelText('Replace dataset file'), replacementFile)
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
 
       await expect(canvas.findByText('Replacement State')).resolves.toBeTruthy()
+      await expect(sources.findByRole('cell', { name: 'replacement.csv' })).resolves.toBeVisible()
+      expect(sources.queryByRole('cell', { name: originalFile })).not.toBeInTheDocument()
       expect(canvas.queryByText('Alabama')).not.toBeInTheDocument()
       await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
+      await waitFor(() =>
+        expect(readAdoptionConfig(canvasElement).datasets[originalFile].label).toBe('replacement.csv')
+      )
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
       await expect(canvas.findByText('Current file: replacement.csv')).resolves.toBeTruthy()
@@ -1035,6 +1049,7 @@ export const RemapDashboardReplacementColumns: Story = {
     await user.clear(datasetNameInput)
     await user.type(datasetNameInput, 'Remapped Dataset')
     await user.upload(await canvas.findByLabelText('Replace dataset file'), replacementFile)
+    expect(datasetNameInput).toHaveValue('Remapped Dataset')
     await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
 
     await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
