@@ -8,9 +8,12 @@ import {
 import { APIFilterDropdowns } from './DashboardFilters'
 import DashboardSharedFilters from './DashboardFilters'
 import DataTableStandAlone from '@cdc/core/components/DataTable/DataTableStandAlone'
+import DataTransform from '@cdc/core/helpers/DataTransform'
 import { Suspense } from 'react'
 import { AnyVisualization } from '@cdc/core/types/Visualization'
 import { DashboardState } from '../store/dashboard.reducer'
+
+const transform = new DataTransform()
 
 type DashboardEditorProps = {
   visualizationKey: string
@@ -44,11 +47,21 @@ const DashboardEditorContent: React.FC<DashboardEditorProps> = ({
     ? state.config.dashboard.sharedFilters.filter(sharedFilter => sharedFilter.setBy === visualizationKey)[0].active
     : undefined
   switch (visualizationConfig.type) {
-    case 'chart':
+    case 'chart': {
+      const { data, dataDescription, formattedData, dataUrl } = visualizationConfig
+      // Give chart settings usable rows while the dashboard's data layout is still being chosen.
+      let editorConfig = visualizationConfig
+      if (!dataUrl && !formattedData && dataDescription) {
+        const sourceRows = data?.length ? transform.autoStandardize(data) ?? [] : []
+        editorConfig = {
+          ...visualizationConfig,
+          formattedData: transform.developerStandardize(sourceRows, dataDescription) ?? sourceRows
+        }
+      }
       return (
         <CdcChart
           key={visualizationKey}
-          config={visualizationConfig}
+          config={editorConfig}
           isEditor={true}
           isDebug={isDebug}
           setConfig={_updateConfig}
@@ -59,6 +72,7 @@ const DashboardEditorContent: React.FC<DashboardEditorProps> = ({
           isDashboard={true}
         />
       )
+    }
     case 'map':
       return (
         <CdcMapComponent

@@ -136,22 +136,12 @@ const DataDesigner = (props: DataDesignerProps) => {
             </div>
           )}
           {configureData.dataDescription.horizontal === true && configureData.dataDescription.series === true && (
-            <div className='mb-2'>
-              <div className='mb-1'>Which property in the dataset represents which series the row is describing?</div>
-              <select
-                onChange={e => {
-                  updateDescriptionProp('seriesKey', e.target.value)
-                }}
-                defaultValue={configureData.dataDescription.seriesKey}
-              >
-                <option value=''>Choose an option</option>
-                {Object.keys(firstDataRow).map((value, index) => (
-                  <option value={value} key={index}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <DataColumnRoles
+              firstRow={firstDataRow}
+              description={configureData.dataDescription}
+              updateDescriptionProp={updateDescriptionProp}
+              seriesOnly
+            />
           )}
           {configureData.dataDescription.horizontal === false &&
             configureData.dataDescription.series === true &&

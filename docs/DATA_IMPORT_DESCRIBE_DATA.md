@@ -60,6 +60,8 @@ Each comparison table shows up to the first five records and reports the total n
 
 These tabs appear for standalone visualizations with imported rows and the standard Describe Data flow. The selected tab is local UI state and does not affect the transformation.
 
+The dashboard row and widget data configuration dialogs also have **Original Data** and **Formatted Data** tabs. Use them to compare the selected dataset with the result of the current configuration. Each table shows up to five rows and the total record count.
+
 ## The choices at a glance
 
 | Data orientation | Series choice    | Follow-up choice         | What COVE does                                                                                     |
@@ -68,7 +70,7 @@ These tabs appear for standalone visualizations with imported rows and the stand
 | Vertical         | Multiple Series  | Separate columns         | Leaves the imported rows unchanged because the series are already separate columns.                |
 | Vertical         | Multiple Series  | Separate rows            | Asks which columns mean category, series, and value, then pivots the series into separate columns. |
 | Horizontal       | One Series       | None                     | Turns numeric columns into rows named `key` and `value`.                                           |
-| Horizontal       | Multiple Series  | Series-property dropdown | Turns numeric columns into rows and pivots series values into separate columns.                    |
+| Horizontal       | Multiple Series  | Series column table      | Turns numeric columns into rows and pivots series values into separate columns.                    |
 
 The **Series are in separate columns / Series are in separate rows** choice only appears for **Vertical + multiple series**. Horizontal multiple-series data follows one supported pattern: each source row describes a series, so COVE only asks which property identifies that series.
 
@@ -428,7 +430,7 @@ Selections:
 
 - Data Orientation: **Horizontal**
 - Series: **Multiple Series**
-- Property that represents the series: `Measure`
+- In the column table, choose **Series** for `Measure`.
 
 Source CSV:
 

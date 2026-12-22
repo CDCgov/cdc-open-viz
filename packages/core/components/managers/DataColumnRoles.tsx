@@ -1,7 +1,8 @@
 import type { DataDescription } from '../../types/DataDescription'
 
+const seriesRole = { key: 'seriesKey', label: 'Series' } as const
 const roles = [
-  { key: 'seriesKey', label: 'Series' },
+  seriesRole,
   { key: 'xKey', label: 'Category' },
   { key: 'valueKeysTallSupport', label: 'Data Value' },
   { key: 'ignoredKeys', label: 'Ignore' }
@@ -17,19 +18,33 @@ const formatExample = (value: unknown) => {
 type DataColumnRolesProps = {
   firstRow: Record<string, unknown>
   description: Partial<DataDescription>
+  seriesOnly?: boolean
   updateDescriptionProp: (property: string, value: string | string[]) => void
 }
 
-const DataColumnRoles = ({ firstRow, description, updateDescriptionProp }: DataColumnRolesProps) => {
+const DataColumnRoles = ({
+  firstRow,
+  description,
+  seriesOnly = false,
+  updateDescriptionProp
+}: DataColumnRolesProps) => {
   const { seriesKey, xKey, valueKeysTallSupport, ignoredKeys } = description
-  const columns = [
-    ...new Set([...Object.keys(firstRow), seriesKey, xKey, ...(valueKeysTallSupport ?? []), ...(ignoredKeys ?? [])])
-  ].filter((column): column is string => Boolean(column))
+  const availableRoles = seriesOnly ? [seriesRole] : roles
+  const assignedColumns = seriesOnly
+    ? [seriesKey]
+    : [seriesKey, xKey, ...(valueKeysTallSupport ?? []), ...(ignoredKeys ?? [])]
+  const columns = [...new Set([...Object.keys(firstRow), ...assignedColumns])].filter((column): column is string =>
+    Boolean(column)
+  )
 
   return (
     <div className='cove-data-designer__column-roles'>
       <table>
-        <caption>What does each column represent?</caption>
+        <caption>
+          {seriesOnly
+            ? 'Which property in the dataset represents which series the row is describing?'
+            : 'What does each column represent?'}
+        </caption>
         <thead>
           <tr>
             <th scope='col'>Column</th>
@@ -39,7 +54,7 @@ const DataColumnRoles = ({ firstRow, description, updateDescriptionProp }: DataC
         </thead>
         <tbody>
           {columns.map(column => {
-            const choices = roles.map(role => {
+            const choices = availableRoles.map(role => {
               const value = description[role.key]
               const selected = Array.isArray(value) ? value.includes(column) : value === column
               return { ...role, value, selected }

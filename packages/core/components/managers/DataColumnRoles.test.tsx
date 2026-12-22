@@ -14,7 +14,7 @@ const layout = { horizontal: false, series: true, singleRow: false, xKey: 'Year'
 const roleFor = (column: string) => screen.getByRole('combobox', { name: `Use ${column} for` })
 const choose = (column: string, property: string) => fireEvent.change(roleFor(column), { target: { value: property } })
 
-const renderRoles = (initial: Partial<DataDescription>) => {
+const renderRoles = (initial: Partial<DataDescription>, seriesOnly = false) => {
   const onUpdate = vi.fn()
   const Fixture = () => {
     const [description, setDescription] = useState(initial)
@@ -22,6 +22,7 @@ const renderRoles = (initial: Partial<DataDescription>) => {
       <DataColumnRoles
         firstRow={data[0]}
         description={description}
+        seriesOnly={seriesOnly}
         updateDescriptionProp={(key, value) => {
           onUpdate(key, value)
           setDescription(current => ({ ...current, [key]: value }))
@@ -34,6 +35,28 @@ const renderRoles = (initial: Partial<DataDescription>) => {
 }
 
 describe('DataColumnRoles', () => {
+  it('shows the saved Series assignment and updates only that role in the horizontal table', () => {
+    const onUpdate = renderRoles(
+      { ...layout, horizontal: true, valueKeysTallSupport: ['Count'], ignoredKeys: ['Rate'] },
+      true
+    )
+    expect(roleFor('Measure')).toHaveDisplayValue('Series')
+    expect(
+      within(roleFor('Count'))
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['Choose an option', 'Series'])
+    expect(onUpdate).not.toHaveBeenCalled()
+
+    choose('Count', 'seriesKey')
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith('seriesKey', 'Count')
+    expect(roleFor('Measure')).toHaveDisplayValue('Choose an option')
+    expect(roleFor('Count')).toHaveDisplayValue('Series')
+
+    choose('Count', 'seriesKey')
+    expect(onUpdate).toHaveBeenLastCalledWith('seriesKey', '')
+  })
+
   it('adds and removes Ignore without clearing another role on the same column', () => {
     const initial = { ...layout, valueKeysTallSupport: ['Count', 'Rate'] }
     const onUpdate = renderRoles(initial)

@@ -3,7 +3,6 @@ import { useDrag } from 'react-dnd'
 import { useGlobalContext } from '@cdc/core/components/GlobalContext'
 import { DashboardContext, DashboardDispatchContext } from '../../DashboardContext'
 import { DashboardCopyPasteContext } from '../../DashboardCopyPasteContext'
-import { DataTransform } from '@cdc/core/helpers/DataTransform'
 import fetchRemoteData from '@cdc/core/helpers/fetchRemoteData'
 import Icon from '@cdc/core/components/ui/Icon'
 import Button from '@cdc/core/components/elements/Button'
@@ -37,7 +36,7 @@ const Widget = ({
   toggleRow = false
 }: WidgetProps) => {
   const { overlay } = useGlobalContext()
-  const { config, data, isEditor } = useContext(DashboardContext)
+  const { config, data } = useContext(DashboardContext)
   const { copiedWidget, copyWidget, clearCopiedWidget } = useContext(DashboardCopyPasteContext)
   const dispatch = useContext(DashboardDispatchContext)
   const column = widgetConfig ? config.rows[widgetConfig.rowIdx]?.columns?.[widgetConfig.colIdx] : undefined
@@ -46,8 +45,6 @@ const Widget = ({
   const [toggleName, setToggleName] = useState(
     column?.toggleName || labelHash[config?.visualizations[widgetConfig?.uid as string]?.type || type] || ''
   )
-
-  const transform = new DataTransform()
 
   const handleWidgetMove = (item, monitor) => {
     let result = monitor.getDropResult()
@@ -154,32 +151,12 @@ const Widget = ({
     )
   }
 
-  let isConfigurationReady = false
   const dataConfiguredForRow = !!config.rows[widgetConfig?.rowIdx]?.dataKey
-  if (dataConfiguredForRow || ['dashboardFilters', 'markup-include'].includes(type)) {
-    isConfigurationReady = true
-  } else {
-    if (widgetConfig?.formattedData) {
-      isConfigurationReady = true
-    } else if (widgetConfig?.dataKey && widgetConfig?.dataDescription) {
-      // In editor mode, having a dataKey and dataDescription is sufficient
-      // In non-editor mode, also check if data is actually loaded
-      if (isEditor || config.datasets[widgetConfig.dataKey]?.data) {
-        const dataToCheck = config.datasets[widgetConfig.dataKey]?.data
-        if (dataToCheck) {
-          const formattedDataAttempt = transform.autoStandardize(dataToCheck)
-          const canFormatData = !!transform.developerStandardize(formattedDataAttempt, widgetConfig.dataDescription)
-          if (canFormatData) {
-            isConfigurationReady = true
-          }
-        } else {
-          // In editor mode, if dataKey and dataDescription are configured but data isn't loaded yet,
-          // still mark as ready so the tools icon shows
-          isConfigurationReady = true
-        }
-      }
-    }
-  }
+  const canConfigureVisualization =
+    dataConfiguredForRow ||
+    !!widgetConfig?.dataKey ||
+    !!widgetConfig?.formattedData ||
+    ['dashboardFilters', 'markup-include'].includes(type)
 
   const needsDataConfiguration = !dataConfiguredForRow && widgetConfig?.type !== 'dashboardFilters'
   const rowSupportsDashboardConditions = widgetConfig
@@ -222,7 +199,7 @@ const Widget = ({
       >
         {widgetConfig?.rowIdx !== undefined && (
           <div className='widget-menu'>
-            {isConfigurationReady && (
+            {canConfigureVisualization && (
               <Button title='Configure Visualization' className='btn-configure' onClick={editWidget}>
                 {iconHash['tools']}
               </Button>

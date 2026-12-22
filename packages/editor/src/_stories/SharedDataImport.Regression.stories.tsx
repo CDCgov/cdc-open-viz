@@ -162,9 +162,6 @@ export const UploadMultiSeriesCsv: Story = {
   }
 }
 
-const designerSelect = (canvas: ReturnType<typeof within>, question: RegExp) =>
-  within(canvas.getByText(question).parentElement!).getByRole('combobox')
-
 export const UploadMultiRowCsv: Story = {
   args: { config: {} },
   play: async context => {
@@ -257,11 +254,15 @@ export const UploadHorizontalCsv: Story = {
     const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, rows)
     await flow.describeLayout('Horizontal', 'Multiple Series')
-    await flow.select(
-      'Identify Measure as the series field',
-      designerSelect(flow.canvas, /represents which series/),
-      'Measure'
-    )
+    const seriesTable = within(flow.canvas.getByRole('table', { name: /represents which series/ }))
+    const measureRole = seriesTable.getByRole('combobox', { name: 'Use Measure for' })
+    expect(
+      within(measureRole)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['Choose an option', 'Series'])
+    await flow.select('Identify Measure as the series field', measureRole, 'seriesKey')
+    expect(measureRole).toHaveDisplayValue('Series')
     await flow.configure()
     await completeLineMapping(context, flow, 'key')
   }
