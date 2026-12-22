@@ -22,7 +22,7 @@ import { supportedTerritories } from '../../../data/supported-geos'
 import { createScopedKey } from '../../../helpers/createScopedKey'
 import { getContrastColor } from '@cdc/core/helpers/cove/accessibility'
 import { getGeoFillColor, getGeoStrokeColor } from '../../../helpers/colors'
-import { SVG_VIEWBOX } from '../../../helpers/constants'
+import { SVG_HEIGHT, SVG_VIEWBOX, SVG_WIDTH } from '../../../helpers/constants'
 import { displayGeoName } from '../../../helpers/displayGeoName'
 import { unwrapJsonModule } from '../../../helpers/unwrapJsonModule'
 import { handleMapAriaLabels } from '../../../helpers/handleMapAriaLabels'
@@ -272,7 +272,9 @@ const UsaRegionMap = () => {
         <Mercator data={focusedStates} scale={620} translate={[1500, 735]}>
           {({ features, projection }) => constructGeoJsx(features, projection)}
         </Mercator>
-        {config.annotations.length > 0 && <Annotation.Draggable />}
+        {config.annotations.length > 0 && (
+          <Annotation.Draggable annotationViewBox={{ x: 0, y: 0, width: SVG_WIDTH, height: SVG_HEIGHT }} />
+        )}
       </svg>
       {territories.length > 0 && (
         <section className='territories'>

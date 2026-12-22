@@ -75,6 +75,14 @@ const SingleStateMap: React.FC = () => {
     return `${x} ${y} ${width} ${height}`
   }, [useDynamicViewbox, bounds])
 
+  const [annotationX, annotationY, annotationWidth, annotationHeight] = dynamicViewBox.split(' ').map(Number)
+  const annotationViewBox = {
+    x: annotationX,
+    y: annotationY,
+    width: annotationWidth,
+    height: annotationHeight
+  }
+
   useEffect(() => {
     let currentYear = getCurrentTopoYear(config, runtimeFilters)
 
@@ -227,7 +235,7 @@ const SingleStateMap: React.FC = () => {
                 )
               }}
             </CustomProjection>
-            {config.annotations.length > 0 && <Annotation.Draggable />}
+            {config.annotations.length > 0 && <Annotation.Draggable annotationViewBox={annotationViewBox} />}
           </ZoomableGroup>
         </svg>
       )}
@@ -280,7 +288,7 @@ const SingleStateMap: React.FC = () => {
               )
             }}
           </CustomProjection>
-          {config.annotations.length > 0 && <Annotation.Draggable />}
+          {config.annotations.length > 0 && <Annotation.Draggable annotationViewBox={annotationViewBox} />}
         </svg>
       )}
 

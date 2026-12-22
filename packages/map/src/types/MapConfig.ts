@@ -239,7 +239,7 @@ export type MapConfig = Visualization & {
   locationHighlighter?: LocationHighlighter
   locationLinks?: LocationLinks
   altText?: AltTextConfig
-  annotations: Annotation[]
+  annotations: (Annotation & { coordinateSpace?: 'viewBox' | 'pixels' })[]
   // map color palette
   color: string
   columns: {
