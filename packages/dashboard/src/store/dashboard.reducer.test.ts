@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import reducer, { DashboardState } from './dashboard.reducer'
 import { initialState } from '../DashboardContext'
+import { stripConfig } from '../helpers/formatConfigBeforeSave'
+import { createCopiedDashboardWidget } from '../helpers/cloneDashboardWidget'
 
 const makeState = (overrides: Partial<DashboardState['config']> = {}): DashboardState => ({
   ...initialState,
@@ -388,33 +390,67 @@ describe('dashboard reducer conditional columns', () => {
     expect(nextState.config.dashboard.sharedFilters[0].usedBy).toEqual(['legacy-footnote-target'])
   })
 
-  it('clones a visualization through the multi-dashboard save path', () => {
-    const state = baseState()
-    delete state.config.rows[0].columns[0].conditionalWidgets[0].dashboardCondition
-    state.config.rows[0].columns.push({ width: 12 })
-    state.config.multiDashboards = [
-      {
-        label: 'Tab A',
-        dashboard: state.config.dashboard,
-        visualizations: state.config.visualizations,
-        rows: state.config.rows
-      },
-      { label: 'Tab B', dashboard: { sharedFilters: [] }, visualizations: {}, rows: [] }
-    ] as any
-    state.config.activeDashboard = 0
+  it.each([false, true])(
+    'persists component-paste tracking through tab saves (cross-tab: %s)',
+    isCrossDashboardPaste => {
+      const state = baseState()
+      delete state.config.rows[0].columns[0].conditionalWidgets[0].dashboardCondition
+      state.config.rows[0].columns.push({ width: 12 })
+      state.config.multiDashboards = [
+        {
+          label: 'Tab A',
+          dashboard: state.config.dashboard,
+          visualizations: state.config.visualizations,
+          rows: state.config.rows
+        },
+        {
+          label: 'Tab B',
+          dashboard: { sharedFilters: [] },
+          visualizations: {},
+          rows: [{ columns: [{ width: 6 }, { width: 6 }], expandCollapseAllButtons: false }]
+        }
+      ] as any
+      state.config.activeDashboard = 0
+      const previousTracking = {
+        modernizationAccepted: true,
+        fileToUrlConverted: true,
+        columnRemappingApplied: true,
+        customMetadata: 'preserve'
+      }
+      state.config.tracking = previousTracking
 
-    const nextState = reducer(state, {
-      type: 'CLONE_VISUALIZATION',
-      payload: { copiedWidget: copyWidgetFromState(state, 'viz-1'), rowIdx: 0, colIdx: 1 }
-    })
-    const clonedWidgetKey = nextState.config.rows[0].columns[1].widget
+      const copiedWidget = createCopiedDashboardWidget(state.config, 'viz-1', 'Source')
+      expect(copiedWidget.sourceDashboardIndex).toBe(0)
+      expect(state.config.tracking).not.toHaveProperty('dashboardComponentPasted')
+      const destinationTab = isCrossDashboardPaste ? 1 : 0
+      const destinationState = isCrossDashboardPaste ? reducer(state, { type: 'SWITCH_CONFIG', payload: 1 }) : state
+      const nextState = reducer(destinationState, {
+        type: 'CLONE_VISUALIZATION',
+        payload: {
+          copiedWidget,
+          rowIdx: 0,
+          colIdx: 1,
+          isCrossDashboardPaste
+        }
+      })
+      const clonedWidgetKey = nextState.config.rows[0].columns[1].widget
 
-    expect(clonedWidgetKey).toBeTruthy()
-    expect(clonedWidgetKey).not.toBe('viz-1')
-    expect(nextState.config.visualizations[clonedWidgetKey].uid).toBe(clonedWidgetKey)
-    expect(nextState.config.multiDashboards[0].rows[0].columns[1].widget).toBe(clonedWidgetKey)
-    expect(nextState.config.multiDashboards[1].label).toBe('Tab B')
-  })
+      expect(clonedWidgetKey).toBeTruthy()
+      expect(clonedWidgetKey).not.toBe('viz-1')
+      expect(nextState.config.visualizations[clonedWidgetKey].uid).toBe(clonedWidgetKey)
+      expect(nextState.config.multiDashboards[destinationTab].rows[0].columns[1].widget).toBe(clonedWidgetKey)
+      expect(nextState.config.multiDashboards[1].label).toBe('Tab B')
+      expect(nextState.config.tracking).toEqual({ ...previousTracking, dashboardComponentPasted: true })
+      expect(nextState.config.multiDashboards[0]).not.toHaveProperty('tracking')
+
+      const switched = reducer(nextState, { type: 'SWITCH_CONFIG', payload: isCrossDashboardPaste ? 0 : 1 })
+      const saved = reducer(switched, { type: 'SAVE_CURRENT_CHANGES' })
+      const published = JSON.parse(JSON.stringify(stripConfig(saved.config)))
+      expect(published.tracking).toEqual({ ...previousTracking, dashboardComponentPasted: true })
+      expect(published.multiDashboards[destinationTab].rows[0].columns[1].widget).toBe(clonedWidgetKey)
+      expect(published.multiDashboards[1]).not.toHaveProperty('tracking')
+    }
+  )
 
   it('precomputes filtered data for a cloned visualization targeted by shared filters', () => {
     const state = baseState()

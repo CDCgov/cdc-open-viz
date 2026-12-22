@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState } from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import CdcEditor from '../CdcEditor'
 import { within, userEvent, expect, waitFor } from 'storybook/test'
@@ -38,7 +39,8 @@ const NETWORK_SAMPLE_DATA_EDITOR_CONFIG = createNewChartConfig({
 const FILE_BACKED_CHART_CONFIG = {
   ...ChartEditorConfig,
   dataFileName: 'prototype.csv',
-  dataFileSourceType: 'file'
+  dataFileSourceType: 'file',
+  tracking: { modernizationAccepted: true }
 }
 
 const LIVE_URL = 'https://example.gov/api/live-chart.json'
@@ -103,6 +105,46 @@ const assertImportDataTabAccessible = async canvas => {
   const user = userEvent.setup()
   await user.click(canvas.getByText('2. Import Data'))
   await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+}
+
+// Capture the production save event, including the stripped published config.
+const AdoptionTrackingEditor = args => {
+  const [loaded, setLoaded] = useState({ config: args.config, revision: 0 })
+  const [exported, setExported] = useState('')
+  useLayoutEffect(() => {
+    const capture = (event: CustomEvent<string>) => setExported(event.detail)
+    window.addEventListener('updateVizConfig', capture)
+    return () => window.removeEventListener('updateVizConfig', capture)
+  }, [])
+  return (
+    <>
+      <button
+        disabled={!exported}
+        onClick={() => {
+          setLoaded(previous => ({ config: JSON.parse(exported), revision: previous.revision + 1 }))
+          setExported('')
+        }}
+      >
+        Reload saved adoption config
+      </button>
+      <output data-testid='saved-adoption-config' hidden>
+        {exported}
+      </output>
+      <CdcEditor {...args} key={loaded.revision} config={loaded.config} />
+    </>
+  )
+}
+
+const readAdoptionConfig = (canvasElement: HTMLElement) =>
+  JSON.parse(within(canvasElement).getByTestId('saved-adoption-config').textContent)
+
+const expectAdoption = async (canvasElement: HTMLElement, expected: Record<string, boolean | undefined>) => {
+  await waitFor(() => {
+    const config = readAdoptionConfig(canvasElement)
+    for (const [marker, value] of Object.entries(expected)) {
+      expect(config.tracking?.[marker]).toBe(value)
+    }
+  })
 }
 
 const meta: Meta<typeof CdcEditor> = {
@@ -259,6 +301,7 @@ export const EditDashboardDatasetLabel: Story = {
 }
 
 export const ReplaceDashboardFileDataset: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   args: { config: {} },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -297,6 +340,7 @@ export const ReplaceDashboardFileDataset: Story = {
 
       await expect(canvas.findByText('Replacement State')).resolves.toBeTruthy()
       expect(canvas.queryByText('Alabama')).not.toBeInTheDocument()
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
       await expect(canvas.findByText('Current file: replacement.csv')).resolves.toBeTruthy()
@@ -306,6 +350,7 @@ export const ReplaceDashboardFileDataset: Story = {
       const draftUrlInput = await canvas.findByLabelText('Load data from external URL')
       await user.type(draftUrlInput, 'https://example.gov/api/draft.json')
       await user.click(await canvas.findByRole('button', { name: 'Cancel' }))
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
 
       expect(canvas.queryByLabelText('Load data from external URL')).not.toBeInTheDocument()
       await expect(canvas.findByText('Current file: replacement.csv')).resolves.toBeTruthy()
@@ -317,6 +362,7 @@ export const ReplaceDashboardFileDataset: Story = {
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
 
       await expect(canvas.findByText('Error fetching or parsing data file.')).resolves.toBeTruthy()
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('Replacement State')).resolves.toBeTruthy()
 
       await user.clear(urlInput)
@@ -324,6 +370,7 @@ export const ReplaceDashboardFileDataset: Story = {
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
 
       await expect(canvas.findByText('Remote State')).resolves.toBeTruthy()
+      await expectAdoption(canvasElement, { fileToUrlConverted: true, columnRemappingApplied: undefined })
       expect(canvas.queryByText('Replacement State')).not.toBeInTheDocument()
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
@@ -376,6 +423,7 @@ export const DownloadSingleVizCSV: Story = {
 }
 
 export const LoadFromApiUrlPreview: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   args: { config: {} },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -433,6 +481,7 @@ export const LoadFromApiUrlPreview: Story = {
       // and the preview panel should auto-populate (dataset is created with preview: true)
       await expect(canvas.findByText('Data Sources')).resolves.toBeTruthy()
       await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('state')).resolves.toBeTruthy()
       await expect(canvas.findByText('Alabama')).resolves.toBeTruthy()
 
@@ -442,6 +491,7 @@ export const LoadFromApiUrlPreview: Story = {
 
       await expect(canvas.findByText('Data Sources')).resolves.toBeTruthy()
       await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('Alabama')).resolves.toBeTruthy()
 
       // Replacing a URL-backed dataset keeps its stable key but fully replaces
@@ -466,6 +516,7 @@ export const LoadFromApiUrlPreview: Story = {
 }
 
 export const LoadStandaloneFromApiUrl: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   args: { config: {} },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -493,6 +544,7 @@ export const LoadStandaloneFromApiUrl: Story = {
       await user.click(loadButton)
 
       await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('Alpha')).resolves.toBeTruthy()
 
       // Force DataImport to unmount and remount, matching an author leaving and returning to the tab.
@@ -511,6 +563,7 @@ export const LoadStandaloneFromApiUrl: Story = {
 }
 
 export const ReplaceStandaloneFileWithUrl: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   args: { config: FILE_BACKED_CHART_CONFIG },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -546,6 +599,7 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       const draftUrlInput = await canvas.findByLabelText('Load data from external URL')
       await user.type(draftUrlInput, 'https://example.gov/api/draft.json')
       await user.click(await canvas.findByRole('button', { name: 'Cancel' }))
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
 
       expect(canvas.queryByLabelText('Load data from external URL')).not.toBeInTheDocument()
       await expect(canvas.findByText('prototype.csv')).resolves.toBeTruthy()
@@ -556,6 +610,7 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
 
       await expect(canvas.findByText('Error fetching or parsing data file.')).resolves.toBeTruthy()
+      await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('prototype.csv')).resolves.toBeTruthy()
 
       await user.clear(urlInput)
@@ -563,10 +618,14 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
 
       await expect(canvas.findByText('2030')).resolves.toBeTruthy()
+      await expectAdoption(canvasElement, { fileToUrlConverted: true, columnRemappingApplied: undefined })
       await expect(canvas.findByLabelText('Load data from external URL')).resolves.toHaveValue(
         'https://example.gov/api/chart.json'
       )
       expect(canvas.queryByRole('button', { name: 'or replace with URL' })).not.toBeInTheDocument()
+      await user.click(canvas.getByRole('button', { name: 'Reload saved adoption config' }))
+      await user.click(await canvas.findByText('2. Import Data'))
+      await expectAdoption(canvasElement, { fileToUrlConverted: true, columnRemappingApplied: undefined })
     } finally {
       window.fetch = originalFetch
       console.error = originalConsoleError
@@ -666,6 +725,7 @@ export const SameLiveUrlShowsStableSchemaGuidance: Story = {
 }
 
 export const SameNonLiveUrlRemapsColumns: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   name: 'Unchanged non-live URL remaps columns',
   args: { config: NON_LIVE_URL_CHART_CONFIG },
   beforeEach: () => {
@@ -706,6 +766,63 @@ export const SameNonLiveUrlRemapsColumns: Story = {
     await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
     await expect(canvas.findByLabelText('Replacement for Year')).resolves.toBeTruthy()
     await expect(canvas.findByLabelText('Replacement for White, non-Hispanic')).resolves.toBeTruthy()
+  }
+}
+
+export const FileToUrlConversionWithRemapping: Story = {
+  ...SameNonLiveUrlRemapsColumns,
+  name: 'File to URL conversion records both markers only after mappings apply',
+  args: { config: FILE_BACKED_CHART_CONFIG },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    await user.click(canvas.getByText('2. Import Data'))
+    await user.click(await canvas.findByRole('button', { name: 'or replace with URL' }))
+    await user.type(await canvas.findByLabelText('Load data from external URL'), LIVE_URL)
+    await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
+    await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
+    await user.selectOptions(await canvas.findByLabelText('Replacement for Year'), 'Period')
+    await user.selectOptions(await canvas.findByLabelText('Replacement for White, non-Hispanic'), 'Amount')
+    await user.click(canvas.getByRole('button', { name: 'Apply & replace data' }))
+    await expectAdoption(canvasElement, {
+      fileToUrlConverted: true,
+      columnRemappingApplied: true,
+      modernizationAccepted: true
+    })
+    expect(readAdoptionConfig(canvasElement).xAxis.dataKey).toBe('Period')
+    await user.click(canvas.getByRole('button', { name: 'Reload saved adoption config' }))
+    await user.click(await canvas.findByText('2. Import Data'))
+    await expectAdoption(canvasElement, {
+      fileToUrlConverted: true,
+      columnRemappingApplied: true,
+      modernizationAccepted: true
+    })
+  }
+}
+
+export const BlockedRemappingDoesNotRecordAdoption: Story = {
+  ...SameNonLiveUrlRemapsColumns,
+  name: 'Ambiguous file to URL replacement does not record adoption',
+  args: {
+    config: {
+      ...FILE_BACKED_CHART_CONFIG,
+      data: [{ ...ChartEditorConfig.data[0], Category: 'Year' }]
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    await user.click(canvas.getByText('2. Import Data'))
+    await user.click(await canvas.findByRole('button', { name: 'or replace with URL' }))
+    await user.type(await canvas.findByLabelText('Load data from external URL'), LIVE_URL)
+    await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
+    await expect(canvas.findByText(/appears both as a column name and as a value/)).resolves.toBeTruthy()
+    expect(canvas.queryByRole('button', { name: 'Apply & replace data' })).not.toBeInTheDocument()
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
+    expect(readAdoptionConfig(canvasElement).dataFileName).toBe('prototype.csv')
+    await user.click(canvas.getByRole('button', { name: 'Cancel column remapping' }))
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
   }
 }
 
@@ -751,6 +868,7 @@ export const SameLiveDashboardUrlPreservesData: Story = {
 }
 
 export const RemapStandaloneReplacementColumns: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   args: { config: FILE_BACKED_CHART_CONFIG },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -773,19 +891,33 @@ export const RemapStandaloneReplacementColumns: Story = {
     await user.upload(replacementInput, replacementFile)
 
     await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
+    await expect(canvas.getByRole('button', { name: 'Apply & replace data' })).toBeDisabled()
+    await user.click(canvas.getByRole('button', { name: 'Cancel', exact: true }))
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
+    await user.upload(
+      replacementInput,
+      new File([replacementFile], 'retry-renamed-columns.json', { type: 'application/json' })
+    )
     await user.selectOptions(await canvas.findByLabelText('Replacement for Year'), 'Period')
     await user.selectOptions(await canvas.findByLabelText('Replacement for White, non-Hispanic'), 'Amount')
     await expect(canvas.findByText(/configuration references will be replaced/)).resolves.toBeTruthy()
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
     await user.click(canvas.getByRole('button', { name: 'Apply & replace data' }))
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: true })
 
     await expect(canvas.findByText('2035')).resolves.toBeTruthy()
     await user.click(canvas.getByText('3. Configure'))
     await assertVisualizationRendered(canvasElement)
     await expect(canvas.findAllByText('2035')).resolves.not.toHaveLength(0)
+    await expectAdoption(canvasElement, { columnRemappingApplied: true, modernizationAccepted: true })
+    await user.click(canvas.getByRole('button', { name: 'Reload saved adoption config' }))
+    await assertVisualizationRendered(canvasElement)
+    await expectAdoption(canvasElement, { columnRemappingApplied: true, modernizationAccepted: true })
   }
 }
 
 export const RemapDashboardReplacementColumns: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   args: { config: {} },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -808,7 +940,9 @@ export const RemapDashboardReplacementColumns: Story = {
     await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
     await user.selectOptions(await canvas.findByLabelText('Replacement for Location'), 'Place')
     await user.selectOptions(await canvas.findByLabelText('Replacement for Rate'), 'Amount')
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
     await user.click(canvas.getByRole('button', { name: 'Apply & replace data' }))
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: true })
 
     await expect(canvas.findByText('Remapped State')).resolves.toBeTruthy()
     await expect(canvas.findByText('Remapped Dataset')).resolves.toBeTruthy()
@@ -821,6 +955,7 @@ export const RemapDashboardReplacementColumns: Story = {
 }
 
 export const RemapGeneratedColumnsInSingleModal: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
   args: { config: TRANSFORMED_COLUMN_CHART_CONFIG },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -842,7 +977,9 @@ export const RemapGeneratedColumnsInSingleModal: Story = {
     const generatedSelect = await canvas.findByLabelText('Replacement for Cases')
     expect(Array.from((generatedSelect as HTMLSelectElement).options).map(option => option.value)).toContain('Count')
     await user.selectOptions(generatedSelect, 'Count')
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
     await user.click(canvas.getByRole('button', { name: 'Apply & replace data' }))
+    await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: true })
 
     await user.click(canvas.getByText('3. Configure'))
     await assertVisualizationRendered(canvasElement)

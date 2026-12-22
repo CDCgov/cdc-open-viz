@@ -2,6 +2,7 @@ import EditorActions from './editor.actions'
 import { Visualization } from '@cdc/core/types/Visualization'
 import { devToolsWrapper } from '@cdc/core/helpers/withDevTools'
 import { cloneConfig } from '@cdc/core/helpers/cloneConfig'
+import { markFileToUrlConversion } from '@cdc/core/helpers/markFileToUrlConversion'
 import { addGeneratedTablesForDataset, removeGeneratedTablesForDataset } from './helpers/dashboardDatasetTables'
 
 export type EditorState = {
@@ -25,6 +26,7 @@ const reducer = (state: EditorState, action: EditorActions): EditorState => {
       const config = cloneConfig(state.config)
       const isBrandNewDataset = !Object.prototype.hasOwnProperty.call(config.datasets || {}, datasetKey)
       const existingDataDescription = config.datasets?.[datasetKey]?.dataDescription
+      const previousSource = config.datasets?.[datasetKey]
       const nextDatasets = cloneDatasets(config.datasets, currentDataset => ({ ...currentDataset, preview: false }))
       nextDatasets[datasetKey] = {
         ...dataset,
@@ -34,7 +36,7 @@ const reducer = (state: EditorState, action: EditorActions): EditorState => {
       if (isBrandNewDataset) {
         addGeneratedTablesForDataset(config, datasetKey, dataset)
       }
-      return { ...state, config }
+      return { ...state, config: markFileToUrlConversion(config, previousSource, dataset) }
     }
     case 'DELETE_DASHBOARD_DATASET': {
       const { datasetKey } = action.payload
