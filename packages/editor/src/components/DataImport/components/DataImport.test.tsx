@@ -57,7 +57,7 @@ const mockRemote = (
 }
 const startConversion = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Replace file with URL' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Replace File with URL' }))
   fireEvent.change(screen.getByLabelText('Load data from external URL'), {
     target: { value: 'https://example.gov/data.json' }
   })
