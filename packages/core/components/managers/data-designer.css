@@ -112,6 +112,18 @@
 .cove-data-designer__container .fw-normal {
   font-weight: normal;
 }
+
+.cove-data-designer__heading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cove-data-designer__heading-action {
+  margin-inline-start: auto;
+}
+
 .cove-data-designer__choices {
   display: grid;
   gap: 0.75rem;

@@ -4,21 +4,12 @@ import userEvent from '@testing-library/user-event'
 
 import DataPreviewPanel from './DataPreviewPanel'
 
-const enableDeveloperMode = () => window.history.replaceState({}, '', '/?isCoveDeveloper=true')
-
 const preview = <div>Existing preview table</div>
 
 describe('DataPreviewPanel', () => {
-  afterEach(() => window.history.replaceState({}, '', '/'))
-
-  it.each([
-    ['developer mode is off', false, true],
-    ['the flow is ineligible', true, false]
-  ])('keeps the existing preview unchanged when %s', (_label, developerMode, eligible) => {
-    if (developerMode) enableDeveloperMode()
-
+  it('keeps the existing preview unchanged when the flow is ineligible', () => {
     render(
-      <DataPreviewPanel data={[{ Year: '2023' }]} formattedData={[{ Year: '2023' }]} eligible={eligible}>
+      <DataPreviewPanel data={[{ Year: '2023' }]} formattedData={[{ Year: '2023' }]}>
         {preview}
       </DataPreviewPanel>
     )
@@ -28,7 +19,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('defaults to Data Preview and switches bidirectionally with accessible tabs', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
 
     render(
@@ -64,7 +54,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('shows original data and names the roles still needed for the formatted preview', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
 
     render(
@@ -88,7 +77,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('describes all source rows and previews the first five with keyboard-accessible tabs', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
     const data = [
       { Value: '01', Label: 'North', Flag: false },
@@ -143,7 +131,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('limits both tables to five records, reports totals, and adds no paging', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
     const data = Array.from({ length: 6 }, (_, index) => ({ id: `source-${index + 1}` }))
     const formattedData = Array.from({ length: 7 }, (_, index) => ({ id: `formatted-${index + 1}` }))
@@ -165,7 +152,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('updates only the formatted table and count while preserving the active tab and original sample', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
     const data = [{ Year: '2023', Measure: 'Cases', Value: 10 }]
     const view = render(
@@ -203,7 +189,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('safely serializes circular references and bigint values', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
     const circular: Record<string, any> = { count: BigInt(10) }
     circular.self = circular
@@ -221,7 +206,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('serializes repeated shared objects without labeling them circular', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
     const shared = { label: 'Shared value' }
 
@@ -241,7 +225,6 @@ describe('DataPreviewPanel', () => {
   })
 
   it('returns to Data Preview when the source dataset changes', async () => {
-    enableDeveloperMode()
     const user = userEvent.setup()
     const view = render(
       <DataPreviewPanel data={[{ id: 'first' }]} formattedData={[]} eligible>

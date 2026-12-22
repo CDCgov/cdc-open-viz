@@ -43,14 +43,6 @@ export default meta
 
 type Story = StoryObj<typeof CdcEditor>
 
-const enableDeveloperMode = () => {
-  const originalUrl = window.location.href
-  const developerUrl = new URL(originalUrl)
-  developerUrl.searchParams.set('isCoveDeveloper', 'true')
-  window.history.replaceState({}, '', developerUrl)
-  return () => window.history.replaceState({}, '', originalUrl)
-}
-
 const getTableStyles = (table: HTMLElement) => {
   const header = getComputedStyle(table.querySelector('thead th')!)
   const cell = getComputedStyle(table.querySelector('tbody td')!)
@@ -105,7 +97,6 @@ export const ReturnToImportWithUrlSource: Story = {
     }
   },
   beforeEach: () => {
-    const restoreDeveloperMode = enableDeveloperMode()
     const originalFetch = window.fetch
     window.fetch = (input, options) =>
       String(input).endsWith(comparisonDataUrl)
@@ -113,7 +104,6 @@ export const ReturnToImportWithUrlSource: Story = {
         : originalFetch(input, options)
     return () => {
       window.fetch = originalFetch
-      restoreDeveloperMode()
     }
   },
   play: async ({ canvasElement }) => {
@@ -131,9 +121,8 @@ export const ReturnToImportWithUrlSource: Story = {
   }
 }
 
-export const DeveloperComparison: Story = {
+export const DataComparison: Story = {
   args: { config },
-  beforeEach: enableDeveloperMode,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const user = userEvent.setup()

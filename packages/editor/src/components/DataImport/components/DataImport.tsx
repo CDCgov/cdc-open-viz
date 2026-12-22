@@ -492,12 +492,20 @@ const DataImport = () => {
   const {
     getRootProps: getReplacementRootProps,
     getInputProps: getReplacementInputProps,
-    isDragActive: isReplacementDragActive
+    open: openReplacementFile
   } = useDropzone({
     onDrop: ([uploadedFile]) => {
+      if (!uploadedFile) return
+      if (!editingDataset) {
+        loadData(uploadedFile, uploadedFile.name, undefined)
+        return
+      }
       setReplacementFile(uploadedFile)
+      setReplacingFileWithUrl(false)
       setErrors([])
-    }
+    },
+    noClick: true,
+    noKeyboard: true
   })
 
   const requiresDatasetName = config.type === 'dashboard'
@@ -526,7 +534,26 @@ const DataImport = () => {
     saveFileDatasetLabel()
   }
 
-  const renderFileDatasetLabelEditor = () => (
+  const renderDatasetActions = (fileName: string, datasetKey?: string) => (
+    <>
+      <h3 className='heading-3 mt-3'>Update Dataset</h3>
+      <p>Current file: {fileName}</p>
+      <div {...getReplacementRootProps({ className: 'd-flex flex-wrap gap-2 mb-3' })}>
+        <input
+          {...getReplacementInputProps({ 'aria-label': datasetKey ? 'Replace dataset file' : 'Replace data file' })}
+        />
+        <Button type='button' variant='secondary' onClick={openReplacementFile}>
+          Replace File
+        </Button>
+        <Button type='button' variant='secondary' onClick={startReplacingFileWithUrl}>
+          Replace File with URL
+        </Button>
+      </div>
+      {datasetKey && replacementFile && <p>Replacement file: {replacementFile.name}</p>}
+    </>
+  )
+
+  const renderDatasetEditor = () => (
     <>
       <label htmlFor='dataset-name' className='col-12 mt-2'>
         <span>Dataset Name</span>
@@ -540,60 +567,32 @@ const DataImport = () => {
           onChange={e => setNewDatasetName(e.target.value)}
         />
       </label>
-      <div className='heading-3 mt-3'>Update Dataset</div>
-      <p>Current file: {config.datasets[editingDataset].dataFileName}</p>
-      <div className='data-source-options'>
-        <div
-          className={
-            isReplacementDragActive
-              ? 'drag-active cdcdataviz-file-selector loaded-file'
-              : 'cdcdataviz-file-selector loaded-file'
-          }
-          {...getReplacementRootProps()}
-        >
-          <input {...getReplacementInputProps({ 'aria-label': 'Replace dataset file' })} />
-          {isReplacementDragActive ? (
-            <p>Drop file here</p>
-          ) : (
-            <p>
-              <FileUploadIcon /> <span>{replacementFile ? replacementFile.name : 'Replace file'}</span>
-            </p>
-          )}
-        </div>
-        <div className='link link-replace'>
-          <p>
-            <span
-              role='button'
-              tabIndex={0}
-              onClick={startReplacingFileWithUrl}
-              onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  startReplacingFileWithUrl()
-                }
-              }}
-            >
-              or replace with URL
-            </span>
+      {renderDatasetActions(config.datasets[editingDataset].dataFileName, editingDataset)}
+      {replacingFileWithUrl ? (
+        loadDataFromUrl(() => {
+          setErrors([])
+          setReplacingFileWithUrl(false)
+        }, false)
+      ) : (
+        <>
+          <p className='footnote'>
+            Supported file types: {Object.keys(supportedDataTypes).join(', ')}. Maximum file size {maxFileSize} MB.
           </p>
-        </div>
-      </div>
-      <p className='footnote'>
-        Supported file types: {Object.keys(supportedDataTypes).join(', ')}. Maximum file size {maxFileSize} MB.
-      </p>
-      <div className='d-flex justify-content-end gap-2 mt-2 mb-3'>
-        <Button variant='secondary' className='btn px-4' type='button' onClick={() => setEditingDataset(undefined)}>
-          Cancel
-        </Button>
-        <Button
-          className='btn btn-primary px-4'
-          type='button'
-          disabled={!datasetName.trim()}
-          onClick={saveFileDatasetChanges}
-        >
-          {replacementFile ? 'Save & Load' : 'Save'}
-        </Button>
-      </div>
+          <div className='d-flex justify-content-end gap-2 mt-2 mb-3'>
+            <Button variant='secondary' className='btn px-4' type='button' onClick={() => setEditingDataset(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              className='btn btn-primary px-4'
+              type='button'
+              disabled={!datasetName.trim()}
+              onClick={saveFileDatasetChanges}
+            >
+              {replacementFile ? 'Save & Load' : 'Save'}
+            </Button>
+          </div>
+        </>
+      )}
     </>
   )
 
@@ -611,10 +610,10 @@ const DataImport = () => {
         ))
       : errors.message)
 
-  const loadDataFromUrl = (onCancel?: () => void) => {
+  const loadDataFromUrl = (onCancel?: () => void, showDatasetName = requiresDatasetName) => {
     return (
       <>
-        {requiresDatasetName && (
+        {showDatasetName && (
           <label htmlFor='dataset-name' className='col-12 mt-2'>
             <span>Dataset Name</span>
             <input
@@ -684,8 +683,9 @@ const DataImport = () => {
   }
 
   const startReplacingFileWithUrl = () => {
-    setExternalURL('')
-    setKeepURL(true)
+    const source = editingDataset ? config.datasets[editingDataset] : config
+    setExternalURL(source.dataFileSourceType === 'url' ? source.dataUrl || source.dataFileName || '' : '')
+    setKeepURL(source.dataFileSourceType !== 'url' || !!source.dataUrl)
     setErrors([])
     setReplacementFile(undefined)
     setReplacingFileWithUrl(true)
@@ -978,7 +978,7 @@ const DataImport = () => {
   const toggleStandaloneEdit = () => {
     setExternalURL(standaloneSourceIsUrl ? config.dataUrl || config.dataFileName || '' : '')
     setKeepURL(!!config.dataUrl)
-    setReplacingFileWithUrl(false)
+    setReplacingFileWithUrl(!editingStandaloneSource && standaloneSourceIsUrl)
     setErrors([])
     setEditingStandaloneSource(!editingStandaloneSource)
   }
@@ -1010,6 +1010,7 @@ const DataImport = () => {
               if (dataset.dataFileSourceType === 'url') {
                 setExternalURL(dataset.dataUrl || dataset.dataFileName)
                 setKeepURL(!!dataset.dataUrl)
+                setReplacingFileWithUrl(true)
               }
             }
           },
@@ -1074,24 +1075,11 @@ const DataImport = () => {
 
         {hasStandaloneSource && editingStandaloneSource && (
           <section className='file-loaded-area'>
-            <h3 className='heading-3'>Update Dataset</h3>
-            <div
-              {...getRootProps2({
-                className: `cdcdataviz-file-selector loaded-file${isDragActive2 ? ' drag-active' : ''}`
-              })}
-            >
-              <input {...getInputProps2({ 'aria-label': 'Replace data file' })} />
-              <p>
-                <FileUploadIcon /> <span>{isDragActive2 ? 'Drop file here' : 'Replace file'}</span>
-              </p>
-            </div>
-            {standaloneSourceIsUrl || replacingFileWithUrl ? (
+            {renderDatasetActions(standaloneSourceName)}
+            {replacingFileWithUrl ? (
               loadDataFromUrl(toggleStandaloneEdit)
             ) : (
               <div className='d-flex flex-wrap gap-2 mt-2'>
-                <Button variant='secondary' onClick={startReplacingFileWithUrl}>
-                  Replace file with URL
-                </Button>
                 <Button variant='secondary' onClick={toggleStandaloneEdit}>
                   Cancel
                 </Button>
@@ -1214,6 +1202,28 @@ const DataImport = () => {
                 updateDescriptionProp={(key, value) => updateDescriptionProp(configureData.dataFileName, key, value)}
                 config={config}
                 setConfig={setConfig}
+                headerAction={
+                  hasStandaloneSource && (
+                    <Button
+                      type='button'
+                      variant='secondary'
+                      onClick={() => {
+                        dispatch({
+                          type: 'EDITOR_SAVE',
+                          payload: {
+                            ...config,
+                            dataDescription: undefined,
+                            formattedData: undefined,
+                            originalFormattedData: undefined
+                          }
+                        })
+                        setErrors([])
+                      }}
+                    >
+                      Reset configuration
+                    </Button>
+                  )
+                }
               />
             )}
           </>
@@ -1225,22 +1235,7 @@ const DataImport = () => {
               {editingDataset ? `Editing ${getDatasetDisplayLabel(editingDataset, config.datasets)}` : 'Add Dataset'}
             </div>
             {editingDataset ? (
-              config.datasets[editingDataset].dataFileSourceType === 'url' ? (
-                <TabPane title='Load from URL' icon={<LinkIcon className='inline-icon' />}>
-                  {loadDataFromUrl()}
-                </TabPane>
-              ) : replacingFileWithUrl ? (
-                <TabPane title='Load from URL' icon={<LinkIcon className='inline-icon' />}>
-                  {loadDataFromUrl(() => {
-                    setExternalURL('')
-                    setKeepURL(false)
-                    setErrors([])
-                    setReplacingFileWithUrl(false)
-                  })}
-                </TabPane>
-              ) : (
-                renderFileDatasetLabelEditor()
-              )
+              renderDatasetEditor()
             ) : (
               <Tabs startingTab={0}>
                 <TabPane title='Upload File' icon={<FileUploadIcon className='inline-icon' />}>

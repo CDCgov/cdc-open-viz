@@ -104,7 +104,7 @@ const loadConfigFromTextArea = async (canvasElement, config) => {
 const assertImportDataTabAccessible = async canvas => {
   const user = userEvent.setup()
   await user.click(canvas.getByText('2. Import Data'))
-  await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+  await expect(canvas.findByRole('heading', { name: 'Data Preview' })).resolves.toBeTruthy()
 }
 
 // Capture the production save event, including the stripped published config.
@@ -176,7 +176,7 @@ export const PreviewTableTests: Story = {
     const sampleData = await canvas.findByText('United States: County Sample Data')
     await user.click(sampleData)
 
-    await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+    await expect(canvas.findByRole('heading', { name: 'Data Preview' })).resolves.toBeTruthy()
   }
 }
 
@@ -189,7 +189,7 @@ export const NetworkSampleDataExample: Story = {
     await user.click(canvas.getByText('2. Import Data'))
     await user.click(await canvas.findByRole('button', { name: 'Network Chart Data' }))
 
-    await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+    await expect(canvas.findByRole('heading', { name: 'Data Preview' })).resolves.toBeTruthy()
     await expect(canvas.findByText('source')).resolves.toBeTruthy()
     await expect(canvas.findAllByText('Community Clinic')).resolves.not.toHaveLength(0)
     expect(canvas.queryByRole('button', { name: 'Chart Sample Data' })).not.toBeInTheDocument()
@@ -353,6 +353,9 @@ export const ReplaceDashboardFileDataset: Story = {
       await expect(sources.findByRole('cell', { name: originalFile })).resolves.toBeVisible()
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
+      expect(canvas.getByRole('button', { name: 'Replace File', exact: true })).toBeVisible()
+      expect(canvas.getByRole('button', { name: 'Replace File with URL' })).toBeVisible()
+      expect(canvas.queryByRole('button', { name: 'Reset configuration' })).not.toBeInTheDocument()
       const replacementFile = new File(['Location,Rate\nReplacement State,9876'], 'replacement.csv', {
         type: 'text/csv'
       })
@@ -381,7 +384,7 @@ export const ReplaceDashboardFileDataset: Story = {
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
       await expect(canvas.findByText('Current file: replacement.csv')).resolves.toBeTruthy()
-      await user.click(await canvas.findByRole('button', { name: 'or replace with URL' }))
+      await user.click(await canvas.findByRole('button', { name: 'Replace File with URL' }))
       await expect(canvas.findByLabelText(/Always load from URL/)).resolves.toBeChecked()
 
       const draftUrlInput = await canvas.findByLabelText('Load data from external URL')
@@ -393,7 +396,7 @@ export const ReplaceDashboardFileDataset: Story = {
       await expect(canvas.findByText('Current file: replacement.csv')).resolves.toBeTruthy()
       await expect(canvas.findByText('Replacement State')).resolves.toBeTruthy()
 
-      await user.click(await canvas.findByRole('button', { name: 'or replace with URL' }))
+      await user.click(await canvas.findByRole('button', { name: 'Replace File with URL' }))
       const urlInput = await canvas.findByLabelText('Load data from external URL')
       await user.type(urlInput, 'https://example.gov/api/fails.json')
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
@@ -430,7 +433,7 @@ export const DownloadSingleVizCSV: Story = {
 
     await loadConfigFromTextArea(canvasElement, ChartEditorConfig)
     await user.click(canvas.getByText('2. Import Data'))
-    await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+    await expect(canvas.findByRole('heading', { name: 'Data Preview' })).resolves.toBeTruthy()
     const sourceTable = within(await canvas.findByRole('table', { name: 'Data Source' }))
     expect(sourceTable.getAllByRole('columnheader').map(header => header.textContent)).toEqual([
       'File',
@@ -580,7 +583,7 @@ export const LoadFromApiUrlPreview: Story = {
       // After a successful dashboard dataset load the Data Sources table appears
       // and the preview panel should auto-populate (dataset is created with preview: true)
       await expect(canvas.findByText('Data Sources')).resolves.toBeTruthy()
-      await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+      await expect(canvas.findByRole('heading', { name: 'Data Preview' })).resolves.toBeTruthy()
       await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('state')).resolves.toBeTruthy()
       await expect(canvas.findByText('Alabama')).resolves.toBeTruthy()
@@ -590,7 +593,7 @@ export const LoadFromApiUrlPreview: Story = {
       await user.click(canvas.getByText('2. Import Data'))
 
       await expect(canvas.findByText('Data Sources')).resolves.toBeTruthy()
-      await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+      await expect(canvas.findByRole('heading', { name: 'Data Preview' })).resolves.toBeTruthy()
       await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('Alabama')).resolves.toBeTruthy()
 
@@ -643,7 +646,7 @@ export const LoadStandaloneFromApiUrl: Story = {
       await expect(loadButton).toBeEnabled()
       await user.click(loadButton)
 
-      await expect(canvas.findByText('Data Preview')).resolves.toBeTruthy()
+      await expect(canvas.findByRole('heading', { name: 'Data Preview' })).resolves.toBeTruthy()
       await expectAdoption(canvasElement, { fileToUrlConverted: undefined, columnRemappingApplied: undefined })
       await expect(canvas.findByText('Alpha')).resolves.toBeTruthy()
 
@@ -664,6 +667,30 @@ export const LoadStandaloneFromApiUrl: Story = {
     } finally {
       window.fetch = originalFetch
     }
+  }
+}
+
+export const ResetStandaloneDataConfiguration: Story = {
+  render: args => <AdoptionTrackingEditor {...args} />,
+  args: { config: TRANSFORMED_COLUMN_CHART_CONFIG },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    await user.click(canvas.getByText('2. Import Data'))
+    const heading = canvas.getByRole('heading', { name: 'Data Configuration' })
+    const reset = within(heading.parentElement!).getByRole('button', { name: 'Reset configuration' })
+    expect(reset.getBoundingClientRect().left).toBeGreaterThan(heading.getBoundingClientRect().right)
+    expect(canvas.queryByRole('heading', { name: 'Update Dataset' })).not.toBeInTheDocument()
+    await user.click(reset)
+    await waitFor(() => {
+      const saved = readAdoptionConfig(canvasElement)
+      expect(saved.dataDescription).toBeUndefined()
+      expect(saved.data).toEqual(TRANSFORMED_COLUMN_CHART_CONFIG.data)
+      expect(saved.dataFileName).toBe(TRANSFORMED_COLUMN_CHART_CONFIG.dataFileName)
+      expect(saved.series).toEqual(TRANSFORMED_COLUMN_CHART_CONFIG.series)
+    })
+    expect(reset).toBeVisible()
+    expect(canvas.queryByText('Data configured successfully')).not.toBeInTheDocument()
   }
 }
 
@@ -696,7 +723,7 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       await expect(canvas.findByText('prototype.csv')).resolves.toBeTruthy()
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
-      const replaceWithUrlButton = await canvas.findByRole('button', { name: 'Replace file with URL' })
+      const replaceWithUrlButton = await canvas.findByRole('button', { name: 'Replace File with URL' })
       await user.click(replaceWithUrlButton)
 
       expect(canvas.queryByLabelText('Enter Dataset Name')).not.toBeInTheDocument()
@@ -711,7 +738,7 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       await expect(canvas.findByText('prototype.csv')).resolves.toBeTruthy()
 
       await user.click(await canvas.findByRole('button', { name: 'Edit' }))
-      await user.click(await canvas.findByRole('button', { name: 'Replace file with URL' }))
+      await user.click(await canvas.findByRole('button', { name: 'Replace File with URL' }))
       const urlInput = await canvas.findByLabelText('Load data from external URL')
       await user.type(urlInput, 'https://example.gov/api/fails.json')
       await user.click(await canvas.findByRole('button', { name: 'Save & Load' }))
@@ -731,7 +758,7 @@ export const ReplaceStandaloneFileWithUrl: Story = {
       await expect(canvas.findByLabelText('Load data from external URL')).resolves.toHaveValue(
         'https://example.gov/api/chart.json'
       )
-      expect(canvas.queryByRole('button', { name: 'Replace file with URL' })).not.toBeInTheDocument()
+      expect(canvas.getByRole('button', { name: 'Replace File with URL' })).toBeVisible()
       await user.click(canvas.getByRole('button', { name: 'Reload saved adoption config' }))
       await user.click(await canvas.findByText('2. Import Data'))
       await expectAdoption(canvasElement, { fileToUrlConverted: true, columnRemappingApplied: undefined })
@@ -889,7 +916,7 @@ export const FileToUrlConversionWithRemapping: Story = {
     const user = userEvent.setup()
     await user.click(canvas.getByText('2. Import Data'))
     await user.click(await canvas.findByRole('button', { name: 'Edit' }))
-    await user.click(await canvas.findByRole('button', { name: 'Replace file with URL' }))
+    await user.click(await canvas.findByRole('button', { name: 'Replace File with URL' }))
     await user.type(await canvas.findByLabelText('Load data from external URL'), LIVE_URL)
     await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
     await expect(canvas.findByRole('heading', { name: 'Remap Changed Columns' })).resolves.toBeTruthy()
@@ -927,7 +954,7 @@ export const BlockedRemappingDoesNotRecordAdoption: Story = {
     const user = userEvent.setup()
     await user.click(canvas.getByText('2. Import Data'))
     await user.click(await canvas.findByRole('button', { name: 'Edit' }))
-    await user.click(await canvas.findByRole('button', { name: 'Replace file with URL' }))
+    await user.click(await canvas.findByRole('button', { name: 'Replace File with URL' }))
     await user.type(await canvas.findByLabelText('Load data from external URL'), LIVE_URL)
     await user.click(canvas.getByRole('button', { name: 'Save & Load' }))
     await expect(canvas.findByText(/appears both as a column name and as a value/)).resolves.toBeTruthy()

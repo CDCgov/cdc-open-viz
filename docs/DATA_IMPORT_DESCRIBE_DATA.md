@@ -8,7 +8,7 @@ For example, choosing **Horizontal** means that dates, categories, or geographie
 
 ## Where Describe Data fits in the import flow
 
-For a standalone visualization, the **Data Source** table provides **Preview**, **Download**, **Edit**, and **Remove** for the current source. Open **Edit** to replace the file or change the URL. **Remove** opens the existing reset confirmation for the source and its visualization settings.
+For a standalone visualization, the **Data Source** table provides **Preview**, **Download**, **Edit**, and **Remove** for the current source. In **Edit**, **Replace File** and **Replace File with URL** change the source. **Reset configuration**, next to **Data Configuration**, clears the data layout and column assignments while keeping the imported source. **Remove** opens the existing reset confirmation for the source and its visualization settings.
 
 When a CSV or JSON file is loaded, COVE can hold two versions of the data:
 
@@ -46,9 +46,9 @@ effective data =
 
 The important contract is therefore the transformed **shape**, not the continued presence of the `formattedData` property. The raw `data` and the shaping instructions in `dataDescription` remain the reproducible source for that shape.
 
-### Developer data preview tools
+### Data preview tools
 
-When the editor URL enables COVE developer mode with `isCoveDeveloper=true`, the right-hand data pane provides three tabs:
+The right-hand data pane provides three tabs for standalone visualizations with imported rows and the standard Describe Data flow.
 
 - **Data Preview** remains the default and shows the existing preview table.
 - **Data Comparison** shows a table of original data with a table of formatted data below it.
@@ -58,7 +58,7 @@ The **Describe Data selections** section in Data Description updates as you choo
 
 Each comparison table shows up to the first five records and reports the total number available. For series in separate rows, the formatted section lists the roles still needed for the preview. You can continue to Configure with the original columns while those roles are unassigned.
 
-These tabs appear for standalone visualizations with imported rows and the standard Describe Data flow. The selected tab is local UI state and does not affect the transformation.
+The selected tab is local UI state.
 
 The dashboard row and widget data configuration dialogs also have **Original Data** and **Formatted Data** tabs. Use them to compare the selected dataset with the result of the current configuration. Each table shows up to five rows and the total record count.
 
@@ -479,7 +479,7 @@ This means the decision is value-based, not based on the property name or a sche
 - Different rows can classify the same property differently when their values have different formats.
 - The generated names `key` and `value` are fixed and may collide with source properties that already use those names.
 
-These behaviors are important when evaluating improvements to the Horizontal workflow. The developer Data Comparison tab can expose the inferred result, while explicit category/value selection could further reduce ambiguity.
+Use the Data Comparison tab to inspect how COVE classified the imported columns.
 
 ## When the transformation is considered complete
 
@@ -523,7 +523,7 @@ The standard Describe Data questions are not shown in the current dashboard impo
 The current behavior suggests several areas to consider in future design work:
 
 1. **“Horizontal” and “Vertical” can sound like chart orientation.** Copy such as “categories are in columns” and “categories are in a header row” may describe the data shape more directly.
-2. **Explaining the separate-rows pivot requires examples.** The developer Data Comparison tab shows that series-name values become columns, but the standard user workflow still relies on explanatory copy and examples.
+2. **Explaining the separate-rows pivot requires examples.** The Data Comparison tab shows how series-name values become columns in the formatted data.
 3. **Horizontal inference is invisible.** Users cannot explicitly identify the category and value properties, and irregular numeric data can change the inferred result.
 4. **The numeric-value control behaves like a multi-select but looks like a dropdown.** Making the multi-select behavior and selection order visible would clarify the generated naming scheme.
 5. **Remaining properties silently become dimensions/filter candidates.** A summary such as “Preserved for filtering: Region” could make the result more predictable.

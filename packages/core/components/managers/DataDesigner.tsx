@@ -19,6 +19,7 @@ type DataDesignerProps = {
   visualizationKey: string
   config?: any // can be one of many different types of chart configs that aren't fully established yet
   setConfig?: (newConfig: any) => void
+  headerAction?: ReactNode
 }
 
 type DataChoiceProps = {
@@ -51,7 +52,7 @@ const DataChoice = ({ title, description, example, selected, onClick }: DataChoi
 }
 
 const DataDesigner = (props: DataDesignerProps) => {
-  const { configureData, updateDescriptionProp, config, setConfig } = props
+  const { configureData, updateDescriptionProp, config, setConfig, headerAction } = props
   const seriesQuestionId = useId()
   const firstDataRow = configureData?.data?.[0] || {}
   const description = configureData?.dataDescription
@@ -77,7 +78,10 @@ const DataDesigner = (props: DataDesignerProps) => {
   return (
     <div className='cove-data-designer__container'>
       <div className='mb-2'>
-        <h3 className='cove-heading--3 mb-1'>Data Configuration</h3>
+        <div className='cove-data-designer__heading'>
+          <h3 className='cove-heading--3 mb-1'>Data Configuration</h3>
+          {headerAction && <div className='cove-data-designer__heading-action'>{headerAction}</div>}
+        </div>
         {hasDataOrientation && (
           <>
             <p className='mb-1'>How are the values arranged in your file?</p>

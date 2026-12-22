@@ -2,7 +2,6 @@ import { KeyboardEvent, ReactNode, useEffect, useId, useRef, useState } from 're
 
 import DataComparisonSample from '@cdc/core/components/managers/DataComparisonSample'
 import { getMissingColumnRoles } from '@cdc/core/helpers/getColumnRoleConfigurationIssue'
-import { isCoveDeveloperMode } from '@cdc/core/helpers/queryStringUtils'
 import type { DataDescription } from '@cdc/core/types/DataDescription'
 
 import DataDescriptionPanel from './DataDescriptionPanel'
@@ -38,8 +37,7 @@ const DataPreviewPanel = ({
   const id = useId()
   const tabRefs = useRef<Partial<Record<PreviewTab, HTMLButtonElement | null>>>({})
 
-  const showTabs =
-    typeof window !== 'undefined' && eligible && isCoveDeveloperMode() && Array.isArray(data) && data.length > 0
+  const showTabs = eligible && Array.isArray(data) && data.length > 0
 
   useEffect(() => {
     setActiveTab('preview')
