@@ -259,6 +259,7 @@ export type AllChartsConfig = {
     tileOrderType?: 'asc' | 'desc' | 'custom'
     tileOrder?: string[]
     tileTitles?: { [key: string]: string }
+    titleTemplate?: string
     independentYAxis?: boolean
     colorMode?: 'same' | 'different'
     synchronizedTooltips?: boolean

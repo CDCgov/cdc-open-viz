@@ -120,6 +120,8 @@ Before working on a specific area, read the relevant context document from the `
 
 Read `docs/MIGRATION_SYSTEM.md` before editing any shared migration in `packages/core/helpers/ver` or the migration list in `packages/core/helpers/coveUpdateWorker.ts`.
 
+For [migration tests](./docs/MIGRATION_SYSTEM.md#testing-guidance), avoid both direct assertions on the worker's version stamp and whole-config comparisons between its output and a saved config or single migration result. Assert the relevant fields and test individual migrations in isolation.
+
 ### Creating New Context Documents
 
 When you complete work on a substantial feature or complex system, **prompt the user** to consider creating a new context document if:

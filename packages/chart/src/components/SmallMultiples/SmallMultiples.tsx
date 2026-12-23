@@ -35,8 +35,6 @@ type ChartRefWithTooltipMethods = {
 
 type TileHeaderRows = Array<Array<HTMLDivElement>>
 
-type TileHeaderEntries = Array<[string, HTMLDivElement]>
-
 const SmallMultiples: React.FC<SmallMultiplesProps> = ({
   config,
   data,
@@ -194,46 +192,50 @@ const SmallMultiples: React.FC<SmallMultiplesProps> = ({
     [config.smallMultiples?.synchronizedTooltips]
   )
 
-  // Align tile header heights per row
+  // Measure actual content rather than text length: markup can add lines or change font size.
   useLayoutEffect(() => {
-    const headerEntries = Object.entries(headerRefs.current).filter(([_, ref]) => ref) as TileHeaderEntries
-    if (headerEntries.length === 0) return
-
-    // Group headers by row based on their index in tileItems
     const headersByRow: TileHeaderRows = []
-
     tileItems.forEach((item, index) => {
-      const rowIndex = Math.floor(index / tilesPerRow)
       const header = headerRefs.current[String(item.key)]
-
+      if (!header) return
+      const rowIndex = Math.floor(index / tilesPerRow)
       headersByRow[rowIndex] ||= []
       headersByRow[rowIndex].push(header)
     })
 
-    // For each row, find the header with longest text and align others to it
-    headersByRow.forEach(rowHeaders => {
-      let longestHeader: HTMLDivElement | null = null
-      let maxTextLength = 0
+    const headers = headersByRow.flat()
+    if (!headers.length) return
 
-      rowHeaders.forEach(header => {
-        const textLength = header.textContent?.length || 0
-        if (textLength > maxTextLength) {
-          maxTextLength = textLength
-          longestHeader = header
-        }
+    const alignHeaders = () => {
+      headers.forEach(header => {
+        header.style.minHeight = '0'
       })
-
-      if (!longestHeader) return
-
-      // Get the height of the longest header in this row
-      const targetHeight = longestHeader.offsetHeight
-
-      // Apply that height to all other headers in this row
-      rowHeaders.forEach(header => {
-        header.style.minHeight = header !== longestHeader ? `${targetHeight}px` : 'auto'
+      const heights = headersByRow.map(row => Math.max(...row.map(header => header.getBoundingClientRect().height)))
+      headersByRow.forEach((row, index) => {
+        row.forEach(header => {
+          header.style.minHeight = `${heights[index]}px`
+        })
+      })
+    }
+    alignHeaders()
+    if (typeof ResizeObserver === 'undefined') return
+    // Wait for the next frame before writing layout from a resize notification.
+    let frame: number | undefined
+    const observer = new ResizeObserver(() => {
+      if (frame !== undefined) return
+      frame = requestAnimationFrame(() => {
+        frame = undefined
+        alignHeaders()
       })
     })
-  }, [tileItems, tilesPerRow])
+    headers.forEach(header => {
+      Array.from(header.children).forEach(child => observer.observe(child))
+    })
+    return () => {
+      observer.disconnect()
+      if (frame !== undefined) cancelAnimationFrame(frame)
+    }
+  }, [tileItems, tilesPerRow, config])
 
   // Calculate container height from measured tile heights
   useLayoutEffect(() => {
