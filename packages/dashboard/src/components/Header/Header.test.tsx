@@ -257,7 +257,7 @@ describe('Header', () => {
       } as any)
     )
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'X' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Delete dashboard First' }))
 
     expect(getOpenedOverlayText()).toContain('Are you sure you want to delete this multidashboard tab?')
     expect(getOpenedOverlayText()).toContain('DELETE')
@@ -278,7 +278,7 @@ describe('Header', () => {
       } as any)
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'X' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete dashboard Only' }))
 
     expect(getOpenedOverlayText()).toContain(
       'Are you sure you want to convert this multidashboard back into a normal dashboard?'
