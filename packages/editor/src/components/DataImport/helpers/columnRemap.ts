@@ -774,6 +774,8 @@ export const buildReplacementConfig = (pending: PendingDataReplacement, keepURL:
   } else {
     nextConfig.data = pending.newData
     nextConfig.dataMetadata = pending.dataMetadata
+    nextConfig.dataFileSize = pending.fileSize
+    nextConfig.dataFileFormat = pending.mimeType === 'text/csv' ? 'CSV' : 'JSON'
     nextConfig.dataFileName = pending.fileSource
     nextConfig.dataFileSourceType = pending.fileSourceType
     nextConfig.formattedData = transform.developerStandardize(pending.newData, nextConfig.dataDescription)

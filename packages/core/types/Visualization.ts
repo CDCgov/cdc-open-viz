@@ -22,6 +22,8 @@ type DeprecatedVisualizationType = {
   columns: Record<string, Partial<Column>>
   confidenceKeys: ConfidenceInterval
   dataFileName?: string
+  dataFileFormat?: string
+  dataFileSize?: number
   dataFileSourceType?: string
   dataFormat: any
   datasets?: Record<string, any>

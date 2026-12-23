@@ -2,6 +2,9 @@ import React, { useEffect, useCallback, useReducer, useMemo, useRef, useLayoutEf
 import ResizeObserver from 'resize-observer-polyfill'
 
 import getViewport from '@cdc/core/helpers/getViewport'
+import getColumnRoleConfigurationIssue, {
+  hasIncompleteColumnRoles
+} from '@cdc/core/helpers/getColumnRoleConfigurationIssue'
 
 import { GlobalContextProvider } from '@cdc/core/components/GlobalContext'
 import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorContext'
@@ -77,11 +80,24 @@ const CdcEditor: React.FC<WCMSProps> = ({
     modernizationActiveRef.current = modernization.isActive
   }, [modernization.isActive])
 
-  const setTempConfigAndUpdate = useCallback(config => {
-    if (modernizationActiveRef.current) return
-    updateVizConfig(cloneConfig(config))
-    dispatch({ type: 'EDITOR_TEMP_SAVE', payload: config })
-  }, [])
+  const setTempConfigAndUpdate = useCallback(
+    config => {
+      if (modernizationActiveRef.current) return
+
+      const sourceConfig = state.config
+      // Configure can supply transformed rows in data. Preserve the imported source for saves and tab changes.
+      const configToSave =
+        sourceConfig.type !== 'dashboard' &&
+        !sourceConfig.vegaConfig &&
+        !sourceConfig.vegaType &&
+        (sourceConfig.dataDescription || Array.isArray(sourceConfig.formattedData))
+          ? { ...config, data: sourceConfig.data }
+          : config
+      updateVizConfig(cloneConfig(configToSave))
+      dispatch({ type: 'EDITOR_TEMP_SAVE', payload: configToSave })
+    },
+    [state.config]
+  )
 
   const resizeObserver = new ResizeObserver(entries => {
     const container = entries[0]
@@ -109,18 +125,20 @@ const CdcEditor: React.FC<WCMSProps> = ({
   }, [state.config])
 
   const configureDisabled = useMemo(() => {
-    let disabled = true
+    if (effectiveConfig.type === 'dashboard') return !Object.keys(effectiveConfig.datasets || {}).length
+    if (hasIncompleteColumnRoles(effectiveConfig.dataDescription)) return !effectiveConfig.data?.length
 
-    if (effectiveConfig.type !== 'dashboard') {
-      if (effectiveConfig.formattedData) {
-        disabled = false
-      }
-    } else {
-      if (effectiveConfig.datasets && Object.keys(effectiveConfig.datasets).length > 0) {
-        disabled = false
-      }
-    }
-  }, [effectiveConfig.type, effectiveConfig.datasets, effectiveConfig.formattedData])
+    return (
+      !effectiveConfig.formattedData ||
+      Boolean(getColumnRoleConfigurationIssue(effectiveConfig.dataDescription, effectiveConfig.formattedData))
+    )
+  }, [
+    effectiveConfig.type,
+    effectiveConfig.datasets,
+    effectiveConfig.data?.length,
+    effectiveConfig.formattedData,
+    effectiveConfig.dataDescription
+  ])
 
   const contextValue = useMemo(
     () => ({

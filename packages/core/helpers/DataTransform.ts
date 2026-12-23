@@ -1,4 +1,5 @@
 import mapValues from 'lodash/mapValues'
+import { hasIncompleteColumnRoles } from './getColumnRoleConfigurationIssue'
 
 type DataArray = Record<string, any>[]
 
@@ -49,6 +50,12 @@ export class DataTransform {
     return data
   }
 
+  standardizeForVisualization(data, description) {
+    if (hasIncompleteColumnRoles(description)) return data
+
+    return this.developerStandardize(data, description)
+  }
+
   //Performs standardizations based on developer provided description of the data
   developerStandardize(data, description) {
     if (!data) {
@@ -56,7 +63,7 @@ export class DataTransform {
     }
 
     //Validate the description object
-    if (!description) {
+    if (!description || hasIncompleteColumnRoles(description)) {
       return undefined
     }
 

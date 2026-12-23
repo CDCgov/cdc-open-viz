@@ -63,12 +63,14 @@ Examples: `4.26.4`, `4.26.4-1`
 | `series` | `boolean` | Yes | Declares whether the source data contains multiple series. | Must be defined before standardization can run. |
 | `horizontal` | `boolean` | Yes | Declares whether the source data is arranged horizontally instead of in tall row form. | Must be defined before standardization can run. |
 | `singleRow` | `boolean` | No | For non-horizontal series data, indicates whether the source is stored in a single row rather than multiple rows. | Required when `series` is `true` and `horizontal` is `false`. |
-| `seriesKey` | `string` | No | Column/key name that identifies the series dimension after standardization. | Required for horizontal series data and for vertical multi-row series data. |
-| `xKey` | `string` | No | Column/key name that should become the primary category or x-axis field after standardization. | Required for vertical multi-row series data. |
+| `seriesKey` | `string` | No | Column/key name that identifies the series dimension after standardization. | Required to pivot horizontal series data or vertical series in separate rows. |
+| `xKey` | `string` | No | Column/key name that should become the primary category or x-axis field after standardization. | Required to pivot vertical series in separate rows. |
 | `valueKeysTallSupport` | `string[]` | No | Additional keys to preserve as value-like columns when transforming tall data. | Preferred over legacy `valueKey`/`valueKeys` patterns when a tall source needs multiple numeric columns preserved. |
 | `valueKey` | `string` | No | Legacy single value column used by older standardization configs. | Still read for compatibility; prefer `valueKeysTallSupport` for new tall-data configs. |
 | `valueKeys` | `string[]` | No | Legacy list of value columns used by older standardization configs. | Still read for compatibility; prefer `valueKeysTallSupport` for new tall-data configs. |
 | `ignoredKeys` | `string[]` | No | Source keys that should be dropped during developer standardization. | Optional filter list used during data shaping. |
+
+When vertical series in separate rows have incomplete pivot assignments, standalone visualizations can use the original source columns.
 
 ### `ConfigureData`
 
@@ -431,7 +433,7 @@ These fields commonly show up in exported or runtime-hydrated configs, but packa
 - `runtime.*`, `showEditorPanel`, `newViz`, `uid`, and `generatedBy` on `Visualization`
 - `tracking.modernizationAccepted` and `tracking.modernizationDiscarded`, optional editor metadata recording whether each modernization outcome has ever occurred
 - `tracking.fileToUrlConverted`, `tracking.columnRemappingApplied`, and `tracking.dashboardComponentPasted`, optional editor adoption history described below
-- `formattedData`, `runtimeDataUrl`, `dataFileSourceType`, `dataFileFormat`, `dataFileName`, `dataFileSize`, and `preview` on dataset-driven configs
+- `formattedData`, `runtimeDataUrl`, `dataFileSourceType`, `dataFileFormat`, `dataFileName`, `dataFileSize`, and `preview` on dataset-driven configs. The editor also records file size and format for standalone imports when available.
 - `values`, `active`, `queuedActive`, `id`, and `parents` on `FilterBase`/`VizFilter`
 - `active` on `SubGrouping`, plus runtime-generated `valuesLookup` outside configs that intentionally persist nested-dropdown options
 - `savedDimensions` on `Annotation`, which is editor/runtime geometry metadata

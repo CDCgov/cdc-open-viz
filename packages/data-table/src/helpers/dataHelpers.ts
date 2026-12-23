@@ -5,7 +5,7 @@ export const processData = (resData, dataDescription) => {
 
   const transform = new DataTransform()
   const standardizedData = transform.autoStandardize(resData)
-  const devStandardizedData = transform.developerStandardize(standardizedData, dataDescription)
+  const devStandardizedData = transform.standardizeForVisualization(standardizedData, dataDescription)
 
   return devStandardizedData
 }

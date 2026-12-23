@@ -59,7 +59,7 @@ const importFlow = ({ canvasElement, step }: PlayContext) => {
     })
   }
 
-  const describeLayout = async (orientation: 'Vertical' | 'Horizontal', answer: 'Yes' | 'No') => {
+  const describeLayout = async (orientation: 'Vertical' | 'Horizontal', answer: 'One Series' | 'Multiple Series') => {
     expect(canvas.queryByRole('button', configureName)).not.toBeInTheDocument()
     const layout = canvas.getByRole('button', { name: new RegExp(`^${orientation}`) })
     await interact(`Choose ${orientation.toLowerCase()} data`, layout, async () => {
@@ -67,12 +67,14 @@ const importFlow = ({ canvasElement, step }: PlayContext) => {
       expect(layout).toHaveClass('active')
     })
     const series = canvas.getByRole('button', { name: answer })
-    await interact(answer === 'Yes' ? 'Describe multiple series' : 'Describe a single series', series, async () => {
+    await interact(`Choose ${answer.toLowerCase()}`, series, async () => {
       await user.click(series)
-      await user.unhover(series)
-      const other = canvas.getByRole('button', { name: answer === 'Yes' ? 'No' : 'Yes' })
-      expect(series.style.backgroundColor).toBe('rgb(1, 93, 170)')
-      expect(other.style.backgroundColor).toBe('rgb(0, 52, 93)')
+      const other = canvas.getByRole('button', {
+        name: answer === 'Multiple Series' ? 'One Series' : 'Multiple Series'
+      })
+      expect(series).toHaveAttribute('aria-pressed', 'true')
+      expect(getComputedStyle(series).borderTopWidth).toBe('5px')
+      expect(other).toHaveAttribute('aria-pressed', 'false')
     })
   }
 
@@ -147,54 +149,95 @@ export const UploadMultiSeriesCsv: Story = {
     const columns = ['Date', 'Observed', 'Goal']
     const csv = [columns, ...lineRows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, lineRows)
-    await flow.describeLayout('Vertical', 'Yes')
+    await flow.describeLayout('Vertical', 'Multiple Series')
 
-    const singleRow = flow.canvas.getByRole('button', { name: /^Single Row/ })
+    const singleRow = flow.canvas.getByRole('button', { name: 'Series are in separate columns' })
     await flow.interact('Use one row per date', singleRow, async () => {
       await flow.user.click(singleRow)
       expect(singleRow).toHaveClass('active')
-      expect(flow.canvas.getByRole('button', { name: /^Multiple Rows/ })).not.toHaveClass('active')
+      expect(flow.canvas.getByRole('button', { name: 'Series are in separate rows' })).not.toHaveClass('active')
     })
     await flow.configure()
     await completeLineMapping(context, flow, 'Date')
   }
 }
 
-const designerSelect = (canvas: ReturnType<typeof within>, question: RegExp) =>
-  within(canvas.getByText(question).parentElement!).getByRole('combobox')
-
 export const UploadMultiRowCsv: Story = {
   args: { config: {} },
   play: async context => {
-    const columns = ['Date', 'Measure', 'Value']
+    const columns = ['Date', 'Measure', 'Value', 'Index']
     const rows = lineRows.flatMap(([date, observed, goal]) => [
-      [date, 'Observed', observed],
-      [date, 'Goal', goal]
+      [date, 'Observed', observed, '1'],
+      [date, 'Goal', goal, '2']
     ])
     const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, rows)
-    await flow.describeLayout('Vertical', 'Yes')
+    await flow.describeLayout('Vertical', 'Multiple Series')
 
-    const multipleRows = flow.canvas.getByRole('button', { name: /^Multiple Rows/ })
+    const multipleRows = flow.canvas.getByRole('button', { name: 'Series are in separate rows' })
     await flow.interact('Use multiple rows per date', multipleRows, async () => {
       await flow.user.click(multipleRows)
       expect(multipleRows).toHaveClass('active')
     })
     await flow.select(
       'Identify Measure as the series field',
-      designerSelect(flow.canvas, /represents which series/),
-      'Measure'
+      flow.canvas.getByRole('combobox', { name: 'Use Measure for' }),
+      'seriesKey'
     )
     await flow.select(
+      'Ignore the Index column',
+      flow.canvas.getByRole('combobox', { name: 'Use Index for' }),
+      'ignoredKeys'
+    )
+    expect(flow.canvas.getByText('3. Configure')).not.toHaveClass('disabled')
+    expect(flow.canvas.getByRole('status')).toHaveTextContent('original columns')
+    await flow.configure()
+    await assertRequiredFieldNavigation(context, 'Data Series', 'Add Data Series', 'data-series')
+    const series = flow.canvas.getByRole('combobox', { name: /^Add Data Series/ }) as HTMLSelectElement
+    await waitForOptionsToPopulate(series)
+    expect(within(series).getByRole('option', { name: 'Value' })).toBeInTheDocument()
+    expect(within(series).queryByRole('option', { name: 'Index' })).not.toBeInTheDocument()
+    expect(within(series).queryByRole('option', { name: 'Observed' })).not.toBeInTheDocument()
+    await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')
+    const axis = flow.canvas.getByRole('combobox', { name: /^Data Key/ }) as HTMLSelectElement
+    await waitForOptionsToPopulate(axis)
+    expect(within(axis).getByRole('option', { name: 'Date' })).toBeInTheDocument()
+    expect(within(axis).queryByRole('option', { name: 'Index' })).not.toBeInTheDocument()
+
+    await flow.user.click(flow.canvas.getByText('2. Import Data'))
+    expect(flow.canvas.getByText('2. Import Data')).toHaveClass('active')
+    expect(
+      within(flow.canvas.getByRole('combobox', { name: 'Use Measure for' })).getByRole('option', {
+        name: 'Remove Series'
+      })
+    ).toBeInTheDocument()
+
+    await flow.select(
       'Identify Date as the category field',
-      designerSelect(flow.canvas, /values for the category\/date axis/),
-      'Date'
+      flow.canvas.getByRole('combobox', { name: 'Use Date for' }),
+      'xKey'
     )
     await flow.select(
       'Identify Value as the numeric field',
-      designerSelect(flow.canvas, /represent the numeric value/),
-      'Value'
+      flow.canvas.getByRole('combobox', { name: 'Use Value for' }),
+      'valueKeysTallSupport'
     )
+    expect(flow.canvas.getByRole('button', configureName)).toBeEnabled()
+    await flow.select(
+      'Clear the category assignment',
+      flow.canvas.getByRole('combobox', { name: 'Use Date for' }),
+      'xKey'
+    )
+    expect(flow.canvas.getByRole('button', configureName)).toBeEnabled()
+    expect(flow.canvas.getByText('3. Configure')).not.toHaveClass('disabled')
+    expect(flow.canvas.getByRole('status')).toHaveTextContent('original columns')
+    expect(flow.canvas.queryByText('Data configured successfully')).not.toBeInTheDocument()
+    await flow.select(
+      'Restore the category assignment',
+      flow.canvas.getByRole('combobox', { name: 'Use Date for' }),
+      'xKey'
+    )
+
     await flow.configure()
     await completeLineMapping(context, flow, 'Date')
   }
@@ -210,12 +253,16 @@ export const UploadHorizontalCsv: Story = {
     ]
     const csv = [columns, ...rows].map(row => row.join(',')).join('\n')
     const flow = await importLineCsv(context, csv, columns, rows)
-    await flow.describeLayout('Horizontal', 'Yes')
-    await flow.select(
-      'Identify Measure as the series field',
-      designerSelect(flow.canvas, /represents which series/),
-      'Measure'
-    )
+    await flow.describeLayout('Horizontal', 'Multiple Series')
+    const seriesTable = within(flow.canvas.getByRole('table', { name: /represents which series/ }))
+    const measureRole = seriesTable.getByRole('combobox', { name: 'Use Measure for' })
+    expect(
+      within(measureRole)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['Choose an option', 'Series'])
+    await flow.select('Identify Measure as the series field', measureRole, 'seriesKey')
+    expect(measureRole).toHaveDisplayValue('Series')
     await flow.configure()
     await completeLineMapping(context, flow, 'key')
   }
@@ -237,7 +284,7 @@ export const ConfigureSankeyWithoutDataDesigner: Story = {
     await step('Upload and preview the Sankey CSV', async () => {
       const table = await uploadRegressionCsv(canvasElement, flow.user, csv, 'sankey.csv')
       assertPreview(table as HTMLElement, columns, rows)
-      expect(flow.canvas.queryByText('Data Orientation')).not.toBeInTheDocument()
+      expect(flow.canvas.queryByText('How are the values arranged in your file?')).not.toBeInTheDocument()
     })
 
     await flow.configure()
@@ -276,8 +323,8 @@ export const UseSingleSeriesMapSample: Story = {
       ])
     })
 
-    await flow.describeLayout('Vertical', 'No')
-    expect(canvas.queryByRole('button', { name: /^Single Row/ })).not.toBeInTheDocument()
+    await flow.describeLayout('Vertical', 'One Series')
+    expect(canvas.queryByRole('button', { name: 'Series are in separate columns' })).not.toBeInTheDocument()
     await flow.configure()
 
     await waitForPresence('.map-required-fields-alerts', canvasElement)

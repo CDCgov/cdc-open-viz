@@ -721,7 +721,7 @@ const CdcChart: React.FC<CdcChartProps> = ({
 
         if (newData && newConfig.dataDescription) {
           newData = transform.autoStandardize(newData)
-          newData = transform.developerStandardize(newData, newConfig.dataDescription)
+          newData = transform.standardizeForVisualization(newData, newConfig.dataDescription)
         }
 
         if (newData) {
@@ -738,7 +738,7 @@ const CdcChart: React.FC<CdcChartProps> = ({
 
         if (dataToProcess) {
           newConfig.data = transform.autoStandardize(dataToProcess)
-          newConfig.data = transform.developerStandardize(newConfig.data, newConfig.dataDescription)
+          newConfig.data = transform.standardizeForVisualization(newConfig.data, newConfig.dataDescription)
         }
       }
     } catch (err) {

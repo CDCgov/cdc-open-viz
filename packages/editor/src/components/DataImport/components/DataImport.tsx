@@ -1,15 +1,19 @@
-import React, { useState, useContext, useEffect, useRef } from 'react'
+import React, { useState, useContext, useEffect, useId, useRef } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { csvFormat } from 'd3'
 
 import { DataTransform } from '@cdc/core/helpers/DataTransform'
+import getColumnRoleConfigurationIssue, {
+  hasIncompleteColumnRoles
+} from '@cdc/core/helpers/getColumnRoleConfigurationIssue'
 
 import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorContext'
 
 import TabPane from '../../TabPane'
 import Tabs from '../../Tabs'
-import PreviewDataTable from '../../PreviewDataTable'
+import PreviewDataTable, { type RemotePreview } from '../../PreviewDataTable'
 import DataPreviewPanel from './DataPreviewPanel'
+import DataSourceTable, { type DataSourceRow } from './DataSourceTable'
 import ColumnRemapModal from './ColumnRemapModal'
 import LinkIcon from '../../../assets/icons/link.svg'
 import SampleDataContext from './samples/SampleDataContext'
@@ -28,10 +32,10 @@ import { type Visualization } from '@cdc/core/types/Visualization'
 import { type DataSet } from '@cdc/core/types/DataSet'
 
 import './data-import.css'
+import '@cdc/core/components/DataTable/data-table.css'
 import '@cdc/core/components/managers/data-designer.css'
 
 import { errorMessages, maxFileSize } from '../../../helpers/errorMessages'
-import { displaySize } from '../helpers/displaySize'
 import { supportedDataTypes } from '../helpers/supportedDataTypes'
 import { getFileExtension } from '../helpers/getFileExtension'
 import { parseTextByMimeType } from '../helpers/parseTextByMimeType'
@@ -54,8 +58,14 @@ import {
 
 const DataImport = () => {
   const { config, errors, tempConfig, sharepath } = useContext(ConfigContext)
+  const configurationStatusId = useId()
   const dispatch = useContext(EditorDispatchContext)
   const transform = new DataTransform()
+  const showDataDesigner = !['Box Plot', 'Scatter Plot', 'Sankey', 'Network', 'Dendrogram'].includes(
+    config.visualizationType
+  )
+  const usesStandaloneDataDesigner =
+    config.type !== 'dashboard' && !config.vegaType && showDataDesigner && config.visualizationType !== 'Forest Plot'
 
   const setConfig = (conf: Visualization) => {
     dispatch({ type: 'EDITOR_SET_CONFIG', payload: conf })
@@ -75,7 +85,15 @@ const DataImport = () => {
   const [replacementFile, setReplacementFile] = useState<File>(undefined)
   const [pastedConfig, setPastedConfig] = useState<string>(undefined)
   const [replacingFileWithUrl, setReplacingFileWithUrl] = useState(false)
+  const [editingStandaloneSource, setEditingStandaloneSource] = useState(false)
+  const [previewRequest, setPreviewRequest] = useState(0)
+  const [remotePreview, setRemotePreview] = useState<RemotePreview>()
+  const previewPane = useRef<HTMLDivElement>(null)
   const [pendingReplacement, setPendingReplacement] = useState<PendingDataReplacement>(undefined)
+  const datasetName =
+    newDatasetName ??
+    (replacingFileWithUrl ? undefined : replacementFile?.name) ??
+    (editingDataset ? getDatasetLabel(editingDataset, config.datasets?.[editingDataset]) : '')
   const standaloneRawData = useRef<Object[]>(undefined)
   if (
     Array.isArray(config.data) &&
@@ -86,13 +104,14 @@ const DataImport = () => {
   }
   const setEditingDataset = (datasetKey: string) => {
     _setEditingDataset(datasetKey)
-    setNewDatasetName(datasetKey ? getDatasetLabel(datasetKey, config.datasets?.[datasetKey]) : undefined)
+    setNewDatasetName(undefined)
     setReplacementFile(undefined)
     setReplacingFileWithUrl(false)
   }
 
   const finishDataImport = () => {
     if (editingDataset) setEditingDataset(undefined)
+    setEditingStandaloneSource(false)
     setNewDatasetName(undefined)
     setReplacingFileWithUrl(false)
     setAddingDataset(false)
@@ -205,14 +224,14 @@ const DataImport = () => {
       keepURL && fileSourceType === 'url' && currentSource?.dataUrl && currentSource.dataUrl === fileSource
 
     if (unchangedLiveURL) {
-      if (editingDatasetKey && newDatasetName?.trim()) {
+      if (editingDatasetKey && datasetName.trim()) {
         setConfig({
           ...config,
           datasets: {
             ...config.datasets,
             [editingDatasetKey]: {
               ...config.datasets[editingDatasetKey],
-              label: newDatasetName.trim()
+              label: datasetName.trim()
             }
           }
         })
@@ -257,7 +276,7 @@ const DataImport = () => {
         const setDataURL = keepURL && fileSourceType === 'url'
         if (config.type === 'dashboard') {
           const dataFileFormat = mimeType.split('/')[1].toUpperCase()
-          const datasetLabel = (newDatasetName || fileSource).trim()
+          const datasetLabel = (datasetName || fileSource).trim()
           const dataset = {
             label: datasetLabel,
             data: newData,
@@ -296,6 +315,8 @@ const DataImport = () => {
             ...configWithAutoDetectedDateFormat,
             data: newData,
             dataMetadata,
+            dataFileSize: fileSize,
+            dataFileFormat: mimeType === 'text/csv' ? 'CSV' : 'JSON',
             dataFileName: fileSource, // new file source
             dataFileSourceType: fileSourceType, // new file source type
             formattedData: transform.developerStandardize(newData, configWithAutoDetectedDateFormat.dataDescription)
@@ -311,7 +332,12 @@ const DataImport = () => {
 
       // Validate parsed data and set if no issues.
       try {
-        let result = parseTextByMimeType(this.result.toString(), mimeType, externalURL, setErrors)
+        let result = parseTextByMimeType(
+          this.result.toString(),
+          mimeType,
+          fileSourceType === 'url' ? fileSource : undefined,
+          setErrors
+        )
         if (undefined === result) return
 
         if (config.vegaConfig) {
@@ -327,9 +353,11 @@ const DataImport = () => {
 
         const replacementDatasetKey = config.type === 'dashboard' ? editingDatasetKey : undefined
         let oldDataOverride: Object[]
-        const changingLiveURL =
-          keepURL && fileSourceType === 'url' && currentSource?.dataUrl && currentSource.dataUrl !== fileSource
-        if (changingLiveURL) {
+        const needsLiveSourceSchema =
+          currentSource?.dataUrl &&
+          ((keepURL && fileSourceType === 'url' && currentSource.dataUrl !== fileSource) ||
+            (config.type !== 'dashboard' && fileSourceType === 'file'))
+        if (needsLiveSourceSchema) {
           try {
             const oldBlob = await loadExternal(currentSource.dataUrl)
             const oldMimeType = getMimeType({
@@ -361,7 +389,7 @@ const DataImport = () => {
             fileSize,
             mimeType,
             replacementDatasetKey,
-            replacementDatasetKey ? newDatasetName?.trim() : undefined,
+            replacementDatasetKey ? datasetName.trim() : undefined,
             oldDataOverride
           )
         ) {
@@ -381,6 +409,8 @@ const DataImport = () => {
                 visualizationType: config.visualizationType,
                 data: text,
                 dataMetadata,
+                dataFileSize: fileSize,
+                dataFileFormat: mimeType === 'text/csv' ? 'CSV' : 'JSON',
                 dataFileName: fileSource,
                 dataFileSourceType: fileSourceType
               } as Visualization,
@@ -402,7 +432,7 @@ const DataImport = () => {
   }
 
   useEffect(() => {
-    let newConfig = { ...(tempConfig || config) }
+    const newConfig = { ...(tempConfig || config) }
 
     if (undefined === config.formattedData && config.dataDescription) {
       const formattedData = transform.developerStandardize(config.data, config.dataDescription)
@@ -412,6 +442,28 @@ const DataImport = () => {
 
     dispatch({ type: 'EDITOR_SAVE', payload: newConfig })
   }, []) // eslint-disable-line
+
+  useEffect(() => {
+    if (
+      !usesStandaloneDataDesigner ||
+      !config.dataDescription ||
+      config.data ||
+      !remotePreview ||
+      remotePreview.url !== config.dataUrl ||
+      !remotePreview.data.length
+    ) {
+      return
+    }
+
+    const transform = new DataTransform()
+    const data = transform.autoStandardize(remotePreview.data)
+    if (!data?.length) return
+
+    dispatch({
+      type: 'EDITOR_SET_CONFIG',
+      payload: { ...config, data, formattedData: transform.developerStandardize(data, config.dataDescription) }
+    })
+  }, [config, dispatch, remotePreview, usesStandaloneDataDesigner])
 
   // todo: code repetition in Widget.jsx?
   const updateDescriptionProp = (datasetKey, key, value) => {
@@ -440,26 +492,34 @@ const DataImport = () => {
   const {
     getRootProps: getReplacementRootProps,
     getInputProps: getReplacementInputProps,
-    isDragActive: isReplacementDragActive
+    open: openReplacementFile
   } = useDropzone({
     onDrop: ([uploadedFile]) => {
+      if (!uploadedFile) return
+      if (!editingDataset) {
+        loadData(uploadedFile, uploadedFile.name, undefined)
+        return
+      }
       setReplacementFile(uploadedFile)
+      setReplacingFileWithUrl(false)
       setErrors([])
-    }
+    },
+    noClick: true,
+    noKeyboard: true
   })
 
   const requiresDatasetName = config.type === 'dashboard'
-  const urlLoadDisabled = !externalURL || (requiresDatasetName && !newDatasetName?.trim())
+  const urlLoadDisabled = !externalURL || (requiresDatasetName && !datasetName.trim())
 
   const saveFileDatasetLabel = () => {
-    if (!editingDataset || !newDatasetName?.trim()) return
+    if (!editingDataset || !datasetName.trim()) return
     setConfig({
       ...config,
       datasets: {
         ...config.datasets,
         [editingDataset]: {
           ...config.datasets[editingDataset],
-          label: newDatasetName.trim()
+          label: datasetName.trim()
         }
       }
     })
@@ -474,7 +534,26 @@ const DataImport = () => {
     saveFileDatasetLabel()
   }
 
-  const renderFileDatasetLabelEditor = () => (
+  const renderDatasetActions = (fileName: string, datasetKey?: string) => (
+    <>
+      <h3 className='heading-3 mt-3'>Update Dataset</h3>
+      <p>Current file: {fileName}</p>
+      <div {...getReplacementRootProps({ className: 'd-flex flex-wrap gap-2 mb-3' })}>
+        <input
+          {...getReplacementInputProps({ 'aria-label': datasetKey ? 'Replace dataset file' : 'Replace data file' })}
+        />
+        <Button type='button' variant='secondary' onClick={openReplacementFile}>
+          Replace File
+        </Button>
+        <Button type='button' variant='secondary' onClick={startReplacingFileWithUrl}>
+          Replace File with URL
+        </Button>
+      </div>
+      {datasetKey && replacementFile && <p>Replacement file: {replacementFile.name}</p>}
+    </>
+  )
+
+  const renderDatasetEditor = () => (
     <>
       <label htmlFor='dataset-name' className='col-12 mt-2'>
         <span>Dataset Name</span>
@@ -483,65 +562,37 @@ const DataImport = () => {
           placeholder='Enter Dataset Name'
           type='text'
           aria-label='Enter Dataset Name'
-          value={newDatasetName || ''}
+          value={datasetName}
           className='form-control'
           onChange={e => setNewDatasetName(e.target.value)}
         />
       </label>
-      <div className='heading-3 mt-3'>Update Dataset</div>
-      <p>Current file: {config.datasets[editingDataset].dataFileName}</p>
-      <div className='data-source-options'>
-        <div
-          className={
-            isReplacementDragActive
-              ? 'drag-active cdcdataviz-file-selector loaded-file'
-              : 'cdcdataviz-file-selector loaded-file'
-          }
-          {...getReplacementRootProps()}
-        >
-          <input {...getReplacementInputProps({ 'aria-label': 'Replace dataset file' })} />
-          {isReplacementDragActive ? (
-            <p>Drop file here</p>
-          ) : (
-            <p>
-              <FileUploadIcon /> <span>{replacementFile ? replacementFile.name : 'Replace file'}</span>
-            </p>
-          )}
-        </div>
-        <div className='link link-replace'>
-          <p>
-            <span
-              role='button'
-              tabIndex={0}
-              onClick={startReplacingFileWithUrl}
-              onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  startReplacingFileWithUrl()
-                }
-              }}
-            >
-              or replace with URL
-            </span>
+      {renderDatasetActions(config.datasets[editingDataset].dataFileName, editingDataset)}
+      {replacingFileWithUrl ? (
+        loadDataFromUrl(() => {
+          setErrors([])
+          setReplacingFileWithUrl(false)
+        }, false)
+      ) : (
+        <>
+          <p className='footnote'>
+            Supported file types: {Object.keys(supportedDataTypes).join(', ')}. Maximum file size {maxFileSize} MB.
           </p>
-        </div>
-      </div>
-      <p className='footnote'>
-        Supported file types: {Object.keys(supportedDataTypes).join(', ')}. Maximum file size {maxFileSize} MB.
-      </p>
-      <div className='d-flex justify-content-end gap-2 mt-2 mb-3'>
-        <Button variant='secondary' className='btn px-4' type='button' onClick={() => setEditingDataset(undefined)}>
-          Cancel
-        </Button>
-        <Button
-          className='btn btn-primary px-4'
-          type='button'
-          disabled={!newDatasetName?.trim()}
-          onClick={saveFileDatasetChanges}
-        >
-          {replacementFile ? 'Save & Load' : 'Save'}
-        </Button>
-      </div>
+          <div className='d-flex justify-content-end gap-2 mt-2 mb-3'>
+            <Button variant='secondary' className='btn px-4' type='button' onClick={() => setEditingDataset(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              className='btn btn-primary px-4'
+              type='button'
+              disabled={!datasetName.trim()}
+              onClick={saveFileDatasetChanges}
+            >
+              {replacementFile ? 'Save & Load' : 'Save'}
+            </Button>
+          </div>
+        </>
+      )}
     </>
   )
 
@@ -559,10 +610,10 @@ const DataImport = () => {
         ))
       : errors.message)
 
-  const loadDataFromUrl = (onCancel?: () => void) => {
+  const loadDataFromUrl = (onCancel?: () => void, showDatasetName = requiresDatasetName) => {
     return (
       <>
-        {requiresDatasetName && (
+        {showDatasetName && (
           <label htmlFor='dataset-name' className='col-12 mt-2'>
             <span>Dataset Name</span>
             <input
@@ -570,7 +621,7 @@ const DataImport = () => {
               placeholder='Enter Dataset Name'
               type='text'
               aria-label='Enter Dataset Name'
-              value={newDatasetName}
+              value={datasetName}
               className='form-control'
               onChange={e => setNewDatasetName(e.target.value)}
             />
@@ -622,63 +673,22 @@ const DataImport = () => {
         payload: markFileToUrlConversion({ ...nextConfig, tracking: config.tracking, newViz: true }, config, nextConfig)
       })
       setAddingDataset(true)
+      setEditingStandaloneSource(false)
+      setReplacingFileWithUrl(false)
+      setRemotePreview(undefined)
+      setExternalURL('')
+      setKeepURL(false)
+      setErrors([])
     }
   }
 
   const startReplacingFileWithUrl = () => {
-    setExternalURL('')
-    setKeepURL(true)
+    const source = editingDataset ? config.datasets[editingDataset] : config
+    setExternalURL(source.dataFileSourceType === 'url' ? source.dataUrl || source.dataFileName || '' : '')
+    setKeepURL(source.dataFileSourceType !== 'url' || !!source.dataUrl)
     setErrors([])
     setReplacementFile(undefined)
     setReplacingFileWithUrl(true)
-  }
-
-  const resetButton = () => {
-    return (
-      //todo convert to modal
-      <>
-        <Button
-          className='btn danger'
-          onClick={() =>
-            resetEditor(
-              { type: config.type, visualizationType: config.visualizationType } as Visualization,
-              'Resetting will remove your data and settings. Do you want to continue?'
-            )
-          }
-        >
-          Clear
-          <CloseIcon />
-        </Button>
-        {/* DEV-851 link to replace file should pop file dialog */}
-        {config.dataFileSourceType === 'file' && (
-          <>
-            <div className='link link-replace' {...getRootProps2()}>
-              <input {...getInputProps2()} />
-              <p>
-                <span>or replace file</span>
-              </p>
-            </div>
-            <div className='link link-replace'>
-              <p>
-                <span
-                  role='button'
-                  tabIndex={0}
-                  onClick={startReplacingFileWithUrl}
-                  onKeyDown={event => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      startReplacingFileWithUrl()
-                    }
-                  }}
-                >
-                  or replace with URL
-                </span>
-              </p>
-            </div>
-          </>
-        )}
-      </>
-    )
   }
 
   const setGlobalDatasetProp = (datasetKey, prop, value) => {
@@ -703,7 +713,7 @@ const DataImport = () => {
     dispatch({ type: 'DELETE_DASHBOARD_DATASET', payload: { datasetKey } })
   }
 
-  const downloadCSV = (data: Array<Record<string, unknown>>, filename: string) => {
+  const downloadCSV = (data: object[], filename: string) => {
     // Normalize filename: strip query/hash, remove path, replace extension with .csv
     let baseName = filename || ''
 
@@ -770,29 +780,40 @@ const DataImport = () => {
     setConfig(markFileToUrlConversion(newConfig, config, newConfig))
   }
 
+  const configurationIssue =
+    config.type === 'dashboard'
+      ? undefined
+      : getColumnRoleConfigurationIssue(config.dataDescription, config.formattedData)
+  const useSourceRows =
+    config.type !== 'dashboard' && config.data?.length > 0 && hasIncompleteColumnRoles(config.dataDescription)
+  const configurationStatus = useSourceRows
+    ? 'You can continue with the original columns and choose how to use them in Configure.'
+    : configurationIssue
   let configureData,
-    readyToConfigure: boolean | Object[] = false
+    showConfigureAction: boolean | Object[] = false
 
   if (config.type === 'dashboard') {
-    readyToConfigure = Object.keys(config.datasets).length > 0
+    showConfigureAction = Object.keys(config.datasets).length > 0
   } else {
     configureData = config
 
-    readyToConfigure =
-      !!config.formattedData || (config.data && config.dataDescription && transform.autoStandardize(config.data))
+    showConfigureAction =
+      useSourceRows ||
+      !!config.formattedData ||
+      (config.data && config.dataDescription && (!!configurationIssue || transform.autoStandardize(config.data)))
   }
 
   if (
     (['Sankey', 'Network'].includes(config.visualizationType) && config.data) ||
     (config.visualizationType === 'Dendrogram' && Array.isArray(config.data) && config.data.length > 0)
   ) {
-    readyToConfigure = true
+    showConfigureAction = true
   }
 
   // Box plots skip the data description steps.
   // If we have data and the visualizations is a box plot proceed...
   if ((config.visualizationType === 'Box Plot' && config.data) || config.visualizationType === 'Scatter Plot') {
-    readyToConfigure = true
+    showConfigureAction = true
   }
 
   const urlFilters = (
@@ -940,17 +961,87 @@ const DataImport = () => {
     </>
   )
 
-  const showDataDesigner = !['Box Plot', 'Scatter Plot', 'Sankey', 'Network', 'Dendrogram'].includes(
-    config?.visualizationType
-  )
   const comparisonData = config.data?.length ? standaloneRawData.current || config.data : config.data
-  const showDataComparison =
-    config.type !== 'dashboard' &&
-    !config.vegaType &&
-    showDataDesigner &&
-    config.visualizationType !== 'Forest Plot' &&
-    Array.isArray(comparisonData) &&
-    comparisonData.length > 0
+  const showDataComparison = usesStandaloneDataDesigner && Array.isArray(comparisonData) && comparisonData.length > 0
+
+  const isDashboard = config.type === 'dashboard'
+  const hasStandaloneSource = !isDashboard && !config.vegaType && (config.data?.length > 0 || !!config.dataUrl)
+  const standaloneSourceName = config.dataFileName || config.dataUrl || 'Imported data'
+  const standaloneSourceIsUrl = config.dataFileSourceType === 'url' || !!config.dataUrl
+
+  const showPreview = () => {
+    setPreviewRequest(request => request + 1)
+    previewPane.current?.scrollTo({ top: 0 })
+    previewPane.current?.focus({ preventScroll: true })
+  }
+
+  const toggleStandaloneEdit = () => {
+    setExternalURL(standaloneSourceIsUrl ? config.dataUrl || config.dataFileName || '' : '')
+    setKeepURL(!!config.dataUrl)
+    setReplacingFileWithUrl(!editingStandaloneSource && standaloneSourceIsUrl)
+    setErrors([])
+    setEditingStandaloneSource(!editingStandaloneSource)
+  }
+
+  let sourceRows: DataSourceRow[] = []
+  if (isDashboard) {
+    sourceRows = Object.keys(config.datasets).flatMap(datasetKey => {
+      const dataset = config.datasets[datasetKey]
+      if (!dataset.dataFileName) return []
+
+      return [
+        {
+          key: datasetKey,
+          name: getDatasetDisplayLabel(datasetKey, config.datasets),
+          size: dataset.dataFileSize,
+          format: dataset.dataFileFormat,
+          onPreview: () => {
+            setGlobalDatasetProp(datasetKey, 'preview', true)
+            showPreview()
+          },
+          onDownload: dataset.data?.length ? () => downloadCSV(dataset.data, dataset.dataFileName) : undefined,
+          onEdit: () => {
+            if (editingDataset === datasetKey) {
+              setEditingDataset(undefined)
+              setExternalURL('')
+              setKeepURL(false)
+            } else {
+              setEditingDataset(datasetKey)
+              if (dataset.dataFileSourceType === 'url') {
+                setExternalURL(dataset.dataUrl || dataset.dataFileName)
+                setKeepURL(!!dataset.dataUrl)
+                setReplacingFileWithUrl(true)
+              }
+            }
+          },
+          onRemove: () => removeDataset(datasetKey)
+        }
+      ]
+    })
+  } else if (hasStandaloneSource) {
+    const extension = standaloneSourceName.split(/[?#]/, 1)[0].match(/\.(csv|json)$/i)?.[1]
+    const downloadData = comparisonData?.length
+      ? comparisonData
+      : remotePreview?.url === config.dataUrl
+      ? remotePreview?.data
+      : undefined
+    sourceRows = [
+      {
+        key: 'standalone',
+        name: standaloneSourceName,
+        size: config.dataFileSize,
+        format: config.dataFileFormat || extension?.toUpperCase(),
+        onPreview: showPreview,
+        onDownload: downloadData?.length ? () => downloadCSV(downloadData, standaloneSourceName) : undefined,
+        onEdit: toggleStandaloneEdit,
+        onRemove: () =>
+          resetEditor(
+            { type: config.type, visualizationType: config.visualizationType } as Visualization,
+            'Resetting will remove your data and settings. Do you want to continue?'
+          )
+      }
+    ]
+  }
 
   return (
     <>
@@ -978,158 +1069,38 @@ const DataImport = () => {
         onCancel={() => setPendingReplacement(undefined)}
       />
       <div className='left-col'>
-        {config.type === 'dashboard' && Object.keys(config.datasets).length > 0 && (
-          <>
-            <div className='heading-3'>Data Sources</div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Size</th>
-                  <th>Type</th>
-                  <th colSpan={4}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.keys(config.datasets).map(
-                  datasetKey =>
-                    config.datasets[datasetKey].dataFileName && (
-                      <tr key={`tr-${datasetKey}`}>
-                        <td>{getDatasetDisplayLabel(datasetKey, config.datasets)}</td>
-                        <td className='p-1'>{displaySize(config.datasets[datasetKey].dataFileSize)}</td>
-                        <td className='p-1'>{config.datasets[datasetKey].dataFileFormat}</td>
-                        <td>
-                          <Button
-                            variant='link'
-                            className='p-1'
-                            onClick={() => setGlobalDatasetProp(datasetKey, 'preview', true)}
-                          >
-                            Preview
-                          </Button>
-                        </td>
-                        <td>
-                          <button
-                            className='btn btn-link p-1'
-                            disabled={!config.datasets[datasetKey].data?.length}
-                            onClick={() =>
-                              downloadCSV(
-                                config.datasets[datasetKey].data,
-                                config.datasets[datasetKey].dataFileName || datasetKey
-                              )
-                            }
-                          >
-                            Download
-                          </button>
-                        </td>
-                        <td>
-                          <Button
-                            variant='link'
-                            className='p-1'
-                            onClick={() => {
-                              if (editingDataset === datasetKey) {
-                                setEditingDataset(undefined)
-                                setExternalURL('')
-                                setKeepURL(false)
-                              } else {
-                                setEditingDataset(datasetKey)
-                                if (config.datasets[datasetKey].dataFileSourceType === 'url') {
-                                  setExternalURL(
-                                    config.datasets[datasetKey].dataUrl || config.datasets[datasetKey].dataFileName
-                                  )
-                                  setKeepURL(!!config.datasets[datasetKey].dataUrl)
-                                }
-                              }
-                            }}
-                          >
-                            Edit
-                          </Button>
-                        </td>
-                        <td>
-                          <Button variant='danger' onClick={() => removeDataset(datasetKey)}>
-                            X
-                          </Button>
-                        </td>
-                      </tr>
-                    )
-                )}
-              </tbody>
-            </table>
-          </>
+        {(sourceRows.length > 0 || (isDashboard && Object.keys(config.datasets).length > 0)) && (
+          <DataSourceTable title={isDashboard ? 'Data Sources' : 'Data Source'} rows={sourceRows} />
+        )}
+
+        {hasStandaloneSource && editingStandaloneSource && (
+          <section className='file-loaded-area'>
+            {renderDatasetActions(standaloneSourceName)}
+            {replacingFileWithUrl ? (
+              loadDataFromUrl(toggleStandaloneEdit)
+            ) : (
+              <div className='d-flex flex-wrap gap-2 mt-2'>
+                <Button variant='secondary' onClick={toggleStandaloneEdit}>
+                  Cancel
+                </Button>
+              </div>
+            )}
+            {renderErrors()}
+          </section>
+        )}
+
+        {hasStandaloneSource && config.dataUrl && (config.type === 'chart' || config.type === 'map') && urlFilters}
+
+        {config.type === 'dashboard' && !addingDataset && (
+          <div className='mt-2'>
+            <Button variant='primary' onClick={() => setAddingDataset(true)}>
+              Add More Files
+            </Button>
+          </div>
         )}
 
         {configureData?.data?.length > 0 && (
           <>
-            {config.type !== 'dashboard' && !config.vegaType && (
-              <>
-                <div className='heading-3'>Data Source</div>
-                <div className='file-loaded-area'>
-                  {(config.dataFileSourceType === 'file' || !config.dataFileSourceType) && (
-                    <>
-                      <div className='data-source-options'>
-                        <div
-                          className={
-                            isDragActive2
-                              ? 'drag-active cdcdataviz-file-selector loaded-file'
-                              : 'cdcdataviz-file-selector loaded-file'
-                          }
-                          {...getRootProps2()}
-                        >
-                          <input {...getInputProps2()} />
-                          {isDragActive2 ? (
-                            <p>Drop file here</p>
-                          ) : (
-                            <p>
-                              <FileUploadIcon /> <span>{config.dataFileName ?? 'Replace data file'}</span>
-                            </p>
-                          )}
-                        </div>
-                        <div>{resetButton()}</div>
-                        {config.data?.length > 0 && (
-                          <button
-                            className='btn btn-link p-1'
-                            onClick={() => downloadCSV(config.data, config.dataFileName || 'data')}
-                          >
-                            Download CSV
-                          </button>
-                        )}
-                      </div>
-                      {replacingFileWithUrl && (
-                        <div className='replace-with-url'>
-                          <div className='heading-3'>Replace with URL</div>
-                          {loadDataFromUrl(() => {
-                            setExternalURL(config.dataUrl || '')
-                            setKeepURL(!!config.dataUrl)
-                            setErrors([])
-                            setReplacingFileWithUrl(false)
-                          })}
-                          {renderErrors()}
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {config.dataFileSourceType === 'url' && (
-                    <>
-                      <div className='url-source-options'>
-                        <div>{loadDataFromUrl()}</div>
-                        <div>{resetButton()}</div>
-                        {config.data?.length > 0 && (
-                          <button
-                            className='btn btn-link p-1'
-                            onClick={() => downloadCSV(config.data, config.dataFileName || 'data')}
-                          >
-                            Download CSV
-                          </button>
-                        )}
-                      </div>
-                      {renderErrors()}
-                      {config.dataUrl && (config.type === 'chart' || config.type === 'map') && urlFilters}
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-
             {config.vegaType && (
               <>
                 <div className='heading-3'>Update Dataset</div>
@@ -1231,33 +1202,40 @@ const DataImport = () => {
                 updateDescriptionProp={(key, value) => updateDescriptionProp(configureData.dataFileName, key, value)}
                 config={config}
                 setConfig={setConfig}
+                headerAction={
+                  hasStandaloneSource && (
+                    <Button
+                      type='button'
+                      variant='secondary'
+                      onClick={() => {
+                        dispatch({
+                          type: 'EDITOR_SAVE',
+                          payload: {
+                            ...config,
+                            dataDescription: undefined,
+                            formattedData: undefined,
+                            originalFormattedData: undefined
+                          }
+                        })
+                        setErrors([])
+                      }}
+                    >
+                      Reset configuration
+                    </Button>
+                  )
+                }
               />
             )}
           </>
         )}
 
-        {(editingDataset || addingDataset) && ( // dataFileSourceType needs to be checked here since earlier versions did not track this state
+        {(editingDataset || (addingDataset && !hasStandaloneSource)) && (
           <div className='load-data-area'>
             <div className='heading-3'>
               {editingDataset ? `Editing ${getDatasetDisplayLabel(editingDataset, config.datasets)}` : 'Add Dataset'}
             </div>
             {editingDataset ? (
-              config.datasets[editingDataset].dataFileSourceType === 'url' ? (
-                <TabPane title='Load from URL' icon={<LinkIcon className='inline-icon' />}>
-                  {loadDataFromUrl()}
-                </TabPane>
-              ) : replacingFileWithUrl ? (
-                <TabPane title='Load from URL' icon={<LinkIcon className='inline-icon' />}>
-                  {loadDataFromUrl(() => {
-                    setExternalURL('')
-                    setKeepURL(false)
-                    setErrors([])
-                    setReplacingFileWithUrl(false)
-                  })}
-                </TabPane>
-              ) : (
-                renderFileDatasetLabelEditor()
-              )
+              renderDatasetEditor()
             ) : (
               <Tabs startingTab={0}>
                 <TabPane title='Upload File' icon={<FileUploadIcon className='inline-icon' />}>
@@ -1294,17 +1272,19 @@ const DataImport = () => {
           </div>
         )}
 
-        {config.type === 'dashboard' && !addingDataset && (
+        {showConfigureAction && (
           <div className='mt-2'>
-            <Button variant='primary' onClick={() => setAddingDataset(true)}>
-              + Add More Files
-            </Button>
-          </div>
-        )}
-
-        {readyToConfigure && (
-          <div className='mt-2'>
-            <Button variant='primary' onClick={() => dispatch({ type: 'EDITOR_SET_GLOBALACTIVE', payload: 2 })}>
+            {configurationStatus && (
+              <p id={configurationStatusId} role='status'>
+                {configurationStatus}
+              </p>
+            )}
+            <Button
+              variant='primary'
+              disabled={Boolean(configurationIssue)}
+              aria-describedby={configurationStatus ? configurationStatusId : undefined}
+              onClick={() => dispatch({ type: 'EDITOR_SET_GLOBALACTIVE', payload: 2 })}
+            >
               Configure your visualization
             </Button>
           </div>
@@ -1322,9 +1302,15 @@ const DataImport = () => {
           </div>
         </a>
       </div>
-      <div className='right-col'>
-        <DataPreviewPanel data={comparisonData} formattedData={config.formattedData} eligible={showDataComparison}>
-          <PreviewDataTable />
+      <div className='right-col' ref={previewPane} tabIndex={-1} role='region' aria-label='Data preview pane'>
+        <DataPreviewPanel
+          data={comparisonData}
+          formattedData={config.formattedData}
+          dataDescription={configureData?.dataDescription}
+          eligible={showDataComparison}
+          previewRequest={previewRequest}
+        >
+          <PreviewDataTable onRemotePreview={setRemotePreview} />
         </DataPreviewPanel>
       </div>
     </>

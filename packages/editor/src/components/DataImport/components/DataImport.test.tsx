@@ -56,7 +56,8 @@ const mockRemote = (
   )
 }
 const startConversion = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'or replace with URL' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Replace File with URL' }))
   fireEvent.change(screen.getByLabelText('Load data from external URL'), {
     target: { value: 'https://example.gov/data.json' }
   })
@@ -144,11 +145,12 @@ describe('Data Import adoption tracking', () => {
   })
 
   it('does not record a conversion or remap for a same-schema file replacement', async () => {
-    const { container } = render(<Harness />)
+    render(<Harness />)
     const replacement = new File([JSON.stringify([{ category: 'New file', value: 3 }])], 'replacement.json', {
       type: 'application/json'
     })
-    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [replacement] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('Replace data file'), { target: { files: [replacement] } })
     await waitFor(() => expect(saved().dataFileName).toBe('replacement.json'))
     expect(saved().tracking).toEqual({ modernizationAccepted: true })
   })

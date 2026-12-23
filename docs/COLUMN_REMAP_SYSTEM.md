@@ -78,6 +78,7 @@ All explicit URL imports use a no-store fetch; CSV URLs also retain the existing
 - With **Always load from URL** off, an explicit import/reimport compares the fetched replacement with saved inline data.
 - With it on, submitting the unchanged live URL is rejected before fetching or changing data. COVE already loads the latest data from that address and has no historical schema with which to validate or remap an in-place column change. For dashboard datasets, a label edit entered with the unchanged URL is still saved independently.
 - With it on, a changed URL first fetches the current URL for the old schema and then compares it with the proposed URL. If the current URL cannot be fetched or parsed, the URL change is blocked.
+- Replacing a standalone live URL with a file also fetches the current URL for the old schema before comparing it with the file.
 
 Live URLs must keep a stable schema at the same address. Renaming columns behind an unchanged live URL is unsupported in v1; publishers should preserve the old source and publish the changed schema at a new or versioned URL before updating the URL in COVE.
 

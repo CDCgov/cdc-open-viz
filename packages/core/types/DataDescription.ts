@@ -5,5 +5,7 @@ export type DataDescription = {
   seriesKey: string
   xKey: string
   valueKeysTallSupport: string[]
+  valueKey?: string
+  valueKeys?: string[]
   ignoredKeys: string[]
 }

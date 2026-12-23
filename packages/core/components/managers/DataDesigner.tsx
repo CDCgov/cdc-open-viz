@@ -1,7 +1,4 @@
-import { useEffect } from 'react'
-
-import Button from '../elements/Button'
-import Card from '../elements/Card'
+import { useEffect, useId, type ReactNode } from 'react'
 
 import {
   DATA_TABLE_VERTICAL,
@@ -11,6 +8,10 @@ import {
 } from '../../templates/dataDesignerTables'
 import './data-designer.css'
 import { ConfigureData } from '../../types/ConfigureData'
+import DataColumnRoles from './DataColumnRoles'
+import getColumnRoleConfigurationIssue, {
+  hasIncompleteColumnRoles
+} from '../../helpers/getColumnRoleConfigurationIssue'
 
 type DataDesignerProps = {
   configureData?: ConfigureData
@@ -18,11 +19,44 @@ type DataDesignerProps = {
   visualizationKey: string
   config?: any // can be one of many different types of chart configs that aren't fully established yet
   setConfig?: (newConfig: any) => void
+  headerAction?: ReactNode
+}
+
+type DataChoiceProps = {
+  title: string
+  description: ReactNode
+  example?: ReactNode
+  selected: boolean
+  onClick: () => void
+}
+
+const DataChoice = ({ title, description, example, selected, onClick }: DataChoiceProps) => {
+  const descriptionId = useId()
+
+  return (
+    <button
+      type='button'
+      className={`cove-data-designer__button${selected ? ' active' : ''}`}
+      aria-label={title}
+      aria-describedby={descriptionId}
+      aria-pressed={selected}
+      onClick={onClick}
+    >
+      <strong>{title}</strong>
+      <span className='cove-data-designer__choice-description' id={descriptionId}>
+        {description}
+      </span>
+      {example}
+    </button>
+  )
 }
 
 const DataDesigner = (props: DataDesignerProps) => {
-  const { configureData, updateDescriptionProp, config, setConfig } = props
+  const { configureData, updateDescriptionProp, config, setConfig, headerAction } = props
+  const seriesQuestionId = useId()
   const firstDataRow = configureData?.data?.[0] || {}
+  const description = configureData?.dataDescription
+  const hasLegacyValueFields = description?.valueKey !== undefined || description?.valueKeys !== undefined
   const hasDataOrientation = config?.visualizationType !== 'Forest Plot'
   const hasMultipleSeries = config?.visualizationType !== 'Forest Plot'
   const hasRowSelection = config?.visualizationType !== 'Forest Plot'
@@ -44,53 +78,28 @@ const DataDesigner = (props: DataDesignerProps) => {
   return (
     <div className='cove-data-designer__container'>
       <div className='mb-2'>
-        <div className='cove-heading--3 fw-bold mb-1'>Describe Data</div>
+        <div className='cove-data-designer__heading'>
+          <h3 className='cove-heading--3 mb-1'>Data Configuration</h3>
+          {headerAction && <div className='cove-data-designer__heading-action'>{headerAction}</div>}
+        </div>
         {hasDataOrientation && (
           <>
-            <div className='cove-heading--3 fw-normal mb-1'>Data Orientation</div>
-            <div className='grid grid-gap-2 mb-4'>
-              <div className='column'>
-                <button
-                  className={
-                    'cove-data-designer__button' +
-                    (configureData.dataDescription && configureData.dataDescription.horizontal === false
-                      ? ' active'
-                      : '')
-                  }
-                  onClick={() => {
-                    updateDescriptionProp('horizontal', false)
-                  }}
-                >
-                  <Card>
-                    <strong className='cove-heading--3'>Vertical</strong>
-                    <p className='mb-1'>
-                      Values for map geography or chart date/category axis are contained in a single <em>column</em>.
-                    </p>
-                    {DATA_TABLE_VERTICAL}
-                  </Card>
-                </button>
-              </div>
-              <div className='column'>
-                <button
-                  className={
-                    'cove-data-designer__button' +
-                    (configureData.dataDescription && configureData.dataDescription.horizontal === true
-                      ? ' active'
-                      : '')
-                  }
-                  onClick={() => {
-                    updateDescriptionProp('horizontal', true)
-                  }}
-                >
-                  <Card>
-                    <strong className='cove-heading--3'>Horizontal</strong>
-                    <p className='mb-1'>
-                      Values for map geography or chart date/category axis are contained in a single <em>row</em>
-                    </p>
-                    {DATA_TABLE_HORIZONTAL}
-                  </Card>
-                </button>
-              </div>
+            <p className='mb-1'>How are the values arranged in your file?</p>
+            <div className='cove-data-designer__choices mb-4'>
+              <DataChoice
+                title='Vertical - Values go down a column'
+                description='Each row contains one category and its value.'
+                example={DATA_TABLE_VERTICAL}
+                selected={configureData.dataDescription?.horizontal === false}
+                onClick={() => updateDescriptionProp('horizontal', false)}
+              />
+              <DataChoice
+                title='Horizontal - Values go across a row'
+                description='One row contains categories, and the next row contains values.'
+                example={DATA_TABLE_HORIZONTAL}
+                selected={configureData.dataDescription?.horizontal === true}
+                onClick={() => updateDescriptionProp('horizontal', true)}
+              />
             </div>
           </>
         )}
@@ -98,50 +107,45 @@ const DataDesigner = (props: DataDesignerProps) => {
       {configureData.dataDescription && (
         <>
           {hasMultipleSeries && (
-            <div className='mb-2'>
-              <div className='mb-1'>Are there multiple series represented in your data?</div>
-              <div>
-                <Button
-                  style={{ backgroundColor: '#00345d' }}
-                  hoverStyle={{ backgroundColor: '#015daa' }}
-                  className='me-1'
-                  onClick={() => {
-                    updateDescriptionProp('series', true)
-                  }}
-                  active={configureData.dataDescription.series === true}
-                >
-                  Yes
-                </Button>
-                <Button
-                  style={{ backgroundColor: '#00345d' }}
-                  hoverStyle={{ backgroundColor: '#015daa' }}
-                  onClick={() => {
-                    updateDescriptionProp('series', false)
-                  }}
-                  active={configureData.dataDescription.series === false}
-                >
-                  No
-                </Button>
+            <div className='mb-4'>
+              <p className='mb-1' id={seriesQuestionId}>
+                Does your file contain a single series or multiple series?
+              </p>
+              <div className='cove-data-designer__choices' role='group' aria-labelledby={seriesQuestionId}>
+                <DataChoice
+                  title='One Series'
+                  description={
+                    <>
+                      The dataset contains a single category.
+                      <span className='cove-data-designer__choice-example'>For example, one rate for each race.</span>
+                    </>
+                  }
+                  selected={configureData.dataDescription.series === false}
+                  onClick={() => updateDescriptionProp('series', false)}
+                />
+                <DataChoice
+                  title='Multiple Series'
+                  description={
+                    <>
+                      The dataset contains multiple categories.
+                      <span className='cove-data-designer__choice-example'>
+                        For example, one rate for each race for each year.
+                      </span>
+                    </>
+                  }
+                  selected={configureData.dataDescription.series === true}
+                  onClick={() => updateDescriptionProp('series', true)}
+                />
               </div>
             </div>
           )}
           {configureData.dataDescription.horizontal === true && configureData.dataDescription.series === true && (
-            <div className='mb-2'>
-              <div className='mb-1'>Which property in the dataset represents which series the row is describing?</div>
-              <select
-                onChange={e => {
-                  updateDescriptionProp('seriesKey', e.target.value)
-                }}
-                defaultValue={configureData.dataDescription.seriesKey}
-              >
-                <option value=''>Choose an option</option>
-                {Object.keys(firstDataRow).map((value, index) => (
-                  <option value={value} key={index}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <DataColumnRoles
+              firstRow={firstDataRow}
+              description={configureData.dataDescription}
+              updateDescriptionProp={updateDescriptionProp}
+              seriesOnly
+            />
           )}
           {configureData.dataDescription.horizontal === false &&
             configureData.dataDescription.series === true &&
@@ -151,44 +155,31 @@ const DataDesigner = (props: DataDesignerProps) => {
                   <div className='mb-1'>
                     Are the series values in your data represented in a single row, or across multiple rows?
                   </div>
-                  <div className='grid grid-gap-2 mb-4'>
-                    <div className='column'>
-                      <button
-                        className={
-                          'cove-data-designer__button' +
-                          (configureData.dataDescription.singleRow === true ? ' active' : '')
-                        }
-                        onClick={() => {
-                          updateDescriptionProp('singleRow', true)
-                        }}
-                      >
-                        <Card>
-                          <strong className='cove-heading--3'>Single Row</strong>
-                          <p className='mb-1'>Each row contains the data for an individual series in itself.</p>
-                          {DATA_TABLE_SINGLE_ROW}
-                        </Card>
-                      </button>
-                    </div>
-                    <div className='column'>
-                      <button
-                        className={
-                          'cove-data-designer__button' +
-                          (configureData.dataDescription.singleRow === false ? ' active' : '')
-                        }
-                        onClick={() => {
-                          updateDescriptionProp('singleRow', false)
-                        }}
-                      >
-                        <Card>
-                          <strong className='cove-heading--3'>Multiple Rows</strong>
-                          <p className='mb-1'>Each series data is broken out into multiple rows.</p>
-                          {DATA_TABLE_MULTI_ROW}
-                        </Card>
-                      </button>
-                    </div>
+                  <div className='cove-data-designer__choices mb-4'>
+                    <DataChoice
+                      title='Series are in separate columns'
+                      description='Each series has its own column of values.'
+                      example={DATA_TABLE_SINGLE_ROW}
+                      selected={configureData.dataDescription.singleRow === true}
+                      onClick={() => updateDescriptionProp('singleRow', true)}
+                    />
+                    <DataChoice
+                      title='Series are in separate rows'
+                      description='One column identifies the series. Each row contains a category and its value.'
+                      example={DATA_TABLE_MULTI_ROW}
+                      selected={configureData.dataDescription.singleRow === false}
+                      onClick={() => updateDescriptionProp('singleRow', false)}
+                    />
                   </div>
                 </div>
-                {configureData.dataDescription.singleRow === false && (
+                {configureData.dataDescription.singleRow === false && !hasLegacyValueFields && (
+                  <DataColumnRoles
+                    firstRow={firstDataRow}
+                    description={configureData.dataDescription}
+                    updateDescriptionProp={updateDescriptionProp}
+                  />
+                )}
+                {configureData.dataDescription.singleRow === false && hasLegacyValueFields && (
                   <>
                     <div className='mb-2'>
                       <div className='mb-1'>
@@ -239,9 +230,10 @@ const DataDesigner = (props: DataDesignerProps) => {
                                 {valueKey}
                                 <button
                                   onClick={() => {
-                                    let newValueKeys = configureData.dataDescription.valueKeysTallSupport
-                                    newValueKeys.splice(index, 1)
-                                    updateDescriptionProp('valueKeysTallSupport', newValueKeys)
+                                    updateDescriptionProp(
+                                      'valueKeysTallSupport',
+                                      configureData.dataDescription.valueKeysTallSupport.filter((_, i) => i !== index)
+                                    )
                                   }}
                                 >
                                   X
@@ -291,9 +283,10 @@ const DataDesigner = (props: DataDesignerProps) => {
                                 {ignoredKey}
                                 <button
                                   onClick={() => {
-                                    let newIgnoredKeys = configureData.dataDescription.ignoredKeys
-                                    newIgnoredKeys.splice(index, 1)
-                                    updateDescriptionProp('ignoredKeys', newIgnoredKeys)
+                                    updateDescriptionProp(
+                                      'ignoredKeys',
+                                      configureData.dataDescription.ignoredKeys.filter((_, i) => i !== index)
+                                    )
                                   }}
                                 >
                                   X
@@ -429,7 +422,12 @@ const DataDesigner = (props: DataDesignerProps) => {
           )}
         </>
       )}
-      {configureData.dataDescription && configureData.formattedData && <div>Data configured successfully</div>}
+      {configureData.dataDescription &&
+        configureData.formattedData &&
+        !hasIncompleteColumnRoles(configureData.dataDescription) &&
+        !getColumnRoleConfigurationIssue(configureData.dataDescription, configureData.formattedData) && (
+          <div>Data configured successfully</div>
+        )}
     </div>
   )
 }

@@ -35,7 +35,7 @@ Use the example in [README.md](./README.md) for the copy-pasteable minimum confi
 | `data` | `object[]` | No | `[]` | Legacy inline data used to seed the dashboard when named datasets are not provided. | An empty array is enough for a dashboard that only renders markup or chrome. |
 | `dataUrl` | `string` | No | None | Remote data source for legacy single-dataset dashboards. | When present, the loader fetches data at runtime. |
 | `datasets` | `Record<string, DataSet>` | No | None | Named datasets used by the dashboard and its child visualizations. | Map keys are stable internal identifiers. Each child viz points at one with `dataKey`; use the optional dataset `label` for an editable user-facing name. |
-| `datasets.*.label` | `string` | No | Dataset map key | User-facing dataset name shown in dashboard editor controls. | Editing a label does not change the dataset key or any `dataKey` references. Existing configs can omit it. |
+| `datasets.*.label` | `string` | No | Dataset map key | User-facing dataset name shown in dashboard editor controls. | File replacement uses the new filename as the dataset name unless the author edits the name during replacement. Editing a label does not change the dataset key or any `dataKey` references. Existing configs can omit it. |
 | `datasets.*.loadQueryParam` | `string` | No | None | Browser query-string parameter appended to that dataset's `dataUrl` at load time. | Used for dataset URLs that need to be varied by the embedding page's query string. |
 
 Rows, datasets, and child visualizations also use the shared [`ConfigureData`](https://github.com/CDCgov/cdc-open-viz/blob/main/packages/core/CONFIG.md#configuredata) fields described in the core reference. Named dataset entries use shared [`DataSet`](https://github.com/CDCgov/cdc-open-viz/blob/main/packages/core/CONFIG.md#dataset).
@@ -74,7 +74,7 @@ During load and save cleanup, current dashboard flows prefer named `datasets`. L
 | `rows[].dashboardCondition` | `DashboardCondition` | No | None | Optional post-filter visibility rule for the entire row. | Evaluated after shared dashboard filtering; unresolved inputs hide the row. Not supported on toggle or multi-viz rows in v1. |
 | `rows[].toggle` | `boolean` | No | `false` | Turns a row into a toggle row. | Only one column is shown at a time. |
 | `rows[].equalHeight` | `boolean` | No | `false` | Forces equal-height cards within the row. | TP5 layouts may also trigger equalization automatically. |
-| `rows[].multiVizColumn` | `string` | No | None | Column used to split one visualization into multiple cards. | Used by multi-viz dashboard flows. |
+| `rows[].multiVizColumn` | `string` | No | None | Column used to split one visualization into multiple cards. | Turning off **Configure Multiple Visualizations** clears the column and turns off expand/collapse controls for that row. |
 | `rows[].expandCollapseAllButtons` | `boolean` | No | `false` | Adds expand/collapse-all controls to multi-viz rows. | Only meaningful when `multiVizColumn` is set. |
 | `visualizations` | `Record<string, AnyVisualization>` | Yes | `{}` in practice | Child visualizations rendered by the dashboard. | Each nested config follows the child package contract for `chart`, `map`, `data-bite`, `waffle-chart`, `markup-include`, `table`, or `dashboardFilters`. Legacy saved `filtered-text` configs are upgraded automatically to `markup-include`; new authored text should use `markup-include`. |
 

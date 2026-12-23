@@ -189,7 +189,7 @@ export const MAP003: Story = {
       await step('Configure the imported data and verify the world map uses numeric values', async () => {
         const verticalButton = canvas.getByRole('button', { name: /^Vertical/ })
         await user.click(verticalButton)
-        await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
+        await user.click(canvas.getByRole('button', { name: 'One Series', exact: true }))
 
         await configureImportedVisualization(canvas, user)
         const typeAccordion = await openEditorAccordion(canvasElement, 'Type')
@@ -529,7 +529,7 @@ export const WorldCountryAliasImport: Story = {
 
     const vertical = canvas.getByRole('button', { name: /^Vertical/ })
     await user.click(vertical)
-    await user.click(canvas.getByRole('button', { name: 'No', exact: true }))
+    await user.click(canvas.getByRole('button', { name: 'One Series', exact: true }))
     await configureImportedVisualization(canvas, user)
 
     const columnsAccordion = await openEditorAccordion(canvasElement, 'Columns')

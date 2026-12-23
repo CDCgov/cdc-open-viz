@@ -158,9 +158,9 @@ export const BOX001: Story = {
       const configure = await canvas.findByRole('button', { name: 'Configure your visualization' })
       expect(configure).toBeVisible()
       expect(configure).toBeEnabled()
-      expect(canvas.queryByText('Data Orientation')).toBeNull()
-      expect(canvas.queryByText('Are there multiple series represented in your data?')).toBeNull()
-      expect(canvas.queryByRole('button', { name: /^Single Row/ })).toBeNull()
+      expect(canvas.queryByText('How are the values arranged in your file?')).toBeNull()
+      expect(canvas.queryByText('Does your file contain a single series or multiple series?')).toBeNull()
+      expect(canvas.queryByRole('button', { name: 'Series are in separate columns' })).toBeNull()
 
       await user.click(configure)
       await waitForEditor(canvas)
