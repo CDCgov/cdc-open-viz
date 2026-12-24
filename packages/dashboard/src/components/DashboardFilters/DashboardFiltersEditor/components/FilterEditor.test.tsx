@@ -366,14 +366,51 @@ describe('FilterEditor nested dropdown display toggle', () => {
       />
     )
 
-    const expandButtons = screen.getAllByLabelText('Expand')
-    fireEvent.click(expandButtons[0])
+    fireEvent.click(screen.getByText('Filter scope'))
 
     expect(screen.getByText('Row 1')).toBeInTheDocument()
     expect(screen.queryByText('Row 1 Dashboard Condition')).not.toBeInTheDocument()
     expect(screen.queryByText('Row 1 Column 1 Component 1 Dashboard Condition')).not.toBeInTheDocument()
     expect(screen.queryByText('Row 2 Dashboard Condition')).not.toBeInTheDocument()
     expect(screen.queryByText('Row 2 Column 1 Dashboard Condition')).not.toBeInTheDocument()
+  })
+
+  it('places filter scope after the query-string default and writes the existing usedBy field', () => {
+    const filter = { ...createNestedFilter('datafilter'), filterStyle: 'dropdown' }
+    const updateFilterProp = vi.fn()
+    render(
+      <FilterEditor
+        config={{ ...baseConfig, dashboard: { sharedFilters: [filter] } }}
+        filter={filter}
+        filterIndex={0}
+        toggleNestedQueryParameters={vi.fn()}
+        updateFilterProp={updateFilterProp}
+      />
+    )
+    const summary = screen.getByText('Filter scope')
+    const queryLabel = screen.getByText('Default Value Set By Query String Parameter:')
+    expect(queryLabel.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(summary)
+    expect(updateFilterProp).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'First Markup' }))
+    expect(updateFilterProp).toHaveBeenLastCalledWith('usedBy', ['viz-2', 0])
+  })
+
+  it('uses the same scope selector for filename filters without changing dataset rewrite targets', () => {
+    const filter = createFileNameFilter()
+    const updateFilterProp = vi.fn()
+    render(
+      <FilterEditor
+        config={{ ...baseConfig, dashboard: { sharedFilters: [filter] } }}
+        filter={filter}
+        filterIndex={0}
+        toggleNestedQueryParameters={vi.fn()}
+        updateFilterProp={updateFilterProp}
+      />
+    )
+    fireEvent.click(screen.getByText('Filter scope'))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'First Markup' }))
+    expect(updateFilterProp).toHaveBeenLastCalledWith('usedBy', ['viz-2', 0])
   })
 
   it('updates dashboard shared filter note text', async () => {
