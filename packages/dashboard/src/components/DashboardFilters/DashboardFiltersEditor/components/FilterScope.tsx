@@ -86,9 +86,7 @@ export default function FilterScope({ config, filter, onChange }: Props) {
       </summary>
       <div className='filter-scope__body'>
         <p className='filter-scope__intro'>
-          Select where this filter applies. Checkboxes appear on rows or individual components, depending on where their
-          data is configured. To change which level has checkboxes, configure the data source on the row or on its
-          individual components in the dashboard editor.
+          Select where this filter applies. Available checkboxes depend on how each row and component is configured.
         </p>
         {!options.length && <p>No selectable rows or components are available.</p>}
         {config.rows.map((row, rowIndex) => {

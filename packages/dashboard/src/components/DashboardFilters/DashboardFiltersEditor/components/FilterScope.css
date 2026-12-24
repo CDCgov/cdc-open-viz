@@ -133,6 +133,13 @@
   font-weight: 600;
 }
 
+.filter-scope .filter-scope__card .filter-scope__name {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
 .filter-scope .filter-scope__description {
   color: #515151;
   font-size: 0.75rem;
