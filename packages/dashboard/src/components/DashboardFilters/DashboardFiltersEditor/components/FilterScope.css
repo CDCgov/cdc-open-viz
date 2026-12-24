@@ -1,0 +1,150 @@
+.filter-scope {
+  border: 1px solid #c8c8c8;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+/* Expanding the target list should not move the editor's scroll position. */
+.editor-panel:has(.filter-scope),
+.cove-editor__panel:has(.filter-scope) {
+  overflow-anchor: none;
+}
+
+.filter-scope > summary {
+  background: var(--lightestGray, #f5f5f5);
+  border-radius: 3px;
+  cursor: pointer;
+  display: block;
+  font-weight: 600;
+  list-style: none;
+  padding: 0.65rem 2rem 0.65rem 0.65rem;
+  position: relative;
+}
+
+.filter-scope > summary::-webkit-details-marker {
+  display: none;
+}
+
+.filter-scope > summary::before {
+  border-bottom: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  content: '';
+  height: 7px;
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%) rotate(-45deg);
+  transition: transform 0.1s;
+  width: 7px;
+}
+
+.filter-scope[open] > summary {
+  border-bottom: 1px solid #c8c8c8;
+  border-radius: 3px 3px 0 0;
+}
+
+.filter-scope[open] > summary::before {
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.filter-scope .filter-scope__summary {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  margin-top: 0.2rem;
+}
+
+.filter-scope .filter-scope__body {
+  padding: 0 0.5rem 0.5rem;
+}
+
+.filter-scope p {
+  font-size: 0.8rem;
+  margin: 0.5rem 0;
+}
+
+.filter-scope .filter-scope__intro {
+  line-height: 1.5;
+}
+
+.filter-scope .filter-scope__row {
+  border: 1px solid #c8c8c8;
+  border-radius: 3px;
+  margin-top: 0.75rem;
+  overflow: hidden;
+}
+
+.filter-scope .filter-scope__row-heading {
+  background: #f0f3f5;
+  padding: 0.5rem;
+}
+
+.filter-scope .filter-scope__columns {
+  display: grid;
+  gap: 0.3rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  padding: 0.3rem;
+}
+
+.filter-scope .filter-scope__column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.filter-scope .filter-scope__card {
+  background: #fff;
+  border: 1px solid #dedede;
+  box-sizing: border-box;
+  flex: 1;
+  padding: 0.4rem;
+}
+
+.filter-scope label.filter-scope__target {
+  align-items: flex-start;
+  cursor: pointer;
+  display: flex;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  text-transform: none;
+}
+
+.filter-scope .filter-scope__target input[type='checkbox'] {
+  flex: 0 0 auto;
+  height: 1rem;
+  margin: 0.15rem 0 0;
+  width: 1rem;
+}
+
+.filter-scope .filter-scope__target > span {
+  min-width: 0;
+}
+
+.filter-scope .filter-scope__name,
+.filter-scope .filter-scope__description {
+  display: block;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+.filter-scope .filter-scope__name {
+  font-weight: 600;
+}
+
+.filter-scope .filter-scope__description {
+  color: #515151;
+  font-size: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.filter-scope label.filter-scope__target:has(input:disabled) {
+  cursor: default;
+}
+
+.filter-scope summary:focus-visible,
+.filter-scope input:focus-visible {
+  outline: 2px solid #005eaa;
+  outline-offset: 2px;
+}
