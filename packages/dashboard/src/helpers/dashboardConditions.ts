@@ -67,11 +67,14 @@ export const ensureRowConditionIds = (rows: ConfigRow[]): ConfigRow[] => {
   })
 }
 
+export const dashboardConditionUsesColumnValues = (operator: DashboardCondition['operator'] | '') =>
+  operator === 'columnHasAnyValue' || operator === 'columnHasNoneOfValues'
+
 const dashboardConditionHasRequiredInputs = (dashboardCondition?: DashboardCondition) => {
   if (!dashboardCondition?.operator) return false
   if (dashboardCondition.operator === 'filtersIncomplete') return true
   if (!dashboardCondition.datasetKey) return false
-  if (dashboardCondition.operator !== 'columnHasAnyValue') return true
+  if (!dashboardConditionUsesColumnValues(dashboardCondition.operator)) return true
 
   return !!dashboardCondition.columnName && !!dashboardCondition.values?.length
 }
@@ -181,7 +184,7 @@ export const evaluateDashboardCondition = (
     return { matches: filteredData.length > 0, resolved: true }
   }
 
-  const matches = filteredData.some(row => {
+  const hasAnyMatch = filteredData.some(row => {
     const currentValue = row?.[dashboardCondition.columnName]
     return (
       currentValue !== undefined &&
@@ -190,7 +193,10 @@ export const evaluateDashboardCondition = (
     )
   })
 
-  return { matches, resolved: true }
+  return {
+    matches: dashboardCondition.operator === 'columnHasNoneOfValues' ? !hasAnyMatch : hasAnyMatch,
+    resolved: true
+  }
 }
 
 const visualizationUsesDataset = (viz: AnyVisualization | undefined, datasetKey: string) =>

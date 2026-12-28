@@ -1,4 +1,7 @@
+import { getDatasetDisplayLabel } from '@cdc/core/helpers/dashboardDatasetLabels'
+import { Datasets } from '@cdc/core/types/DataSet'
 import { DashboardCondition } from '../types/ConfigRow'
+import { dashboardConditionUsesColumnValues } from './dashboardConditions'
 
 export type DashboardConditionTypeOption = DashboardCondition['operator'] | ''
 type DashboardConditionOperator = NonNullable<DashboardCondition['operator']>
@@ -6,7 +9,8 @@ type DashboardConditionOperator = NonNullable<DashboardCondition['operator']>
 export const DASHBOARD_CONDITION_TYPE_LABELS: Record<DashboardConditionOperator, string> = {
   hasData: "Show when there's data",
   hasNoData: "Show when there's no data",
-  columnHasAnyValue: 'Show when column has a value',
+  columnHasAnyValue: 'Show when column has any of these values',
+  columnHasNoneOfValues: 'Show when column has none of these values',
   filtersIncomplete: 'Show when filters are incomplete'
 }
 
@@ -15,33 +19,50 @@ export const DASHBOARD_CONDITION_TYPE_OPTIONS: { value: DashboardConditionTypeOp
   { value: 'hasData', label: DASHBOARD_CONDITION_TYPE_LABELS.hasData },
   { value: 'hasNoData', label: DASHBOARD_CONDITION_TYPE_LABELS.hasNoData },
   { value: 'columnHasAnyValue', label: DASHBOARD_CONDITION_TYPE_LABELS.columnHasAnyValue },
+  { value: 'columnHasNoneOfValues', label: DASHBOARD_CONDITION_TYPE_LABELS.columnHasNoneOfValues },
   { value: 'filtersIncomplete', label: DASHBOARD_CONDITION_TYPE_LABELS.filtersIncomplete }
 ]
 
-export const getColumnHasAnyValueSummaryParts = (columnName?: string) => {
-  if (!columnName) return undefined
-
-  return {
-    prefix: 'Show based on the value in the ',
-    columnName,
-    suffix: ' column'
-  }
+type DashboardConditionSummaryParts = {
+  prefix: string
+  subject?: string
+  suffix?: string
+  valuePreview?: string
+  remainingValues?: string
 }
 
-export const getColumnHasAnyValueSummary = (columnName?: string) => {
-  const summaryParts = getColumnHasAnyValueSummaryParts(columnName)
+const CONDITION_SUMMARY_VALUE_LIMIT = 3
 
-  if (!summaryParts) return DASHBOARD_CONDITION_TYPE_LABELS.columnHasAnyValue
+export const getDashboardConditionSummaryParts = (
+  dashboardCondition?: DashboardCondition,
+  datasets?: Datasets
+): DashboardConditionSummaryParts => {
+  const { operator, columnName, datasetKey, values } = dashboardCondition || {}
 
-  return `${summaryParts.prefix}${summaryParts.columnName}${summaryParts.suffix}`
-}
-
-export const getDashboardConditionSummary = (dashboardCondition?: DashboardCondition) => {
-  if (!dashboardCondition?.operator) return 'Dashboard condition configured'
-
-  if (dashboardCondition.operator === 'columnHasAnyValue') {
-    return getColumnHasAnyValueSummary(dashboardCondition.columnName)
+  if (columnName && dashboardConditionUsesColumnValues(operator)) {
+    const comparison = operator === 'columnHasNoneOfValues' ? 'none' : 'any'
+    const selectedValues = Array.isArray(values) ? values : []
+    const valuePreview = selectedValues
+      .slice(0, CONDITION_SUMMARY_VALUE_LIMIT)
+      .map(value => (value === '' ? '""' : value))
+      .join(', ')
+    const remainingCount = selectedValues.length - CONDITION_SUMMARY_VALUE_LIMIT
+    return {
+      prefix: 'Show when ',
+      subject: columnName,
+      suffix: selectedValues.length ? ` has ${comparison} of: ` : ` has ${comparison} of the selected values`,
+      valuePreview,
+      remainingValues: remainingCount > 0 ? ` +${remainingCount} more` : ''
+    }
   }
 
-  return DASHBOARD_CONDITION_TYPE_LABELS[dashboardCondition.operator] || 'Dashboard condition configured'
+  if (datasetKey && (operator === 'hasData' || operator === 'hasNoData')) {
+    return {
+      prefix: 'Show when ',
+      subject: getDatasetDisplayLabel(datasetKey, datasets),
+      suffix: operator === 'hasData' ? ' has data' : ' has no data'
+    }
+  }
+
+  return { prefix: (operator && DASHBOARD_CONDITION_TYPE_LABELS[operator]) || 'Dashboard condition configured' }
 }

@@ -1,7 +1,7 @@
 export type DashboardCondition = {
   id?: string
   datasetKey?: string
-  operator?: 'hasData' | 'hasNoData' | 'columnHasAnyValue' | 'filtersIncomplete'
+  operator?: 'hasData' | 'hasNoData' | 'columnHasAnyValue' | 'columnHasNoneOfValues' | 'filtersIncomplete'
   columnName?: string
   values?: string[]
 }

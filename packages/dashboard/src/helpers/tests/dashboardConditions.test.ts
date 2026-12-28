@@ -514,6 +514,49 @@ describe('dashboardConditions', () => {
     expect(result.resolved).toBe(true)
   })
 
+  describe('column value conditions', () => {
+    const condition = {
+      id: 'column-condition-1',
+      datasetKey: 'condition-data',
+      columnName: 'status',
+      values: ['Yes', '2024', 'null', 'undefined']
+    }
+    const positiveCondition = { ...condition, operator: 'columnHasAnyValue' } as const
+    const negativeCondition = { ...condition, operator: 'columnHasNoneOfValues' } as const
+
+    it.each([
+      { name: 'matching and nonmatching rows', rows: [{ status: 'Yes' }, { status: 'No' }], hasMatch: true },
+      { name: 'only nonmatching rows', rows: [{ status: 'No' }], hasMatch: false },
+      { name: 'an empty result', rows: [], hasMatch: false },
+      { name: 'null and missing cells', rows: [{ status: null }, {}], hasMatch: false },
+      { name: 'a number matching a string', rows: [{ status: 2024 }], hasMatch: true }
+    ])('evaluates complementary conditions for $name', ({ rows, hasMatch }) => {
+      expect(evaluateDashboardCondition(positiveCondition, rows)).toEqual({ matches: hasMatch, resolved: true })
+      expect(evaluateDashboardCondition(negativeCondition, rows)).toEqual({ matches: !hasMatch, resolved: true })
+    })
+
+    it('keeps both conditions unresolved while filtered data is unavailable', () => {
+      const unresolved = { matches: false, resolved: false }
+      expect(evaluateDashboardCondition(positiveCondition)).toEqual(unresolved)
+      expect(evaluateDashboardCondition(negativeCondition)).toEqual(unresolved)
+    })
+
+    it.each([{ datasetKey: undefined }, { columnName: undefined }, { values: undefined }, { values: [] }])(
+      'requires complete settings for both operators with %j',
+      missingInput => {
+        for (const condition of [positiveCondition, negativeCondition]) {
+          const incompleteCondition = { ...condition, ...missingInput }
+          expect(
+            getDashboardConditionFilteredData(incompleteCondition, { sharedFilters: [] } as any, {
+              'condition-data': [{ status: 'No' }]
+            })
+          ).toBeUndefined()
+          expect(evaluateDashboardCondition(incompleteCondition, [])).toEqual({ matches: false, resolved: false })
+        }
+      }
+    )
+  })
+
   it('does not treat unrelated unscoped filters without matching dataset columns as unresolved', () => {
     const filteredData = getDashboardConditionFilteredData(
       { id: 'row-condition-1', datasetKey: 'condition-data', operator: 'hasData' },

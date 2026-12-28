@@ -12,7 +12,7 @@ import { createCoveId } from '@cdc/core/helpers/createCoveId'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { DashboardContext, DashboardDispatchContext } from '../DashboardContext'
 import { getColumnWidgetEntries, setColumnWidgetEntries } from '../helpers/dashboardColumnWidgets'
-import { getDashboardConditionIds } from '../helpers/dashboardConditions'
+import { dashboardConditionUsesColumnValues, getDashboardConditionIds } from '../helpers/dashboardConditions'
 import { DASHBOARD_CONDITION_TYPE_OPTIONS, DashboardConditionTypeOption } from '../helpers/dashboardConditionUi'
 import { dashboardConditionsSupportedForRow } from '../helpers/dashboardFilterTargets'
 import { DashboardCondition } from '../types/ConfigRow'
@@ -85,21 +85,21 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
   const targetLabel = columnIndex === undefined ? 'row' : 'component'
 
   const availableDatasets = Object.keys(config.datasets || {})
-  const needsValueMatch = formState.operator === 'columnHasAnyValue'
+  const usesColumnValues = dashboardConditionUsesColumnValues(formState.operator)
   const usesDashboardFilterState = formState.operator === 'filtersIncomplete'
   const hasCondition = !!formState.operator
   const shouldShowDatasetSelect = hasCondition && !usesDashboardFilterState
-  const shouldShowColumnSelect = shouldShowDatasetSelect && needsValueMatch && !!formState.datasetKey
+  const shouldShowColumnSelect = shouldShowDatasetSelect && usesColumnValues && !!formState.datasetKey
   const shouldShowValueSelect = shouldShowColumnSelect && !!formState.columnName
 
   const canSave = useMemo(() => {
     if (!hasCondition) return true
     if (usesDashboardFilterState) return true
     if (!formState.datasetKey || !formState.operator) return false
-    if (!needsValueMatch) return true
+    if (!usesColumnValues) return true
 
     return !!formState.columnName && formState.values.length > 0
-  }, [formState, hasCondition, needsValueMatch, usesDashboardFilterState])
+  }, [formState, hasCondition, usesColumnValues, usesDashboardFilterState])
 
   const updateDashboardCondition = (dashboardCondition?: DashboardCondition) => {
     if (columnIndex === undefined) {
@@ -166,7 +166,7 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
   }, [formState.datasetKey])
 
   const selectedColumnValues = useMemo(() => {
-    if (!needsValueMatch || !formState.columnName) return []
+    if (!usesColumnValues || !formState.columnName) return []
 
     const distinctValues = datasetRows.reduce((acc, row) => {
       const value = row?.[formState.columnName]
@@ -180,7 +180,7 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
     }, [] as string[])
 
     return distinctValues
-  }, [datasetRows, formState.columnName, needsValueMatch])
+  }, [datasetRows, formState.columnName, usesColumnValues])
 
   if (!supportsDashboardConditions) {
     return (
@@ -209,17 +209,18 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
               label='Condition Type'
               options={DASHBOARD_CONDITION_TYPE_OPTIONS}
               tooltip={tooltipIcon(
-                `Choose whether this ${targetLabel} should appear when the filtered condition dataset has data, has no data, contains one of the selected column values, or when targeted filters are incomplete. Use "Show when filters are incomplete" for static helper content, such as a markup include message explaining that filters must be selected to proceed.`
+                `Choose whether this ${targetLabel} should appear when the filtered condition dataset has data, has no data, contains any or none of the selected column values, or when targeted filters are incomplete. Use "Show when filters are incomplete" for static helper content, such as a markup include message explaining that filters must be selected to proceed.`
               )}
               value={formState.operator}
               onChange={event => {
                 const operator = event.target.value as DashboardConditionTypeOption
+                const nextUsesColumnValues = dashboardConditionUsesColumnValues(operator)
                 setFormState(currentState => ({
                   ...currentState,
                   operator,
                   datasetKey: operator && operator !== 'filtersIncomplete' ? currentState.datasetKey : '',
-                  columnName: operator === 'columnHasAnyValue' ? currentState.columnName : '',
-                  values: operator === 'columnHasAnyValue' ? currentState.values : []
+                  columnName: nextUsesColumnValues ? currentState.columnName : '',
+                  values: nextUsesColumnValues ? currentState.values : []
                 }))
               }}
             />
@@ -276,7 +277,9 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
                         <span className='edit-label column-heading'>
                           Column Values
                           {tooltipIcon(
-                            'Choose one or more matching values from the selected column. This condition passes when the filtered dataset contains at least one row with one of these values.'
+                            formState.operator === 'columnHasNoneOfValues'
+                              ? 'Choose one or more values from the selected column. This condition passes when no filtered row contains any of these values.'
+                              : 'Choose one or more matching values from the selected column. This condition passes when the filtered dataset contains at least one row with one of these values.'
                           )}
                         </span>
                         <MultiSelect
@@ -321,7 +324,7 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
                   nextCondition.datasetKey = formState.datasetKey
                 }
 
-                if (needsValueMatch) {
+                if (usesColumnValues) {
                   nextCondition.columnName = formState.columnName
                   nextCondition.values = formState.values
                 }

@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardContext, initialState } from '../DashboardContext'
+import { getFilteredData } from '../helpers/getFilteredData'
 import VisualizationRow from './VisualizationRow'
 
 const visualizationProps = vi.hoisted(() => ({
@@ -270,6 +271,104 @@ describe('VisualizationRow', () => {
     }
     expect(screen.queryByText('Should not render')).not.toBeInTheDocument()
     expect(container.querySelectorAll('[data-row-index]').length).toBe(1)
+  })
+
+  it.each([
+    { name: 'matching rows', region: 'North', mapVisible: true, fallbackVisible: false },
+    { name: 'nonmatching rows', region: 'South', mapVisible: false, fallbackVisible: true },
+    { name: 'no rows', region: 'West', mapVisible: false, fallbackVisible: true },
+    { name: 'an unresolved filter', region: '', mapVisible: false, fallbackVisible: false }
+  ])('renders complementary stack items with $name', async ({ region, mapVisible, fallbackVisible }) => {
+    const condition = { datasetKey: 'condition-data', columnName: 'status', values: ['Yes'] }
+    const row = {
+      columns: [
+        {
+          width: 12,
+          widgets: [
+            {
+              widget: 'map-widget',
+              dashboardCondition: { ...condition, id: 'map-condition', operator: 'columnHasAnyValue' }
+            },
+            {
+              widget: 'markup-fallback',
+              dashboardCondition: { ...condition, id: 'fallback-condition', operator: 'columnHasNoneOfValues' }
+            }
+          ]
+        }
+      ],
+      expandCollapseAllButtons: false
+    } as const
+    const contextValue = {
+      ...initialState,
+      config: {
+        type: 'dashboard',
+        dashboard: {
+          sharedFilters: [
+            {
+              key: 'region',
+              type: 'datafilter',
+              columnName: 'region',
+              showDropdown: true,
+              active: region,
+              usedBy: ['map-widget', 'markup-fallback']
+            }
+          ]
+        },
+        datasets: {},
+        rows: [row],
+        visualizations: {
+          'map-widget': {
+            uid: 'map-widget',
+            type: 'map',
+            general: { title: 'Status map' },
+            dataKey: 'condition-data'
+          },
+          'markup-fallback': {
+            uid: 'markup-fallback',
+            type: 'markup-include',
+            visualizationType: 'markup-include',
+            contentEditor: { title: 'No matching locations' }
+          }
+        }
+      } as any,
+      data: {
+        'condition-data': [
+          { status: 'Yes', region: 'North' },
+          { status: 'No', region: 'North' },
+          { status: 'No', region: 'South' }
+        ]
+      },
+      isEditor: false
+    }
+
+    const { container } = render(
+      <DashboardContext.Provider value={{ ...contextValue, filteredData: getFilteredData(contextValue) }}>
+        <VisualizationRow
+          allExpanded
+          groupName=''
+          row={contextValue.config.rows[0]}
+          rowIndex={0}
+          inNoDataState={false}
+          setSharedFilter={vi.fn()}
+          updateChildConfig={vi.fn()}
+          apiFilterDropdowns={{}}
+          currentViewport={{} as any}
+          interactionLabel='dashboard-test'
+        />
+      </DashboardContext.Provider>
+    )
+
+    if (mapVisible) {
+      expect(await screen.findByText('Status map')).toBeInTheDocument()
+    } else {
+      expect(screen.queryByText('Status map')).not.toBeInTheDocument()
+    }
+    if (fallbackVisible) {
+      expect(await screen.findByText('No matching locations')).toBeInTheDocument()
+    } else {
+      expect(screen.queryByText('No matching locations')).not.toBeInTheDocument()
+    }
+    expect(container.querySelectorAll('[data-row-index]')).toHaveLength(region ? 1 : 0)
   })
 
   it('does not render raw legacy filtered-text widgets that bypass migration', () => {
