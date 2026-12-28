@@ -173,7 +173,7 @@ describe('Row', () => {
           expandCollapseAllButtons: false
         },
         {
-          columns: [{ width: 12, widget: 'dashboard-filters-1' }],
+          columns: [{ width: 12, widgets: [{ widget: 'dashboard-filters-1' }] }],
           dashboardCondition: { id: 'condition-1', datasetKey: 'condition-data', operator: 'hasData' },
           expandCollapseAllButtons: false
         }

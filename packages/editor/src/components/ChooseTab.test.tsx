@@ -38,6 +38,49 @@ describe('ChooseTab', () => {
     vi.restoreAllMocks()
   })
 
+  it('migrates pasted chart JSON before opening Import Data', () => {
+    const dispatch = vi.fn()
+
+    render(
+      <ConfigContext.Provider
+        value={
+          {
+            config: {},
+            tempConfig: null,
+            errors: [],
+            currentViewport: 'lg',
+            globalActive: 0,
+            setTempConfig: vi.fn()
+          } as any
+        }
+      >
+        <EditorDispatchContext.Provider value={dispatch}>
+          <ChooseTab />
+        </EditorDispatchContext.Provider>
+      </ConfigContext.Provider>
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('{ }'), {
+      target: {
+        value: JSON.stringify({
+          type: 'chart',
+          version: '4.26.11',
+          smallMultiples: { mode: 'by-column', tileTitles: { CA: 'California' } }
+        })
+      }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Load', exact: true }))
+
+    expect(dispatch).toHaveBeenNthCalledWith(1, {
+      type: 'EDITOR_SET_CONFIG',
+      payload: expect.objectContaining({
+        type: 'chart',
+        smallMultiples: { mode: 'by-column', tileTitles: { CA: 'California' }, titleTemplate: '{{tileTitle}}' }
+      })
+    })
+    expect(dispatch).toHaveBeenNthCalledWith(2, { type: 'EDITOR_SET_GLOBALACTIVE', payload: 1 })
+  })
+
   it('shows Network and Dendrogram without COVE developer mode', () => {
     render(
       <ConfigContext.Provider

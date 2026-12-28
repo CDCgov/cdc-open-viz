@@ -138,7 +138,7 @@ describe('shouldLoadAllFilters File Name filters', () => {
       },
       rows: [
         {
-          columns: [{ width: 12, widget: 'targetViz' }],
+          columns: [{ width: 12, widgets: [{ widget: 'targetViz' }] }],
           dashboardCondition: {
             id: 'metadata-condition',
             datasetKey: 'metadata',
@@ -179,7 +179,7 @@ describe('shouldLoadAllFilters File Name filters', () => {
           }
         }
       },
-      rows: [{ columns: [{ width: 12, widget: 'targetViz' }] }],
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'targetViz' }] }] }],
       datasets: {
         targetData: { data: [] },
         footnoteData: { data: [] }

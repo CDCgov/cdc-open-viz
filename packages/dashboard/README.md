@@ -21,7 +21,7 @@ import CdcDashboard from '@cdc/dashboard'
 
 const config = {
   type: 'dashboard',
-  version: '4.26.4',
+  version: '4.27.1',
   dashboard: {
     theme: 'theme-blue',
     title: 'Dashboard Example',
@@ -34,7 +34,7 @@ const config = {
       columns: [
         {
           width: 12,
-          widget: 'markup-1'
+          widgets: [{ widget: 'markup-1' }]
         }
       ]
     }

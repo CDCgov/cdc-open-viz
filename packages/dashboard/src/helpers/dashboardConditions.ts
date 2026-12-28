@@ -3,7 +3,7 @@ import { ConfigRow, DashboardCondition } from '../types/ConfigRow'
 import { DashboardConfig } from '../types/DashboardConfig'
 import { createCoveId } from '@cdc/core/helpers/createCoveId'
 import { AnyVisualization } from '@cdc/core/types/Visualization'
-import { getConditionalWidgets, hasConditionalWidgets, resolveColumnWidgetEntry } from './dashboardColumnWidgets'
+import { getColumnWidgetEntries, setColumnWidgetEntries } from './dashboardColumnWidgets'
 import { filterData, getClientSideFilterColumnName, isFilterAtResetState } from './filterData'
 import {
   dashboardConditionsSupportedForRow,
@@ -25,7 +25,7 @@ export const getDashboardConditionIds = (rows: ConfigRow[] = []) =>
     const rowConditionIds = row.dashboardCondition?.id ? [row.dashboardCondition.id] : []
     const columnConditionIds =
       row.columns?.flatMap(column =>
-        getConditionalWidgets(column).flatMap(entry =>
+        getColumnWidgetEntries(column).flatMap(entry =>
           entry.dashboardCondition?.id ? [entry.dashboardCondition.id] : []
         )
       ) || []
@@ -49,28 +49,18 @@ export const ensureRowConditionIds = (rows: ConfigRow[]): ConfigRow[] => {
     }
 
     if (Array.isArray(nextRow.columns)) {
-      nextRow.columns = nextRow.columns.map(column => {
-        if (hasConditionalWidgets(column)) {
-          return {
-            ...column,
-            conditionalWidgets: getConditionalWidgets(column).map(entry => {
-              if (!entry.dashboardCondition || entry.dashboardCondition.id) return entry
+      nextRow.columns = nextRow.columns.map(column =>
+        setColumnWidgetEntries(
+          column,
+          getColumnWidgetEntries(column).map(entry => {
+            if (!entry.dashboardCondition || entry.dashboardCondition.id) return entry
 
-              const id = createCoveId('condition', { existingIds: existingConditionIds })
-              existingConditionIds.add(id)
-
-              return {
-                ...entry,
-                dashboardCondition: {
-                  ...entry.dashboardCondition,
-                  id
-                }
-              }
-            })
-          }
-        }
-        return column
-      })
+            const id = createCoveId('condition', { existingIds: existingConditionIds })
+            existingConditionIds.add(id)
+            return { ...entry, dashboardCondition: { ...entry.dashboardCondition, id } }
+          })
+        )
+      )
     }
 
     return nextRow
@@ -95,7 +85,7 @@ export const dashboardRowsUseFiltersIncomplete = (rows: ConfigRow[] = []) =>
     if (dashboardConditionUsesFiltersIncomplete(row.dashboardCondition)) return true
 
     return row.columns?.some(column =>
-      getConditionalWidgets(column).some(entry => dashboardConditionUsesFiltersIncomplete(entry.dashboardCondition))
+      getColumnWidgetEntries(column).some(entry => dashboardConditionUsesFiltersIncomplete(entry.dashboardCondition))
     )
   })
 
@@ -106,7 +96,7 @@ export const getDashboardConditionDatasetKeys = (rows: ConfigRow[] = []) =>
     const rowDatasetKey = row.dashboardCondition?.datasetKey ? [row.dashboardCondition.datasetKey] : []
     const columnDatasetKeys =
       row.columns?.flatMap(column =>
-        getConditionalWidgets(column).flatMap(entry =>
+        getColumnWidgetEntries(column).flatMap(entry =>
           entry.dashboardCondition?.datasetKey ? [entry.dashboardCondition.datasetKey] : []
         )
       ) || []
@@ -264,18 +254,11 @@ export const shouldSuppressFetchErrorForHiddenDataset = ({
     columnIndex: number,
     widgetKey: string
   ) => {
-    const column = row.columns?.[columnIndex]
-    const resolvedEntry = resolveColumnWidgetEntry(column, {
-      evaluateCondition: (dashboardCondition, entry) => {
-        const filterTarget = row.dataKey ? rowIndex : entry?.widget || ''
-        return evaluateCondition(dashboardCondition, filterTarget)
-      }
-    })
+    const entry = getColumnWidgetEntries(row.columns[columnIndex]).find(entry => entry.widget === widgetKey)
+    if (!entry?.dashboardCondition) return false
 
-    if (!resolvedEntry) return false
-    if (!resolvedEntry.resolved) return undefined
-
-    return resolvedEntry.widget !== widgetKey
+    const evaluation = evaluateCondition(entry.dashboardCondition, row.dataKey ? rowIndex : widgetKey)
+    return evaluation.resolved ? !evaluation.matches : undefined
   }
 
   for (const [vizKey, viz] of Object.entries(visualizations)) {
@@ -306,7 +289,15 @@ export const shouldSuppressFetchErrorForHiddenDataset = ({
     if (row.toggle || row.multiVizColumn || row.originalMultiVizColumn) return false
 
     const rowHidden = rowIsHiddenByCondition(row, rowIndex)
-    if (rowHidden === undefined || !rowHidden) return false
+    if (rowHidden === undefined) return false
+    if (rowHidden) continue
+
+    const hasConsumerThatMayBeVisible = row.columns.some((column, columnIndex) =>
+      getColumnWidgetEntries(column).some(
+        ({ widget }) => widgetIsHiddenByColumnCondition(row, rowIndex, columnIndex, widget) !== true
+      )
+    )
+    if (hasConsumerThatMayBeVisible || !row.columns.some(column => getColumnWidgetEntries(column).length)) return false
   }
 
   return foundDatasetConsumer

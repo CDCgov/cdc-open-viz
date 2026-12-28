@@ -1,134 +1,49 @@
-import { describe, expect, it, vi } from 'vitest'
-import {
-  getColumnWidgetEntries,
-  hasAuthoredWidgetEntries,
-  normalizeConditionalColumn,
-  resolveColumnWidgetEntry
-} from '../dashboardColumnWidgets'
+import { describe, expect, it } from 'vitest'
+import { getColumnWidgetEntries, setColumnWidgetEntries } from '../dashboardColumnWidgets'
+import { getConditionEligibleColumns } from '../dashboardRowVisibility'
+import type { ConfigRow } from '../../types/ConfigRow'
 
-describe('dashboardColumnWidgets', () => {
-  it('resolves simple columns through column.widget', () => {
-    expect(
-      resolveColumnWidgetEntry({
-        width: 12,
-        widget: 'viz-1'
-      } as any)
-    ).toMatchObject({ widget: 'viz-1', matches: true })
+describe('dashboard column widgets', () => {
+  const condition = { id: 'condition-1', operator: 'hasData', datasetKey: 'source' } as const
+
+  it('reads and writes one unconditional item as an array', () => {
+    const column = { width: 6, widgets: [{ widget: 'viz-1' }] }
+    expect(getColumnWidgetEntries(column)).toEqual([{ widget: 'viz-1' }])
+    expect(setColumnWidgetEntries(column, [{ widget: 'viz-1' }])).toEqual(column)
   })
 
-  it('resolves the first matching conditional widget in author order', () => {
-    const evaluateCondition = vi
-      .fn()
-      .mockImplementation(condition => ({ matches: condition?.id === 'condition-2', resolved: true }))
-
-    const result = resolveColumnWidgetEntry(
-      {
-        width: 12,
-        conditionalWidgets: [
-          { widget: 'viz-1', dashboardCondition: { id: 'condition-1', operator: 'hasData' } },
-          { widget: 'viz-2', dashboardCondition: { id: 'condition-2', operator: 'hasData' } },
-          { widget: 'viz-3', dashboardCondition: { id: 'condition-3', operator: 'hasData' } }
-        ]
-      } as any,
-      { evaluateCondition }
-    )
-
-    expect(result).toMatchObject({ widget: 'viz-2', matches: true })
-    expect(evaluateCondition).toHaveBeenCalledTimes(2)
-  })
-
-  it('passes the conditional widget entry to the condition evaluator', () => {
-    const conditionalEntry = { widget: 'viz-1', dashboardCondition: { id: 'condition-1', operator: 'hasData' } }
-    const evaluateCondition = vi.fn().mockReturnValue({ matches: true, resolved: true })
-
-    resolveColumnWidgetEntry(
-      {
-        width: 12,
-        conditionalWidgets: [conditionalEntry]
-      } as any,
-      { evaluateCondition }
-    )
-
-    expect(evaluateCondition).toHaveBeenCalledWith(conditionalEntry.dashboardCondition, conditionalEntry)
-  })
-
-  it('returns an empty resolution when no conditional widget matches', () => {
-    const result = resolveColumnWidgetEntry(
-      {
-        width: 12,
-        conditionalWidgets: [
-          { widget: 'viz-1', dashboardCondition: { id: 'condition-1', operator: 'hasData' } },
-          { widget: 'viz-2', dashboardCondition: { id: 'condition-2', operator: 'hasData' } }
-        ]
-      } as any,
-      {
-        evaluateCondition: () => ({ matches: false, resolved: true })
-      }
-    )
-
-    expect(result).toEqual({ widget: undefined, matches: false, resolved: true })
-  })
-
-  it('returns an unresolved empty resolution when no conditional widget matches and a condition is unresolved', () => {
-    const result = resolveColumnWidgetEntry(
-      {
-        width: 12,
-        conditionalWidgets: [
-          { widget: 'viz-1', dashboardCondition: { id: 'condition-1', operator: 'hasData' } },
-          { widget: 'viz-2', dashboardCondition: { id: 'condition-2', operator: 'hasData' } }
-        ]
-      } as any,
-      {
-        evaluateCondition: condition => ({
-          matches: false,
-          resolved: condition?.id !== 'condition-1'
-        })
-      }
-    )
-
-    expect(result).toEqual({ widget: undefined, matches: false, resolved: false })
-  })
-
-  it('collapses a one-entry conditional column back to simple mode when the condition is removed', () => {
-    expect(
-      normalizeConditionalColumn({
-        width: 12,
-        widget: undefined,
-        conditionalWidgets: [{ widget: 'viz-1' }]
-      } as any)
-    ).toMatchObject({
-      width: 12,
-      widget: 'viz-1',
-      conditionalWidgets: undefined
+  it('omits unfilled slots', () => {
+    const column = { width: 6, widgets: [{ widget: 'viz-1' }, { widget: '' }] }
+    expect(setColumnWidgetEntries(column, getColumnWidgetEntries(column))).toEqual({
+      width: 6,
+      widgets: [{ widget: 'viz-1' }]
     })
   })
 
-  it('keeps one-entry conditional columns in conditional mode when the remaining entry still has a condition', () => {
-    expect(
-      normalizeConditionalColumn({
-        width: 12,
-        conditionalWidgets: [{ widget: 'viz-1', dashboardCondition: { id: 'condition-1', operator: 'hasData' } }]
-      } as any)
-    ).toMatchObject({
-      width: 12,
-      widget: undefined,
-      conditionalWidgets: [{ widget: 'viz-1', dashboardCondition: { id: 'condition-1', operator: 'hasData' } }]
-    })
+  const row: ConfigRow = {
+    expandCollapseAllButtons: false,
+    columns: [
+      {
+        width: 6,
+        widgets: [
+          { widget: 'viz-1', dashboardCondition: condition },
+          { widget: 'viz-2', dashboardCondition: { ...condition, id: 'condition-2' } },
+          { widget: 'viz-3' }
+        ]
+      }
+    ]
+  }
+
+  it('keeps every matching entry in author order with an unconditional sibling', () => {
+    expect(getConditionEligibleColumns(row, { 'condition-1': [{}], 'condition-2': [{}] })).toEqual([
+      ['viz-1', 'viz-2', 'viz-3']
+    ])
+    expect(getConditionEligibleColumns(row, { 'condition-1': [], 'condition-2': [{}] })).toEqual([['viz-2', 'viz-3']])
+    expect(getConditionEligibleColumns(row, {})).toEqual([['viz-3']])
   })
 
-  it('ignores column.widget when conditional widgets are present', () => {
-    expect(
-      getColumnWidgetEntries({
-        width: 12,
-        widget: 'simple-viz',
-        conditionalWidgets: [{ widget: 'conditional-viz', dashboardCondition: { id: 'condition-1' } }]
-      } as any)
-    ).toEqual([{ widget: 'conditional-viz', dashboardCondition: { id: 'condition-1' } }])
-  })
-
-  it('reports whether a column has authored widget entries', () => {
-    expect(hasAuthoredWidgetEntries({ width: 12, widget: 'viz-1' } as any)).toBe(true)
-    expect(hasAuthoredWidgetEntries({ width: 12, conditionalWidgets: [{ widget: 'viz-2' }] } as any)).toBe(true)
-    expect(hasAuthoredWidgetEntries({ width: 12 } as any)).toBe(false)
+  it('hides the entire stack when its row condition fails', () => {
+    const conditionalRow = { ...row, dashboardCondition: { ...condition, id: 'row-condition' } }
+    expect(getConditionEligibleColumns(conditionalRow, { 'condition-1': [{}], 'row-condition': [] })).toEqual([[]])
   })
 })

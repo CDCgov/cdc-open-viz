@@ -52,7 +52,7 @@ describe('modernizationRecipes', () => {
     const dashboard = {
       type: 'dashboard',
       dashboard: { titleStyle: 'small' },
-      rows: [{ columns: [{ width: 12, widget: childId }] }],
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: childId }] }] }],
       visualizations: { [childId]: child }
     }
 
@@ -81,7 +81,7 @@ describe('modernizationRecipes', () => {
       type: 'dashboard',
       datasets: {},
       visualizations: Object.fromEntries(children.map(child => [child.uid, child])),
-      rows: children.map(child => ({ columns: [{ width: 12, widget: child.uid }] }))
+      rows: children.map(child => ({ columns: [{ width: 12, widgets: [{ widget: child.uid }] }] }))
     }
 
     const recipe = getModernizationRecipe(dashboard)
@@ -1749,7 +1749,7 @@ describe('modernizationRecipes', () => {
     const originalConfig = {
       type: 'dashboard',
       dashboard: { title: 'Dashboard title', titleStyle: 'small' },
-      rows: [{ columns: [{ width: 12, widget: 'child1' }] }],
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'child1' }] }] }],
       visualizations: { child1: childConfig }
     }
     const recipe = getModernizationRecipe(originalConfig) as ModernizationRecipe
@@ -1768,9 +1768,9 @@ describe('modernizationRecipes', () => {
       rows: [
         {
           columns: [
-            { width: 4, widget: 'chart1' },
-            { width: 4, widget: 'map1' },
-            { width: 4, widget: 'markup1' }
+            { width: 4, widgets: [{ widget: 'chart1' }] },
+            { width: 4, widgets: [{ widget: 'map1' }] },
+            { width: 4, widgets: [{ widget: 'markup1' }] }
           ]
         }
       ],
@@ -1795,8 +1795,8 @@ describe('modernizationRecipes', () => {
       rows: [
         {
           columns: [
-            { width: 6, widget: 'bite1' },
-            { width: 6, widget: 'waffle1' }
+            { width: 6, widgets: [{ widget: 'bite1' }] },
+            { width: 6, widgets: [{ widget: 'waffle1' }] }
           ]
         }
       ],
@@ -1822,7 +1822,7 @@ describe('modernizationRecipes', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [{ widget: 'table1' }, { widget: 'map1', dashboardCondition: { conditions: [] } }]
+              widgets: [{ widget: 'table1' }, { widget: 'map1', dashboardCondition: { conditions: [] } }]
             }
           ]
         }
@@ -1849,13 +1849,13 @@ describe('modernizationRecipes', () => {
         {
           label: 'Titled chart tab',
           dashboard: { titleStyle: 'small' },
-          rows: [{ columns: [{ width: 12, widget: 'chart1' }] }],
+          rows: [{ columns: [{ width: 12, widgets: [{ widget: 'chart1' }] }] }],
           visualizations: { chart1: { type: 'chart', title: 'Chart title', showTitle: true } }
         },
         {
           label: 'Untitled tab',
           dashboard: { titleStyle: 'large' },
-          rows: [{ columns: [{ width: 12, widget: 'bite1' }] }],
+          rows: [{ columns: [{ width: 12, widgets: [{ widget: 'bite1' }] }] }],
           visualizations: { bite1: { type: 'data-bite', title: 'Data bite title', biteStyle: 'tp5' } }
         }
       ]
@@ -3397,7 +3397,7 @@ describe('modernizationRecipes', () => {
         {
           type: 'dashboard',
           dashboard: { titleStyle: 'legacy' },
-          rows: [{ columns: [{ widget: 'chart1' }] }],
+          rows: [{ columns: [{ widgets: [{ widget: 'chart1' }] }] }],
           visualizations: { chart1: { type: 'chart', title: 'Child title', titleStyle: 'small' } }
         }
       ]

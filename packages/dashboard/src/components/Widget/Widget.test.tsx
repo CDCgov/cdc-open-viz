@@ -75,7 +75,7 @@ const renderWidget = (
                 columns: [
                   {
                     width: 12,
-                    conditionalWidgets: [
+                    widgets: [
                       {
                         widget: 'markup-1',
                         dashboardCondition: {

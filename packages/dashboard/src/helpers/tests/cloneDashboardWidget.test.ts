@@ -18,7 +18,7 @@ const makeConfig = () =>
         columns: [
           {
             width: 4,
-            conditionalWidgets: [
+            widgets: [
               {
                 widget: 'source-widget',
                 dashboardCondition: {
@@ -34,7 +34,7 @@ const makeConfig = () =>
           { width: 4 },
           {
             width: 4,
-            conditionalWidgets: [
+            widgets: [
               {
                 widget: 'existing-widget',
                 dashboardCondition: { id: 'existing-condition', operator: 'hasData', datasetKey: 'condition-data' }
@@ -68,7 +68,7 @@ const copyWidget = (config: any, sourceWidgetKey = 'source-widget', activeDashbo
   dashboard: structuredClone(config.dashboard),
   sourceDashboardIndex: activeDashboard,
   sourceDashboardCondition: structuredClone(
-    config.rows[0]?.columns[0]?.conditionalWidgets?.find(entry => entry.widget === sourceWidgetKey)?.dashboardCondition
+    config.rows[0]?.columns[0]?.widgets?.find(entry => entry.widget === sourceWidgetKey)?.dashboardCondition
   ),
   sourceFilterTarget: sourceWidgetKey
 })
@@ -105,10 +105,10 @@ describe('cloneDashboardWidget', () => {
   it('clones a simple component into an empty simple column with a fresh key and uid', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.123456789)
     const config = makeConfig()
-    delete config.rows[0].columns[0].conditionalWidgets[0].dashboardCondition
+    delete config.rows[0].columns[0].widgets[0].dashboardCondition
 
     const result = cloneDashboardWidget(config, copyWidget(config), { rowIdx: 0, colIdx: 1 })
-    const clonedWidgetKey = result.rows[0].columns[1].widget
+    const clonedWidgetKey = result.rows[0].columns[1].widgets?.[0]?.widget
 
     expect(result.tracking?.dashboardComponentPasted).toBe(true)
     expect(config.tracking).toBeUndefined()
@@ -117,8 +117,8 @@ describe('cloneDashboardWidget', () => {
     expect(clonedWidgetKey).not.toContain('copy')
     expect(result.visualizations[clonedWidgetKey].uid).toBe(clonedWidgetKey)
     expect(result.visualizations[clonedWidgetKey].contentEditor.title).toBe('Source')
-    expect(result.rows[0].columns[0].conditionalWidgets[0].widget).toBe('source-widget')
-    expect(config.rows[0].columns[1].widget).toBeUndefined()
+    expect(result.rows[0].columns[0].widgets[0].widget).toBe('source-widget')
+    expect(config.rows[0].columns[1].widgets?.[0]?.widget).toBeUndefined()
   })
 
   it('clones a component into an empty conditional slot and copies its component condition with a fresh id', () => {
@@ -126,7 +126,7 @@ describe('cloneDashboardWidget', () => {
     const config = makeConfig()
 
     const result = cloneDashboardWidget(config, copyWidget(config), { rowIdx: 0, colIdx: 2, entryIdx: 1 })
-    const clonedEntry = result.rows[0].columns[2].conditionalWidgets[1]
+    const clonedEntry = result.rows[0].columns[2].widgets[1]
 
     expect(clonedEntry.widget).toBeTruthy()
     expect(clonedEntry.widget).toMatch(/^markup-include-[a-z0-9]{8}$/)
@@ -145,7 +145,7 @@ describe('cloneDashboardWidget', () => {
   it('avoids existing visualization keys when cloning', () => {
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.123456789).mockReturnValueOnce(0.23456789)
     const config = makeConfig()
-    delete config.rows[0].columns[0].conditionalWidgets[0].dashboardCondition
+    delete config.rows[0].columns[0].widgets[0].dashboardCondition
     config.visualizations['markup-include-4fzzzxjy'] = {
       uid: 'markup-include-4fzzzxjy',
       type: 'markup-include',
@@ -154,7 +154,7 @@ describe('cloneDashboardWidget', () => {
 
     const result = cloneDashboardWidget(config, copyWidget(config), { rowIdx: 0, colIdx: 1 })
 
-    expect(result.rows[0].columns[1].widget).toBe('markup-include-8fzzzbjm')
+    expect(result.rows[0].columns[1].widgets?.[0]?.widget).toBe('markup-include-8fzzzbjm')
   })
 
   it('clones widget-scoped shared filter targets while leaving unknown and unscoped filters unchanged', () => {
@@ -162,7 +162,7 @@ describe('cloneDashboardWidget', () => {
     const config = makeConfig()
 
     const result = cloneDashboardWidget(config, copyWidget(config), { rowIdx: 0, colIdx: 2, entryIdx: 1 })
-    const clonedEntry = result.rows[0].columns[2].conditionalWidgets[1]
+    const clonedEntry = result.rows[0].columns[2].widgets[1]
 
     expect(result.dashboard.sharedFilters[0].usedBy).toEqual(['source-widget', clonedEntry.widget])
     expect(result.dashboard.sharedFilters[0].setBy).toBe('source-widget')
@@ -175,12 +175,12 @@ describe('cloneDashboardWidget', () => {
   it('uses the copied snapshot instead of the source config at paste time', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.123456789)
     const config = makeConfig()
-    delete config.rows[0].columns[0].conditionalWidgets[0].dashboardCondition
+    delete config.rows[0].columns[0].widgets[0].dashboardCondition
     const copiedWidget = copyWidget(config)
     config.visualizations['source-widget'].contentEditor.title = 'Edited after copy'
 
     const result = cloneDashboardWidget(config, copiedWidget, { rowIdx: 0, colIdx: 1 })
-    const clonedWidgetKey = result.rows[0].columns[1].widget
+    const clonedWidgetKey = result.rows[0].columns[1].widgets?.[0]?.widget
 
     expect(result.visualizations[clonedWidgetKey].contentEditor.title).toBe('Source')
   })
@@ -205,7 +205,7 @@ describe('cloneDashboardWidget', () => {
       },
       { isCrossDashboardPaste: true }
     )
-    const clonedWidgetKey = result.rows[0].columns[0].conditionalWidgets?.[0].widget
+    const clonedWidgetKey = result.rows[0].columns[0].widgets?.[0].widget
 
     expect(clonedWidgetKey).toBeTruthy()
     expect(result.visualizations[clonedWidgetKey].contentEditor.title).toBe('Source')
@@ -226,7 +226,7 @@ describe('cloneDashboardWidget', () => {
     }
 
     const result = cloneDashboardWidget(config, copyWidget(config, 'source-filter-widget'), { rowIdx: 0, colIdx: 1 })
-    const clonedWidgetKey = result.rows[0].columns[1].widget
+    const clonedWidgetKey = result.rows[0].columns[1].widgets?.[0]?.widget
 
     expect(result.visualizations[clonedWidgetKey].sharedFilterIndexes).toEqual([0, 2])
     expect(result.dashboard.sharedFilters).toHaveLength(5)
@@ -270,7 +270,7 @@ describe('cloneDashboardWidget', () => {
       },
       { isCrossDashboardPaste: true }
     )
-    const clonedWidgetKey = result.rows[0].columns[0].widget
+    const clonedWidgetKey = result.rows[0].columns[0].widgets?.[0]?.widget
 
     expect(result.visualizations[clonedWidgetKey].sharedFilterIndexes).toEqual([1, 2])
     expect(result.dashboard.sharedFilters).toHaveLength(3)

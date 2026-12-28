@@ -19,7 +19,7 @@ The important design constraint is:
 V1 supports:
 
 - one inline `dashboardCondition` per row
-- one conditional column with ordered candidate widgets when a component-level dashboard condition is needed
+- ordered visualization stacks in regular columns, with an optional condition per item
 - operators `hasData`, `hasNoData`, `columnHasAnyValue`, and `filtersIncomplete`
 - shared-filter scoping through the existing `usedBy` model
 
@@ -57,12 +57,12 @@ type DashboardCondition = {
 It is used here:
 
 - `rows[].dashboardCondition`
-- `rows[].columns[].conditionalWidgets[].dashboardCondition`
+- `rows[].columns[].widgets[].dashboardCondition`
 
-Conditional columns also introduce:
+Each stack entry uses this shape.
 
 ```ts
-type ConditionalWidget = {
+type DashboardColumnWidget = {
   widget: string
   dashboardCondition?: DashboardCondition
 }
@@ -76,8 +76,8 @@ Notes:
 - `datasetKey` may differ from the dataset used by the controlled visualization.
 - `filtersIncomplete` is a dashboard-state condition and does not use `datasetKey`, `columnName`, or `values`.
 - `columnName` and `values` are only meaningful for `columnHasAnyValue`.
-- component-level conditions always live on `conditionalWidgets[]` entries.
-- saving the first component condition converts a simple `column.widget` into `conditionalWidgets[0]`.
+- Component conditions live on `widgets[]` entries. Every populated column uses `widgets`, including columns with a single unconditional item.
+- The 4.27.1 config migration converts older column shapes and preserves authored order and condition ids. Each converted entry is evaluated independently.
 
 ## High-Level Flow
 
@@ -117,7 +117,7 @@ This logic lives in:
 
 ### Phase 3: Render-time evaluation
 
-At render time, `VisualizationRow` reads the precomputed condition data and evaluates the final operator.
+The row visibility helpers read the precomputed condition data and return eligible visualization keys in column and item order. Rendering and dashboard table controls use the same visibility rules.
 
 This keeps render-time logic simple:
 
@@ -167,12 +167,10 @@ For filtered row and visualization data, shared filters with missing `usedBy` or
 The runtime rules are:
 
 - A row-level `dashboardCondition` must pass for the row to render.
-- A component-level `dashboardCondition` on a `conditionalWidgets[]` entry must pass for that widget to render.
-- A conditional column renders the first candidate widget whose entry-level `dashboardCondition` passes.
-- If no conditional entry matches, the column renders empty and keeps its grid width.
-- Row and column conditions combine with implicit AND.
-- Hidden widgets preserve their grid width.
-- If every widget column in a row is hidden, the row does not render.
+- A column renders every eligible item in authored order. Unconditional entries are eligible whenever their row is visible. Conditional entries are eligible once their rule resolves and passes.
+- The responsive width belongs to the entire column. Hidden items leave no gaps within the stack. Empty columns retain their authored widths while the row is visible.
+- If the row has no visible items, it is omitted.
+- Fetch-error suppression checks each dataset consumer. Errors stay visible for condition datasets and when consumer visibility is unresolved.
 - Dashboards without a `filtersIncomplete` condition keep the legacy incomplete-filter row suppression and static `Please complete your selection to continue.` message.
 - Dashboards with at least one `filtersIncomplete` condition suppress that static reset-filter message and let authored conditional rows/widgets handle the incomplete-filter state.
 - A `filtersIncomplete` condition does not disable incomplete-filter suppression for ordinary data-backed rows/widgets; it only replaces the static message with authored conditional content.
@@ -232,9 +230,10 @@ Current editor behavior to preserve:
 - the active condition icon remains visible when a summary strip is shown
 - the modal uses a `Condition Type` dropdown with `No condition` representing the absence of `dashboardCondition`
 - tooltips explain the condition-type choices and the column/value authoring flow for `columnHasAnyValue`
-- a column stays in simple mode until the first widget condition is explicitly saved
-- the second conditional component slot appears only after the first conditional entry has a saved condition
-- cleanup back to simple mode happens only after completed save or delete actions, not while the first condition is still being authored
+- In a regular row with multiple columns, **Add to this column** opens one additional drop or paste slot below existing items. Open slots exist only in editor state. Switching to a one-column layout keeps any existing stack editable and hides the add control.
+- Items can be moved between columns or reordered by dropping onto another item in their stack. Moves carry the condition. Pasting follows the dashboard's existing rules for cloning condition ids and shared-filter references.
+- Setting or clearing a condition leaves the visualization in place.
+- Layout changes to toggle or multi-visualization rows require at most one item per column.
 
 ## Supported Operators
 
@@ -289,7 +288,7 @@ If a config somehow contains a dashboard condition on one of those unsupported r
 
 | File                                                                                                                                                                                                              | Role                                                                               |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [packages/dashboard/src/helpers/dashboardColumnWidgets.ts](../packages/dashboard/src/helpers/dashboardColumnWidgets.ts)                                                                                           | Column widget source-of-truth, first-match resolution, and collapse normalization  |
+| [packages/dashboard/src/helpers/dashboardColumnWidgets.ts](../packages/dashboard/src/helpers/dashboardColumnWidgets.ts) | Column editing helpers and shared saved-form normalization |
 | [packages/dashboard/src/helpers/dashboardConditions.ts](../packages/dashboard/src/helpers/dashboardConditions.ts)                                                                                                 | Dashboard-condition ids and operator evaluation                                    |
 | [packages/dashboard/src/helpers/dashboardFilterTargets.ts](../packages/dashboard/src/helpers/dashboardFilterTargets.ts)                                                                                           | Shared-filter target resolution for rows, visualizations, and condition owners     |
 | [packages/dashboard/src/helpers/getFilteredData.ts](../packages/dashboard/src/helpers/getFilteredData.ts)                                                                                                         | Runtime filtered-data precompute, now including condition targets                  |
@@ -349,10 +348,10 @@ When adding behavior, test these cases first:
 
 - row condition true/false
 - column condition true/false
-- conditional column first-match wins
-- conditional column no-match renders empty
-- conversion into conditional mode only after the first condition save
-- collapse back to simple mode when one unconditioned entry remains
+- all passing items render in authored order
+- unmatched and unresolved entries leave no gaps in a stack
+- adding, moving, copying, reordering, and clearing conditions preserve the other items
+- a single unconditional item uses a one-entry `widgets` array
 - unresolved vs resolved-empty
 - different condition dataset than visualization dataset
 - sibling components with independent conditions

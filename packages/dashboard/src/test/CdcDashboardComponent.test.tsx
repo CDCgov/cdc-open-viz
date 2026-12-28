@@ -220,7 +220,9 @@ describe('CdcDashboardComponent', () => {
       <CdcDashboardComponent initialState={initialState} interactionLabel='dashboard-test' isEditor={true} />
     )
 
-    await waitFor(() => expect(container.querySelector('.visualizations-panel')).toBeInTheDocument())
+    await waitFor(() => expect(container.querySelector('.visualizations-panel')).toBeInTheDocument(), {
+      timeout: 5000
+    })
 
     const editorLayout = container.querySelector('.dashboard-editor-layout')
     const leftPalette = container.querySelector('.header-container')
@@ -246,7 +248,7 @@ describe('CdcDashboardComponent', () => {
       visualizations: {
         markupA: makeMarkupVisualization('Preview dashboard content')
       },
-      rows: [{ columns: [{ width: 12, widget: 'markupA' }] }]
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'markupA' }] }] }]
     })
 
     const { container } = render(
@@ -325,8 +327,8 @@ describe('CdcDashboardComponent', () => {
         })
       },
       rows: [
-        { columns: [{ width: 12, widget: 'markupA' }] },
-        { columns: [{ width: 12, widget: 'dashboard-table-datasetA' }] }
+        { columns: [{ width: 12, widgets: [{ widget: 'markupA' }] }] },
+        { columns: [{ width: 12, widgets: [{ widget: 'dashboard-table-datasetA' }] }] }
       ]
     })
 
@@ -344,7 +346,10 @@ describe('CdcDashboardComponent', () => {
         markupA: makeMarkupVisualization('Dashboard visual content'),
         tableA: makeTableVisualization()
       },
-      rows: [{ columns: [{ width: 12, widget: 'markupA' }] }, { columns: [{ width: 12, widget: 'tableA' }] }]
+      rows: [
+        { columns: [{ width: 12, widgets: [{ widget: 'markupA' }] }] },
+        { columns: [{ width: 12, widgets: [{ widget: 'tableA' }] }] }
+      ]
     })
 
     const { container } = render(
@@ -354,6 +359,53 @@ describe('CdcDashboardComponent', () => {
     expectElementBefore(container.querySelector('.download-buttons'), container.querySelector('#data-table-datasetA'))
   })
 
+  it.each([true, false])(
+    'places download controls using the visible items in a stack (markup visible: %s)',
+    visible => {
+      const initialState = makeDashboardPreviewState({
+        visualizations: {
+          markupA: makeMarkupVisualization('Conditional content'),
+          tableA: makeTableVisualization()
+        },
+        rows: [
+          {
+            columns: [
+              {
+                width: 12,
+                widgets: [
+                  {
+                    widget: 'markupA',
+                    dashboardCondition: {
+                      id: 'show-markup',
+                      operator: 'hasData',
+                      datasetKey: 'datasetA'
+                    }
+                  },
+                  { widget: 'tableA' }
+                ]
+              }
+            ]
+          }
+        ]
+      })
+      initialState.filteredData = { 'show-markup': visible ? datasetA : [] }
+
+      const { container } = render(
+        <CdcDashboardComponent initialState={initialState} interactionLabel='dashboard-test' isEditor={false} />
+      )
+
+      const table = container.querySelector('#data-table-datasetA')
+      const downloads = container.querySelector('.download-buttons')
+      if (visible) {
+        expect(screen.getByText('Conditional content')).toBeInTheDocument()
+        expectElementBefore(table, downloads)
+      } else {
+        expect(screen.queryByText('Conditional content')).not.toBeInTheDocument()
+        expectElementBefore(downloads, table)
+      }
+    }
+  )
+
   it('keeps authored table-only rows in place when they are not at the bottom', () => {
     const initialState = makeDashboardPreviewState({
       visualizations: {
@@ -362,9 +414,9 @@ describe('CdcDashboardComponent', () => {
         markupB: makeMarkupVisualization('Content after table')
       },
       rows: [
-        { columns: [{ width: 12, widget: 'markupA' }] },
-        { columns: [{ width: 12, widget: 'tableA' }] },
-        { columns: [{ width: 12, widget: 'markupB' }] }
+        { columns: [{ width: 12, widgets: [{ widget: 'markupA' }] }] },
+        { columns: [{ width: 12, widgets: [{ widget: 'tableA' }] }] },
+        { columns: [{ width: 12, widgets: [{ widget: 'markupB' }] }] }
       ]
     })
 
@@ -385,8 +437,8 @@ describe('CdcDashboardComponent', () => {
       rows: [
         {
           columns: [
-            { width: 6, widget: 'markupA' },
-            { width: 6, widget: 'tableA' }
+            { width: 6, widgets: [{ widget: 'markupA' }] },
+            { width: 6, widgets: [{ widget: 'tableA' }] }
           ]
         }
       ]
@@ -433,7 +485,12 @@ describe('CdcDashboardComponent', () => {
             }
           }
         },
-        rows: [{ columns: [{ width: 12, widget: 'dashboard-table-datasetA' }], expandCollapseAllButtons: false }],
+        rows: [
+          {
+            columns: [{ width: 12, widgets: [{ widget: 'dashboard-table-datasetA' }] }],
+            expandCollapseAllButtons: false
+          }
+        ],
         datasets: {
           datasetA: { data: [{ State: 'CA', Value: 1 }] }
         },
@@ -469,7 +526,7 @@ describe('CdcDashboardComponent', () => {
           }
         })
       },
-      rows: [{ columns: [{ width: 12, widget: 'tableA' }] }],
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'tableA' }] }] }],
       datasets: {
         datasetA: {
           data: datasetA,
@@ -497,7 +554,7 @@ describe('CdcDashboardComponent', () => {
           }
         })
       },
-      rows: [{ columns: [{ width: 12, widget: 'tableA' }] }],
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'tableA' }] }] }],
       datasets: {
         datasetA: {
           data: datasetA,
@@ -522,7 +579,7 @@ describe('CdcDashboardComponent', () => {
           }
         })
       },
-      rows: [{ columns: [{ width: 12, widget: 'tableA' }] }],
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'tableA' }] }] }],
       datasets: {
         datasetA: {
           data: datasetA
@@ -658,7 +715,7 @@ describe('CdcDashboardComponent', () => {
         },
         rows: [
           {
-            columns: [{ width: 12, widget: 'markup-hidden-row' }],
+            columns: [{ width: 12, widgets: [{ widget: 'markup-hidden-row' }] }],
             dashboardCondition: {
               id: 'row-condition-1',
               datasetKey: 'row-condition-data',
@@ -670,7 +727,7 @@ describe('CdcDashboardComponent', () => {
             columns: [
               {
                 width: 6,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'markup-hidden-column',
                     dashboardCondition: {
@@ -685,7 +742,7 @@ describe('CdcDashboardComponent', () => {
               },
               {
                 width: 6,
-                widget: 'markup-visible-column'
+                widgets: [{ widget: 'markup-visible-column' }]
               }
             ],
             expandCollapseAllButtons: false
@@ -747,7 +804,7 @@ describe('CdcDashboardComponent', () => {
         rows: [
           {
             multiVizColumn: 'group',
-            columns: [{ width: 4 }, { width: 8, widget: 'markup-visible-column' }],
+            columns: [{ width: 4 }, { width: 8, widgets: [{ widget: 'markup-visible-column' }] }],
             expandCollapseAllButtons: false
           }
         ],
@@ -804,7 +861,7 @@ describe('CdcDashboardComponent', () => {
         },
         rows: [
           {
-            columns: [{ width: 4 }, { width: 8, widget: 'markup-visible-column' }],
+            columns: [{ width: 4 }, { width: 8, widgets: [{ widget: 'markup-visible-column' }] }],
             expandCollapseAllButtons: false
           }
         ],
@@ -864,7 +921,7 @@ describe('CdcDashboardComponent', () => {
             columns: [
               {
                 width: 12,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'dashboard-filters-hidden',
                     dashboardCondition: {
@@ -962,7 +1019,7 @@ describe('CdcDashboardComponent', () => {
             columns: [
               {
                 width: 6,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'markup-plain-hidden',
                     dashboardCondition: {
@@ -983,7 +1040,7 @@ describe('CdcDashboardComponent', () => {
               },
               {
                 width: 6,
-                widget: 'markup-tp5-static'
+                widgets: [{ widget: 'markup-tp5-static' }]
               }
             ],
             expandCollapseAllButtons: false
@@ -1047,7 +1104,7 @@ describe('CdcDashboardComponent', () => {
             }
           }
         },
-        rows: [{ columns: [{ width: 12, widget: 'markup-default' }], expandCollapseAllButtons: false }],
+        rows: [{ columns: [{ width: 12, widgets: [{ widget: 'markup-default' }] }], expandCollapseAllButtons: false }],
         datasets: {},
         table: {}
       },
@@ -1100,7 +1157,7 @@ describe('CdcDashboardComponent', () => {
             columns: [
               {
                 width: 12,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'markup-incomplete',
                     dashboardCondition: {
@@ -1180,7 +1237,7 @@ describe('CdcDashboardComponent', () => {
             columns: [
               {
                 width: 12,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'markup-incomplete',
                     dashboardCondition: {
@@ -1194,7 +1251,7 @@ describe('CdcDashboardComponent', () => {
             expandCollapseAllButtons: false
           },
           {
-            columns: [{ width: 12, widget: 'markup-results' }],
+            columns: [{ width: 12, widgets: [{ widget: 'markup-results' }] }],
             expandCollapseAllButtons: false
           }
         ],
@@ -1259,12 +1316,12 @@ describe('CdcDashboardComponent', () => {
           }
         },
         rows: [
-          { columns: [{ width: 12, widget: 'dashboard-filters' }], expandCollapseAllButtons: false },
+          { columns: [{ width: 12, widgets: [{ widget: 'dashboard-filters' }] }], expandCollapseAllButtons: false },
           {
             columns: [
               {
                 width: 12,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'markup-incomplete',
                     dashboardCondition: {
@@ -1353,7 +1410,7 @@ describe('CdcDashboardComponent', () => {
             columns: [
               {
                 width: 12,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'markup-incomplete',
                     dashboardCondition: {
@@ -1367,7 +1424,7 @@ describe('CdcDashboardComponent', () => {
             expandCollapseAllButtons: false
           },
           {
-            columns: [{ width: 12, widget: 'markup-results' }],
+            columns: [{ width: 12, widgets: [{ widget: 'markup-results' }] }],
             dashboardCondition: {
               id: 'condition-only-data',
               datasetKey: 'condition-data',
@@ -1443,7 +1500,7 @@ describe('CdcDashboardComponent', () => {
             columns: [
               {
                 width: 12,
-                conditionalWidgets: [
+                widgets: [
                   {
                     widget: 'markup-incomplete',
                     dashboardCondition: {

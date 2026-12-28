@@ -196,7 +196,7 @@ const dashboardConfig = {
   type: 'dashboard',
   version: '4.27.1',
   dashboard: { theme: 'theme-blue', title: 'Small multiple title templates' },
-  rows: [{ columns: [{ width: 12, widget: 'small-multiples' }] }],
+  rows: [{ columns: [{ width: 12, widgets: [{ widget: 'small-multiples' }] }] }],
   visualizations: {
     'small-multiples': {
       ...makeConfig(),

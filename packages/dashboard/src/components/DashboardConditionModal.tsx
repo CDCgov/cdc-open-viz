@@ -11,7 +11,7 @@ import Icon from '@cdc/core/components/ui/Icon'
 import { createCoveId } from '@cdc/core/helpers/createCoveId'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { DashboardContext, DashboardDispatchContext } from '../DashboardContext'
-import { hasConditionalWidgets, normalizeConditionalColumn } from '../helpers/dashboardColumnWidgets'
+import { getColumnWidgetEntries, setColumnWidgetEntries } from '../helpers/dashboardColumnWidgets'
 import { getDashboardConditionIds } from '../helpers/dashboardConditions'
 import { DASHBOARD_CONDITION_TYPE_OPTIONS, DashboardConditionTypeOption } from '../helpers/dashboardConditionUi'
 import { dashboardConditionsSupportedForRow } from '../helpers/dashboardFilterTargets'
@@ -63,14 +63,10 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
 
   const row = config.rows[rowIndex]
   const column = columnIndex === undefined ? undefined : row.columns[columnIndex]
-  const isConditionalEntryEditor =
-    columnIndex !== undefined && entryIndex !== undefined && hasConditionalWidgets(column)
+  const entries = getColumnWidgetEntries(column)
+  const widgetIndex = entryIndex ?? 0
   const existingDashboardCondition =
-    columnIndex === undefined
-      ? row.dashboardCondition
-      : isConditionalEntryEditor
-      ? column?.conditionalWidgets?.[entryIndex]?.dashboardCondition
-      : undefined
+    columnIndex === undefined ? row.dashboardCondition : entries[widgetIndex]?.dashboardCondition
   const [formState, setFormState] = useState<DashboardConditionFormState>(
     getDashboardConditionFormState(existingDashboardCondition)
   )
@@ -83,8 +79,8 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
   const title =
     columnIndex === undefined
       ? `Row ${rowIndex + 1} Dashboard Condition`
-      : isConditionalEntryEditor
-      ? `Row ${rowIndex + 1} Column ${columnIndex + 1} Component ${entryIndex + 1} Dashboard Condition`
+      : entries.length > 1 || (entryIndex !== undefined && !!existingDashboardCondition)
+      ? `Row ${rowIndex + 1} Column ${columnIndex + 1} Component ${widgetIndex + 1} Dashboard Condition`
       : `Row ${rowIndex + 1} Column ${columnIndex + 1} Dashboard Condition`
   const targetLabel = columnIndex === undefined ? 'row' : 'component'
 
@@ -114,33 +110,11 @@ export const DashboardConditionModal: React.FC<DashboardConditionModalProps> = (
     const columns = row.columns.map((currentColumn, currentColumnIndex) => {
       if (currentColumnIndex !== columnIndex) return currentColumn
 
-      if (isConditionalEntryEditor) {
-        const conditionalWidgets = [...(currentColumn.conditionalWidgets || [])]
-        conditionalWidgets[entryIndex] = {
-          ...conditionalWidgets[entryIndex],
-          dashboardCondition
-        }
-
-        return normalizeConditionalColumn({
-          ...currentColumn,
-          conditionalWidgets
-        })
-      }
-
-      if (!dashboardCondition) {
-        return currentColumn
-      }
-
-      return normalizeConditionalColumn({
-        ...currentColumn,
-        widget: undefined,
-        conditionalWidgets: [
-          {
-            widget: currentColumn.widget,
-            dashboardCondition
-          }
-        ]
+      const entries = getColumnWidgetEntries(currentColumn).map((entry, index) => {
+        if (index !== widgetIndex) return entry
+        return dashboardCondition ? { ...entry, dashboardCondition } : { widget: entry.widget }
       })
+      return setColumnWidgetEntries(currentColumn, entries)
     })
     dispatch({ type: 'UPDATE_ROW', payload: { rowIndex, rowData: { columns } } })
   }

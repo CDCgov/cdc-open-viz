@@ -49,7 +49,7 @@ const baseConfig = {
       columns: [
         {
           width: 12,
-          conditionalWidgets: [
+          widgets: [
             {
               widget: 'viz-1',
               dashboardCondition: {
@@ -72,7 +72,7 @@ const baseConfig = {
       columns: [
         {
           width: 12,
-          widget: 'viz-2',
+          widgets: [{ widget: 'viz-2' }],
           dashboardCondition: {
             id: 'row-2-col-1-condition',
             datasetKey: 'nested-data.json',

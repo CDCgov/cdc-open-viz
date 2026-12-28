@@ -1,5 +1,4 @@
 import cloneDeep from 'lodash/cloneDeep'
-import map from 'lodash/map'
 import omit from 'lodash/omit'
 import pick from 'lodash/pick'
 import remove from 'lodash/remove'
@@ -13,7 +12,14 @@ import { Dashboard } from '../types/Dashboard'
 import { ConfigRow } from '../types/ConfigRow'
 import { AnyVisualization } from '@cdc/core/types/Visualization'
 import { initialState } from '../DashboardContext'
-import { hasConditionalWidgets, normalizeConditionalColumn } from '../helpers/dashboardColumnWidgets'
+import {
+  canInsertColumnWidget,
+  getColumnWidgetEntries,
+  insertColumnWidget,
+  rowHasWidgetStack,
+  setColumnWidgetEntries
+} from '../helpers/dashboardColumnWidgets'
+import { dashboardConditionsSupportedForRow } from '../helpers/dashboardFilterTargets'
 import { cloneDashboardWidget } from '../helpers/cloneDashboardWidget'
 import { crossTabFilterValues } from '../helpers/crossTabFilterValues'
 import defaults from '../data/initial-state'
@@ -211,20 +217,9 @@ const reducer = (state: DashboardState, action: DashboardActions): DashboardStat
       const { newViz, rowIdx, colIdx, entryIdx } = action.payload
       const vizKey = newViz.uid
       const newRows = cloneDeep(state.config.rows)
-      const column = newRows[rowIdx].columns[colIdx]
-
-      if (entryIdx !== undefined || hasConditionalWidgets(column)) {
-        const nextConditionalWidgets = [...(column.conditionalWidgets || [])]
-        const targetEntryIndex = entryIdx ?? nextConditionalWidgets.length
-        nextConditionalWidgets[targetEntryIndex] = { widget: vizKey }
-        newRows[rowIdx].columns[colIdx] = normalizeConditionalColumn({
-          ...column,
-          widget: undefined,
-          conditionalWidgets: nextConditionalWidgets.filter(entry => !!entry?.widget)
-        })
-      } else {
-        newRows[rowIdx].columns[colIdx].widget = vizKey
-      }
+      const row = newRows[rowIdx]
+      if (!canInsertColumnWidget(row, colIdx, entryIdx)) return state
+      row.columns[colIdx] = insertColumnWidget(row.columns[colIdx], { widget: vizKey })
 
       return {
         ...state,
@@ -257,46 +252,23 @@ const reducer = (state: DashboardState, action: DashboardActions): DashboardStat
     case 'MOVE_VISUALIZATION': {
       const { rowIdx, colIdx, entryIdx, widget } = action.payload
       const newRows = cloneDeep(state.config.rows)
-      const sourceColumn = newRows[widget.rowIdx].columns[widget.colIdx]
-      let widgetEntry
+      const sourceColumn = newRows[widget.rowIdx]?.columns[widget.colIdx]
+      const sourceEntries = getColumnWidgetEntries(sourceColumn)
+      const sourceIndex = sourceEntries.findIndex(entry => entry.widget === widget.uid)
+      if (sourceIndex === -1) return state
 
-      if (hasConditionalWidgets(sourceColumn)) {
-        widgetEntry =
-          widget.entryIdx !== undefined
-            ? sourceColumn.conditionalWidgets[widget.entryIdx]
-            : sourceColumn.conditionalWidgets.find(entry => entry.widget === widget.uid)
-      } else if (sourceColumn.widget === widget.uid) {
-        widgetEntry = { widget: widget.uid }
-      }
+      const targetRow = newRows[rowIdx]
+      const sameColumn = rowIdx === widget.rowIdx && colIdx === widget.colIdx
+      if (sameColumn && (entryIdx === undefined || !dashboardConditionsSupportedForRow(targetRow))) return state
+      if (!sameColumn && !canInsertColumnWidget(targetRow, colIdx, entryIdx)) return state
 
-      if (!widgetEntry) {
-        return state
-      }
-
-      if (hasConditionalWidgets(sourceColumn)) {
-        newRows[widget.rowIdx].columns[widget.colIdx] = normalizeConditionalColumn({
-          ...sourceColumn,
-          conditionalWidgets: sourceColumn.conditionalWidgets.filter((entry, index) => {
-            if (widget.entryIdx !== undefined) return index !== widget.entryIdx
-            return entry.widget !== widget.uid
-          })
-        })
+      const [widgetEntry] = sourceEntries.splice(sourceIndex, 1)
+      if (sameColumn) {
+        sourceEntries.splice(entryIdx, 0, widgetEntry)
+        targetRow.columns[colIdx] = setColumnWidgetEntries(sourceColumn, sourceEntries)
       } else {
-        newRows[widget.rowIdx].columns[widget.colIdx].widget = undefined
-      }
-
-      const targetColumn = newRows[rowIdx].columns[colIdx]
-      if (entryIdx !== undefined || hasConditionalWidgets(targetColumn)) {
-        const nextConditionalWidgets = [...(targetColumn.conditionalWidgets || [])]
-        const targetEntryIndex = entryIdx ?? nextConditionalWidgets.length
-        nextConditionalWidgets[targetEntryIndex] = widgetEntry
-        newRows[rowIdx].columns[colIdx] = normalizeConditionalColumn({
-          ...targetColumn,
-          widget: undefined,
-          conditionalWidgets: nextConditionalWidgets.filter(entry => !!entry?.widget)
-        })
-      } else {
-        newRows[rowIdx].columns[colIdx].widget = widgetEntry.widget
+        newRows[widget.rowIdx].columns[widget.colIdx] = setColumnWidgetEntries(sourceColumn, sourceEntries)
+        targetRow.columns[colIdx] = insertColumnWidget(targetRow.columns[colIdx], widgetEntry)
       }
 
       const nextConfig = saveMultiChanges({ ...state.config, rows: newRows }, state.config.activeDashboard)
@@ -336,21 +308,15 @@ const reducer = (state: DashboardState, action: DashboardActions): DashboardStat
     }
     case 'UPDATE_ROW': {
       const { rowIndex, rowData } = action.payload
-      const newRows = state.config.rows.map((row, index) => {
-        if (index === rowIndex) {
-          return { ...row, ...rowData }
-        }
-        return row
-      })
-      const nextConfig = {
-        ...state.config,
-        rows: newRows
-      }
+      const row = { ...state.config.rows[rowIndex], ...rowData }
+      if (!dashboardConditionsSupportedForRow(row) && rowHasWidgetStack(row)) return state
 
-      return {
-        ...state,
-        config: saveMultiChanges(nextConfig, state.config.activeDashboard)
-      }
+      const newRows = [...state.config.rows]
+      newRows[rowIndex] = row
+      const config = saveMultiChanges({ ...state.config, rows: newRows }, state.config.activeDashboard)
+      const conditionUpdated = 'dashboardCondition' in rowData || 'columns' in rowData
+      const filteredData = conditionUpdated ? getFilteredData({ ...state, config }) : state.filteredData
+      return { ...state, config, filteredData }
     }
     case 'DELETE_WIDGET': {
       const { uid } = action.payload
@@ -366,18 +332,14 @@ const reducer = (state: DashboardState, action: DashboardActions): DashboardStat
         })
       }
 
-      const filteredRows = map(newRows, row => ({
+      const filteredRows = newRows.map(row => ({
         ...row,
-        columns: row.columns.map(column => {
-          if (hasConditionalWidgets(column)) {
-            return normalizeConditionalColumn({
-              ...column,
-              conditionalWidgets: column.conditionalWidgets.filter(entry => entry.widget !== uid)
-            })
-          }
-
-          return column.widget === uid ? omit(column, 'widget') : column
-        })
+        columns: row.columns.map(column =>
+          setColumnWidgetEntries(
+            column,
+            getColumnWidgetEntries(column).filter(entry => entry.widget !== uid)
+          )
+        )
       }))
 
       const nextConfig = {

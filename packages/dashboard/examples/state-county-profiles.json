@@ -91,7 +91,7 @@
       "columns": [
         {
           "width": 12,
-          "conditionalWidgets": [
+          "widgets": [
             {
               "widget": "state-summary",
               "dashboardCondition": {

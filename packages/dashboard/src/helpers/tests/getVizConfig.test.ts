@@ -144,7 +144,7 @@ describe('getVizConfig', () => {
           dataMetadata: {}
         }
       },
-      rows: [{ columns: [{ widget: 'tableA' }] }],
+      rows: [{ columns: [{ widgets: [{ widget: 'tableA' }] }] }],
       visualizations: {
         tableA: {
           type: 'table',
@@ -192,7 +192,7 @@ describe('getVizConfig', () => {
           dataMetadata: {}
         }
       },
-      rows: [{ columns: [{ width: 12, widget: 'chartA' }] }],
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'chartA' }] }] }],
       visualizations: {
         chartA: {
           type: 'chart',
@@ -205,7 +205,7 @@ describe('getVizConfig', () => {
     ) as [string, any]
     const [generatedTableKey, generatedTable] = generatedEntry
     const generatedTableRowIndex = migratedConfig.rows.findIndex(row =>
-      row.columns?.some(column => column.widget === generatedTableKey)
+      row.columns?.some(column => column.widgets?.some(entry => entry.widget === generatedTableKey))
     )
 
     const visualizationConfig = getVizConfig(

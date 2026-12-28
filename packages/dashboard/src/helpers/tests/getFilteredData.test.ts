@@ -149,7 +149,7 @@ describe('getFilteredData', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'vizA',
                   dashboardCondition: {
@@ -192,7 +192,7 @@ describe('getFilteredData', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'vizA',
                   dashboardCondition: {
@@ -237,7 +237,7 @@ describe('getFilteredData', () => {
             datasetKey: 'data1',
             operator: 'hasData'
           },
-          columns: [{ width: 12, widget: 'vizA' }]
+          columns: [{ width: 12, widgets: [{ widget: 'vizA' }] }]
         }
       ],
       dashboard: {

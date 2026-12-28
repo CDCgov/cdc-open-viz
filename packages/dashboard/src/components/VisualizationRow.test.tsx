@@ -36,7 +36,7 @@ vi.mock('@cdc/markup-include/src/CdcMarkupInclude', () => ({
 }))
 
 vi.mock('./Toggle', () => ({
-  default: ({ row }) => <div>{row.columns.filter(column => column.widget).length} toggle options</div>
+  default: ({ row }) => <div>{row.columns.filter(column => column.widgets?.length).length} toggle options</div>
 }))
 
 describe('VisualizationRow', () => {
@@ -48,8 +48,8 @@ describe('VisualizationRow', () => {
   it('passes dashboard datasets to chart and map visualizations', async () => {
     const row = {
       columns: [
-        { width: 6, widget: 'chart-widget' },
-        { width: 6, widget: 'map-widget' }
+        { width: 6, widgets: [{ widget: 'chart-widget' }] },
+        { width: 6, widgets: [{ widget: 'map-widget' }] }
       ],
       expandCollapseAllButtons: false
     } as any
@@ -124,12 +124,16 @@ describe('VisualizationRow', () => {
     expect(visualizationProps.maps[0].datasets).toBe(datasets)
   })
 
-  it('renders the first matching conditional entry and hides rows with no resolved widgets', async () => {
+  it.each([
+    { name: 'passing', primaryData: [{ flag: 'show-primary' }], primaryVisible: true },
+    { name: 'failing', primaryData: [{ flag: 'show-fallback' }], primaryVisible: false },
+    { name: 'unresolved', primaryData: undefined, primaryVisible: false }
+  ])('renders eligible entries in stack order with a $name sibling', async ({ primaryData, primaryVisible }) => {
     const matchingRow = {
       columns: [
         {
           width: 12,
-          conditionalWidgets: [
+          widgets: [
             {
               widget: 'markup-primary',
               dashboardCondition: {
@@ -160,7 +164,7 @@ describe('VisualizationRow', () => {
       columns: [
         {
           width: 12,
-          conditionalWidgets: [
+          widgets: [
             {
               widget: 'markup-hidden',
               dashboardCondition: {
@@ -206,7 +210,7 @@ describe('VisualizationRow', () => {
         }
       } as any,
       filteredData: {
-        'conditional-primary': [{ flag: 'show-fallback' }],
+        'conditional-primary': primaryData,
         'conditional-fallback': [{ flag: 'show-fallback' }],
         'conditional-hidden': [{ flag: 'show-fallback' }]
       },
@@ -252,15 +256,25 @@ describe('VisualizationRow', () => {
       </DashboardContext.Provider>
     )
 
-    expect(screen.queryByText('Primary conditional content')).not.toBeInTheDocument()
-    expect(await screen.findByText('Fallback conditional content')).toBeInTheDocument()
+    const secondary = await screen.findByText('Fallback conditional content')
+    const primary = screen.queryByText('Primary conditional content')
+    const column = secondary.closest('.col-md-12')
+    if (primaryVisible) {
+      expect(primary).toBeInTheDocument()
+      expect(primary.closest('.col-md-12')).toBe(column)
+      expect(column).toHaveClass('dashboard-column--stack')
+      expect(primary.compareDocumentPosition(secondary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } else {
+      expect(primary).not.toBeInTheDocument()
+      expect(column).not.toHaveClass('dashboard-column--stack')
+    }
     expect(screen.queryByText('Should not render')).not.toBeInTheDocument()
     expect(container.querySelectorAll('[data-row-index]').length).toBe(1)
   })
 
   it('does not render raw legacy filtered-text widgets that bypass migration', () => {
     const legacyRow = {
-      columns: [{ width: 12, widget: 'legacy-filtered-text' }],
+      columns: [{ width: 12, widgets: [{ widget: 'legacy-filtered-text' }] }],
       expandCollapseAllButtons: false
     } as any
 
@@ -315,7 +329,7 @@ describe('VisualizationRow', () => {
   it('skips truly empty runtime columns in toggle rows', () => {
     const toggleRow = {
       toggle: true,
-      columns: [{ width: 12, widget: 'markup-visible' }, { width: 12 }],
+      columns: [{ width: 12, widgets: [{ widget: 'markup-visible' }] }, { width: 12 }],
       expandCollapseAllButtons: false
     } as any
 
@@ -374,7 +388,7 @@ describe('VisualizationRow', () => {
 
   it('does not render a row that only contains dashboard filters with no visible referenced filters', () => {
     const filterRow = {
-      columns: [{ width: 12, widget: 'dashboard-filters-hidden' }],
+      columns: [{ width: 12, widgets: [{ widget: 'dashboard-filters-hidden' }] }],
       expandCollapseAllButtons: false
     } as any
 
@@ -442,7 +456,7 @@ describe('VisualizationRow', () => {
 
   it('does not render a row that only contains a dashboard filter widget with empty sharedFilterIndexes', () => {
     const filterRow = {
-      columns: [{ width: 12, widget: 'dashboard-filters-empty' }],
+      columns: [{ width: 12, widgets: [{ widget: 'dashboard-filters-empty' }] }],
       expandCollapseAllButtons: false
     } as any
 

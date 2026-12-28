@@ -149,8 +149,8 @@ const createMinimalUrlFilterState = ({
         }
       },
       rows: [
-        { columns: [{ width: 12, widget: 'filters' }], expandCollapseAllButtons: false },
-        { columns: [{ width: 12, widget: 'apiViz' }], expandCollapseAllButtons: false }
+        { columns: [{ width: 12, widgets: [{ widget: 'filters' }] }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'apiViz' }] }], expandCollapseAllButtons: false }
       ],
       datasets: {
         apiData: { dataUrl }
@@ -247,10 +247,10 @@ const createHiddenModuleFetchFailureState = (
         }
       },
       rows: [
-        { columns: [{ width: 12, widget: 'filters' }], expandCollapseAllButtons: false },
-        { columns: [{ width: 12, widget: 'metadataViz' }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'filters' }] }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'metadataViz' }] }], expandCollapseAllButtons: false },
         {
-          columns: [{ width: 12, widget: 'weeklyViz' }],
+          columns: [{ width: 12, widgets: [{ widget: 'weeklyViz' }] }],
           dashboardCondition: {
             id: 'weekly-condition',
             datasetKey: 'metadataData',
@@ -329,10 +329,10 @@ const createHybridFileNameUrlFilterState = (): InitialState =>
         }
       },
       rows: [
-        { columns: [{ width: 12, widget: 'filters' }], expandCollapseAllButtons: false },
-        { columns: [{ width: 12, widget: 'dynamicStateViz' }], expandCollapseAllButtons: false },
-        { columns: [{ width: 12, widget: 'dynamicStateBite' }], expandCollapseAllButtons: false },
-        { columns: [{ width: 12, widget: 'staticStateBite' }], expandCollapseAllButtons: false }
+        { columns: [{ width: 12, widgets: [{ widget: 'filters' }] }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'dynamicStateViz' }] }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'dynamicStateBite' }] }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'staticStateBite' }] }], expandCollapseAllButtons: false }
       ],
       datasets: {
         dynamicStateData: { dataUrl: 'https://data.test/files/state-current.json' },
@@ -465,15 +465,15 @@ const createLegacyUrlFilterState = (): InitialState =>
         }
       },
       rows: [
-        { columns: [{ width: 12, widget: 'filters' }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'filters' }] }], expandCollapseAllButtons: false },
         {
           dataKey: 'rowData',
-          columns: [{ width: 12, widget: 'chartA' }],
+          columns: [{ width: 12, widgets: [{ widget: 'chartA' }] }],
           expandCollapseAllButtons: false
         },
-        { columns: [{ width: 12, widget: 'filenameViz' }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'filenameViz' }] }], expandCollapseAllButtons: false },
         {
-          columns: [{ width: 12, widget: 'chartA' }],
+          columns: [{ width: 12, widgets: [{ widget: 'chartA' }] }],
           dashboardCondition: {
             id: 'condition-1',
             datasetKey: 'conditionData',
@@ -481,8 +481,8 @@ const createLegacyUrlFilterState = (): InitialState =>
           },
           expandCollapseAllButtons: false
         },
-        { columns: [{ width: 12, widget: 'filenameBiteViz' }], expandCollapseAllButtons: false },
-        { columns: [{ width: 12, widget: 'filenameUntargetedViz' }], expandCollapseAllButtons: false }
+        { columns: [{ width: 12, widgets: [{ widget: 'filenameBiteViz' }] }], expandCollapseAllButtons: false },
+        { columns: [{ width: 12, widgets: [{ widget: 'filenameUntargetedViz' }] }], expandCollapseAllButtons: false }
       ],
       datasets: {
         vizData: { dataUrl: 'https://data.test/viz.json?$limit=5000&stale="old"' },
@@ -591,7 +591,10 @@ describe('CdcDashboard legacy URL filter behavior', () => {
             table: { label: 'Age data', show: true, expanded: true, collapsible: false, showVertical: true }
           }
         },
-        rows: [{ columns: [{ width: 12, widget: 'filters' }] }, { columns: [{ width: 12, widget: 'ageTable' }] }]
+        rows: [
+          { columns: [{ width: 12, widgets: [{ widget: 'filters' }] }] },
+          { columns: [{ width: 12, widgets: [{ widget: 'ageTable' }] }] }
+        ]
       }
       state.config.activeDashboard = 0
       state.config.multiDashboards = [
@@ -1059,12 +1062,12 @@ describe('CdcDashboard legacy URL filter behavior', () => {
       contentEditor: { inlineHTML: '<p>Select a disease first</p>', useInlineHTML: true }
     } as any
     initialState.config.rows = [
-      { columns: [{ width: 12, widget: 'filters' }], expandCollapseAllButtons: false },
+      { columns: [{ width: 12, widgets: [{ widget: 'filters' }] }], expandCollapseAllButtons: false },
       {
         columns: [
           {
             width: 12,
-            conditionalWidgets: [
+            widgets: [
               {
                 widget: 'filtersIncompleteMarkup',
                 dashboardCondition: {
@@ -1077,7 +1080,7 @@ describe('CdcDashboard legacy URL filter behavior', () => {
         ],
         expandCollapseAllButtons: false
       },
-      { columns: [{ width: 12, widget: 'apiViz' }], expandCollapseAllButtons: false }
+      { columns: [{ width: 12, widgets: [{ widget: 'apiViz' }] }], expandCollapseAllButtons: false }
     ] as any
 
     render(
@@ -1201,12 +1204,12 @@ describe('CdcDashboard legacy URL filter behavior', () => {
       contentEditor: { inlineHTML: '<p>Metadata</p>', useInlineHTML: true }
     } as any
     initialState.config.rows = [
-      { columns: [{ width: 12, widget: 'filters' }], expandCollapseAllButtons: false },
+      { columns: [{ width: 12, widgets: [{ widget: 'filters' }] }], expandCollapseAllButtons: false },
       {
         columns: [
           {
             width: 12,
-            conditionalWidgets: [
+            widgets: [
               {
                 widget: 'filtersIncompleteMarkup',
                 dashboardCondition: {
@@ -1219,8 +1222,8 @@ describe('CdcDashboard legacy URL filter behavior', () => {
         ],
         expandCollapseAllButtons: false
       },
-      { columns: [{ width: 12, widget: 'metadataViz' }], expandCollapseAllButtons: false },
-      { columns: [{ width: 12, widget: 'apiViz' }], expandCollapseAllButtons: false }
+      { columns: [{ width: 12, widgets: [{ widget: 'metadataViz' }] }], expandCollapseAllButtons: false },
+      { columns: [{ width: 12, widgets: [{ widget: 'apiViz' }] }], expandCollapseAllButtons: false }
     ] as any
     initialState.config.datasets.metadataData = { dataUrl: 'https://data.test/metadata.json' }
 

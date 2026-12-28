@@ -7,22 +7,16 @@ import { CdcChart, CdcMap, CdcDataBite, CdcWaffleChart, CdcMarkupInclude } from 
 import DashboardSharedFilters, { APIFilterDropdowns } from './DashboardFilters'
 import { DashboardContext } from '../DashboardContext'
 import { ViewPort } from '@cdc/core/types/ViewPort'
-import { evaluateDashboardCondition } from '../helpers/dashboardConditions'
-import { dashboardConditionsSupportedForRow } from '../helpers/dashboardFilterTargets'
-import {
-  hasAuthoredWidgetEntries,
-  resolveColumnWidgetEntry as resolveDashboardColumnWidgetEntry
-} from '../helpers/dashboardColumnWidgets'
+import { hasAuthoredWidgetEntries } from '../helpers/dashboardColumnWidgets'
+import { getConditionEligibleColumns, getVisibleRowColumns } from '../helpers/dashboardRowVisibility'
 import { getVizConfig } from '../helpers/getVizConfig'
 import { TableConfig } from '@cdc/core/components/DataTable/types/TableConfig'
 import CollapsibleVisualizationRow from './CollapsibleVisualizationRow'
 import { type DashboardFilters } from '@cdc/core/types/DashboardFilters'
-import { hasDashboardApplyBehavior } from '../helpers/hasDashboardApplyBehavior'
 import ExpandCollapseButtons from './ExpandCollapseButtons'
 import { ChartConfig } from '@cdc/chart/src/types/ChartConfig'
 import { publishAnalyticsEvent } from '@cdc/core/helpers/metrics/helpers'
 import { getVizTitle, getVizSubType } from '@cdc/core/helpers/metrics/utils'
-import { hasVisibleDashboardFiltersForIndexes } from '../helpers/filterVisibility'
 import { getDatasetDisplayLabel } from '@cdc/core/helpers/dashboardDatasetLabels'
 
 type VisualizationWrapperProps = {
@@ -173,26 +167,14 @@ const VisualizationRow: React.FC<VizRowProps> = ({
     }
   }
 
-  const shouldIgnoreDashboardConditions = !dashboardConditionsSupportedForRow(row)
-  const columnDashboardConditionEvaluations = useMemo(
-    () =>
-      row.columns.map(column =>
-        resolveDashboardColumnWidgetEntry(column, {
-          evaluateCondition: dashboardCondition => {
-            if (shouldIgnoreDashboardConditions || !dashboardCondition) {
-              return { matches: true, resolved: true }
-            }
-
-            return evaluateDashboardCondition(dashboardCondition, dashboardFilteredData[dashboardCondition.id])
-          }
-        })
-      ),
-    [dashboardFilteredData, row.columns, shouldIgnoreDashboardConditions]
+  const visibleColumns = useMemo(
+    () => getVisibleRowColumns(row, config, dashboardFilteredData, inNoDataState),
+    [row, config, dashboardFilteredData, inNoDataState]
   )
+  const visibleWidgets = visibleColumns.flat()
+  const hasVisibleWidgets = visibleWidgets.length > 0
 
-  const tp5CountInRow = columnDashboardConditionEvaluations.reduce((count, evaluation) => {
-    const widgetKey = evaluation?.widget
-    if (!widgetKey) return count
+  const tp5CountInRow = visibleWidgets.reduce((count, widgetKey) => {
     const viz = config.visualizations[widgetKey]
     if (!viz) return count
 
@@ -228,49 +210,23 @@ const VisualizationRow: React.FC<VizRowProps> = ({
     return () => {
       cleanups.forEach(cleanup => cleanup())
     }
-  }, [shouldEqualizeRow, row.columns, config.activeDashboard, filteredDataOverride, dashboardFilteredData[index]])
+  }, [
+    shouldEqualizeRow,
+    hasVisibleWidgets,
+    row.columns,
+    config.activeDashboard,
+    filteredDataOverride,
+    dashboardFilteredData[index]
+  ])
 
-  const isFilterRow = columnDashboardConditionEvaluations.some(evaluation => {
-    const widgetKey = evaluation?.widget
-    return widgetKey && config.visualizations[widgetKey]?.type === 'dashboardFilters'
-  })
+  const isFilterRow = visibleWidgets.some(widgetKey => config.visualizations[widgetKey]?.type === 'dashboardFilters')
   const needsEqualHeight = shouldEqualizeRow && !isFilterRow
-
-  const show = useMemo(() => {
-    if (row.toggle) {
-      return row.columns.map((col, i) => i === toggledRow)
-    } else {
-      return row.columns.map((col, i) => true)
-    }
-  }, [config.activeDashboard, toggledRow])
-
   const _data = dashboardFilteredData[index] || row.formattedData || []
   const isMultiVizGroupRow = !!row.originalMultiVizColumn && !!filteredDataOverride
-  const rowDashboardCondition = useMemo(() => {
-    if (shouldIgnoreDashboardConditions || !row.dashboardCondition) {
-      return { matches: true, resolved: true }
-    }
 
-    return evaluateDashboardCondition(row.dashboardCondition, dashboardFilteredData[row.dashboardCondition.id])
-  }, [dashboardFilteredData, row.dashboardCondition, shouldIgnoreDashboardConditions])
-  const hasVisibleWidgetColumn = row.columns.some((_column, columnIndex) => {
-    if (!row.columns[columnIndex].width) return false
+  if (!hasVisibleWidgets) return null
 
-    const widgetKey = columnDashboardConditionEvaluations[columnIndex]?.widget
-    if (!widgetKey) return false
-
-    const visualization = config.visualizations[widgetKey]
-    if (visualization?.type !== 'dashboardFilters') return true
-
-    return hasVisibleDashboardFiltersForIndexes(
-      config.dashboard.sharedFilters,
-      (visualization as DashboardFilters).sharedFilterIndexes
-    )
-  })
-
-  if (!rowDashboardCondition.matches || !hasVisibleWidgetColumn) {
-    return null
-  }
+  const conditionEligibleColumns = getConditionEligibleColumns(row, dashboardFilteredData)
 
   const dataGroups =
     row.multiVizColumn &&
@@ -280,27 +236,6 @@ const VisualizationRow: React.FC<VizRowProps> = ({
       acc[groupKey].push(dataRow)
       return acc
     }, {})
-
-  const applyButtonNotClicked = (vizConfig: DashboardFilters): boolean => {
-    const dashboardFilters = Object.values(config.visualizations).filter(
-      v => v.type === 'dashboardFilters'
-    ) as DashboardFilters[]
-    const applyFilters = dashboardFilters.filter(v => !v.autoLoad).flatMap(v => v.sharedFilterIndexes)
-    if (hasDashboardApplyBehavior(config.visualizations) && vizConfig.autoLoad) {
-      return applyFilters.some(index => {
-        const filter = config.dashboard.sharedFilters[index]
-        if (!filter) return false
-        const { queuedActive, active, subGrouping } = filter
-        if (!active && !queuedActive) return true
-        if (!queuedActive) return false
-        // for nested dropdowns
-        if (subGrouping) return queuedActive[0] !== active || queuedActive[1] !== subGrouping.active
-        // all other dropdowns
-        return queuedActive !== active
-      })
-    }
-    return false
-  }
 
   if (dataGroups) {
     return (
@@ -347,197 +282,180 @@ const VisualizationRow: React.FC<VizRowProps> = ({
         <Toggle row={row} visualizations={config.visualizations} active={toggledRow} setToggled={setToggled} />
       )}
       {row.columns.map((col, colIndex) => {
-        if (col.width) {
-          const resolvedWidget = columnDashboardConditionEvaluations[colIndex]?.widget
-          const hasAuthoredWidgets = hasAuthoredWidgetEntries(col)
-          const hiddenByDashboardCondition = hasAuthoredWidgets && !resolvedWidget
-          if (!resolvedWidget) {
-            if (!hasAuthoredWidgets && (isMultiVizGroupRow || row.toggle)) {
-              return null
-            }
+        if (!col.width) return null
 
-            return (
-              <div
-                key={`row__${index}__col__${colIndex}`}
-                className={`col-12 col-md-${col.width}${
-                  hiddenByDashboardCondition ? ' dashboard-condition-hidden' : ''
-                }`}
-                data-dashboard-condition-hidden={hiddenByDashboardCondition || undefined}
-              ></div>
-            )
-          }
+        const widgets = visibleColumns[colIndex]
+        const columnClass = `col-12 col-md-${col.width}`
+        if (!widgets.length) {
+          if (isMultiVizGroupRow || row.toggle) return null
 
-          const visualizationConfig = getVizConfig(
-            resolvedWidget,
-            index,
-            config,
-            rawData,
-            dashboardFilteredData,
-            filteredDataOverride,
-            row.multiVizColumn || row.originalMultiVizColumn
-          )
-
-          const { type, sharedFilterIndexes, filterBehavior, table, dataKey } = visualizationConfig
-
-          const setsSharedFilter =
-            config.dashboard.sharedFilters &&
-            config.dashboard.sharedFilters.filter(sharedFilter => sharedFilter.setBy === resolvedWidget).length > 0
-          const setSharedFilterValue = setsSharedFilter
-            ? config.dashboard.sharedFilters.filter(sharedFilter => sharedFilter.setBy === resolvedWidget)[0].active
-            : undefined
-          const tableLink = (
-            <a
-              href={`#data-table-${dataKey}`}
-              className='margin-left-href'
-              onClick={() => {
-                publishAnalyticsEvent({
-                  vizType: visualizationConfig.type,
-                  vizSubType: getVizSubType(visualizationConfig),
-                  eventType: `link_to_data_table_click`,
-                  eventAction: 'click',
-                  eventLabel: `${interactionLabel}`,
-                  vizTitle: getVizTitle(visualizationConfig),
-                  specifics: `table: #data-table-${dataKey}`
-                })
-              }}
-            >
-              {getDatasetDisplayLabel(dataKey, config.datasets)} (Go to Table)
-            </a>
-          )
-
-          // Markup-includes with external URLs don't depend on dashboard data
-          const isMarkupIncludeWithoutDataDependency =
-            type === 'markup-include' && !visualizationConfig.dataKey && !visualizationConfig.data?.length
-
-          const hideVisualization =
-            inNoDataState &&
-            filterBehavior !== 'Apply Button' &&
-            !isMarkupIncludeWithoutDataDependency &&
-            (type !== 'dashboardFilters' || applyButtonNotClicked(visualizationConfig))
-
-          const shouldShow = row.toggle === undefined || (row.toggle && show[colIndex])
-
-          const hiddenDashboardFilters =
-            type === 'dashboardFilters' &&
-            !hasVisibleDashboardFiltersForIndexes(config.dashboard.sharedFilters, sharedFilterIndexes)
-
-          const vizWrapperClass = `col-12 col-md-${col.width}${!shouldShow ? ' d-none' : ''}${
-            hideVisualization ? ' hide-parent-visualization' : ''
-          }${hiddenDashboardFilters ? ' hidden-dashboard-filters' : ''}`
-          const link =
-            config.table && config.table.show && config.datasets && table && table.showDataTableLink
-              ? tableLink
-              : undefined
-          return hideVisualization ? null : (
-            <VisualizationWrapper
-              key={`vis__${index}__${colIndex}`}
-              className={vizWrapperClass}
-              allExpanded={allExpanded}
-              currentViewport={currentViewport}
-              groupName={groupName}
-              collapsible={row.expandCollapseAllButtons}
-            >
-              <Suspense fallback={null}>
-                {type === 'chart' && (
-                  <CdcChart
-                    key={resolvedWidget}
-                    config={visualizationConfig as ChartConfig}
-                    dashboardConfig={config}
-                    datasets={config.datasets}
-                    setConfig={newConfig => {
-                      updateChildConfig(resolvedWidget, newConfig)
-                    }}
-                    setSharedFilter={setsSharedFilter ? setSharedFilter : undefined}
-                    isDashboard={true}
-                    link={link}
-                    interactionLabel={interactionLabel}
-                  />
-                )}
-                {type === 'map' && (
-                  <CdcMap
-                    key={resolvedWidget}
-                    config={visualizationConfig}
-                    setConfig={newConfig => {
-                      updateChildConfig(resolvedWidget, newConfig)
-                    }}
-                    showLoader={false}
-                    setSharedFilter={setsSharedFilter ? setSharedFilter : undefined}
-                    clearSharedFilter={setsSharedFilter ? clearSharedFilter : undefined}
-                    hasActiveSharedFilter={setsSharedFilter ? hasActiveSharedFilter(resolvedWidget) : false}
-                    setSharedFilterValue={setSharedFilterValue}
-                    isDashboard={true}
-                    link={link}
-                    datasets={config.datasets}
-                    interactionLabel={interactionLabel}
-                  />
-                )}
-                {type === 'data-bite' && (
-                  <CdcDataBite
-                    key={resolvedWidget}
-                    config={visualizationConfig}
-                    rawData={rawData?.[visualizationConfig.dataKey] || []}
-                    setConfig={newConfig => {
-                      updateChildConfig(resolvedWidget, newConfig)
-                    }}
-                    isDashboard={true}
-                    isEditor={config.editing === true}
-                    interactionLabel={interactionLabel}
-                  />
-                )}
-                {type === 'waffle-chart' && (
-                  <CdcWaffleChart
-                    key={resolvedWidget}
-                    config={visualizationConfig}
-                    rawData={rawData?.[visualizationConfig.dataKey] || []}
-                    setConfig={newConfig => {
-                      updateChildConfig(resolvedWidget, newConfig)
-                    }}
-                    isDashboard={true}
-                    interactionLabel={interactionLabel}
-                  />
-                )}
-                {type === 'markup-include' && (
-                  <CdcMarkupInclude
-                    key={resolvedWidget}
-                    config={visualizationConfig}
-                    datasets={config.datasets}
-                    isDashboard={true}
-                    setConfig={newConfig => {
-                      updateChildConfig(resolvedWidget, newConfig)
-                    }}
-                    interactionLabel={interactionLabel}
-                  />
-                )}
-                {type === 'dashboardFilters' && (
-                  <DashboardSharedFilters
-                    setConfig={newConfig => {
-                      updateChildConfig(resolvedWidget, newConfig)
-                    }}
-                    key={resolvedWidget}
-                    visualizationConfig={visualizationConfig as DashboardFilters}
-                    apiFilterDropdowns={apiFilterDropdowns}
-                    currentViewport={currentViewport}
-                    interactionLabel={interactionLabel}
-                  />
-                )}
-                {type === 'table' && (
-                  <DataTableStandAlone
-                    key={resolvedWidget}
-                    updateConfig={newConfig => {
-                      updateChildConfig(resolvedWidget, newConfig)
-                    }}
-                    visualizationKey={resolvedWidget}
-                    config={visualizationConfig as TableConfig}
-                    datasets={config.datasets}
-                    viewport={currentViewport}
-                    interactionLabel={interactionLabel}
-                    mediaControl={tableMediaControl}
-                  />
-                )}
-              </Suspense>
-            </VisualizationWrapper>
+          const hiddenByDashboardCondition = hasAuthoredWidgetEntries(col) && !conditionEligibleColumns[colIndex].length
+          return (
+            <div
+              key={colIndex}
+              className={`${columnClass}${hiddenByDashboardCondition ? ' dashboard-condition-hidden' : ''}`}
+              data-dashboard-condition-hidden={hiddenByDashboardCondition || undefined}
+            />
           )
         }
+
+        return (
+          <VisualizationWrapper
+            key={colIndex}
+            className={`${columnClass}${widgets.length > 1 ? ' dashboard-column--stack' : ''}${
+              row.toggle && colIndex !== toggledRow ? ' d-none' : ''
+            }`}
+            allExpanded={allExpanded}
+            currentViewport={currentViewport}
+            groupName={groupName}
+            collapsible={row.expandCollapseAllButtons}
+          >
+            {widgets.map(resolvedWidget => {
+              const visualizationConfig = getVizConfig(
+                resolvedWidget,
+                index,
+                config,
+                rawData,
+                dashboardFilteredData,
+                filteredDataOverride,
+                row.multiVizColumn || row.originalMultiVizColumn
+              )
+
+              const { type, table, dataKey } = visualizationConfig
+
+              const setsSharedFilter =
+                config.dashboard.sharedFilters &&
+                config.dashboard.sharedFilters.filter(sharedFilter => sharedFilter.setBy === resolvedWidget).length > 0
+              const setSharedFilterValue = setsSharedFilter
+                ? config.dashboard.sharedFilters.filter(sharedFilter => sharedFilter.setBy === resolvedWidget)[0].active
+                : undefined
+              const tableLink = (
+                <a
+                  href={`#data-table-${dataKey}`}
+                  className='margin-left-href'
+                  onClick={() => {
+                    publishAnalyticsEvent({
+                      vizType: visualizationConfig.type,
+                      vizSubType: getVizSubType(visualizationConfig),
+                      eventType: `link_to_data_table_click`,
+                      eventAction: 'click',
+                      eventLabel: `${interactionLabel}`,
+                      vizTitle: getVizTitle(visualizationConfig),
+                      specifics: `table: #data-table-${dataKey}`
+                    })
+                  }}
+                >
+                  {getDatasetDisplayLabel(dataKey, config.datasets)} (Go to Table)
+                </a>
+              )
+
+              const link =
+                config.table && config.table.show && config.datasets && table && table.showDataTableLink
+                  ? tableLink
+                  : undefined
+              return (
+                <Suspense key={resolvedWidget} fallback={null}>
+                  {type === 'chart' && (
+                    <CdcChart
+                      key={resolvedWidget}
+                      config={visualizationConfig as ChartConfig}
+                      dashboardConfig={config}
+                      datasets={config.datasets}
+                      setConfig={newConfig => {
+                        updateChildConfig(resolvedWidget, newConfig)
+                      }}
+                      setSharedFilter={setsSharedFilter ? setSharedFilter : undefined}
+                      isDashboard={true}
+                      link={link}
+                      interactionLabel={interactionLabel}
+                    />
+                  )}
+                  {type === 'map' && (
+                    <CdcMap
+                      key={resolvedWidget}
+                      config={visualizationConfig}
+                      setConfig={newConfig => {
+                        updateChildConfig(resolvedWidget, newConfig)
+                      }}
+                      showLoader={false}
+                      setSharedFilter={setsSharedFilter ? setSharedFilter : undefined}
+                      clearSharedFilter={setsSharedFilter ? clearSharedFilter : undefined}
+                      hasActiveSharedFilter={setsSharedFilter ? hasActiveSharedFilter(resolvedWidget) : false}
+                      setSharedFilterValue={setSharedFilterValue}
+                      isDashboard={true}
+                      link={link}
+                      datasets={config.datasets}
+                      interactionLabel={interactionLabel}
+                    />
+                  )}
+                  {type === 'data-bite' && (
+                    <CdcDataBite
+                      key={resolvedWidget}
+                      config={visualizationConfig}
+                      rawData={rawData?.[visualizationConfig.dataKey] || []}
+                      setConfig={newConfig => {
+                        updateChildConfig(resolvedWidget, newConfig)
+                      }}
+                      isDashboard={true}
+                      isEditor={config.editing === true}
+                      interactionLabel={interactionLabel}
+                    />
+                  )}
+                  {type === 'waffle-chart' && (
+                    <CdcWaffleChart
+                      key={resolvedWidget}
+                      config={visualizationConfig}
+                      rawData={rawData?.[visualizationConfig.dataKey] || []}
+                      setConfig={newConfig => {
+                        updateChildConfig(resolvedWidget, newConfig)
+                      }}
+                      isDashboard={true}
+                      interactionLabel={interactionLabel}
+                    />
+                  )}
+                  {type === 'markup-include' && (
+                    <CdcMarkupInclude
+                      key={resolvedWidget}
+                      config={visualizationConfig}
+                      datasets={config.datasets}
+                      isDashboard={true}
+                      setConfig={newConfig => {
+                        updateChildConfig(resolvedWidget, newConfig)
+                      }}
+                      interactionLabel={interactionLabel}
+                    />
+                  )}
+                  {type === 'dashboardFilters' && (
+                    <DashboardSharedFilters
+                      setConfig={newConfig => {
+                        updateChildConfig(resolvedWidget, newConfig)
+                      }}
+                      key={resolvedWidget}
+                      visualizationConfig={visualizationConfig as DashboardFilters}
+                      apiFilterDropdowns={apiFilterDropdowns}
+                      currentViewport={currentViewport}
+                      interactionLabel={interactionLabel}
+                    />
+                  )}
+                  {type === 'table' && (
+                    <DataTableStandAlone
+                      key={resolvedWidget}
+                      updateConfig={newConfig => {
+                        updateChildConfig(resolvedWidget, newConfig)
+                      }}
+                      visualizationKey={resolvedWidget}
+                      config={visualizationConfig as TableConfig}
+                      datasets={config.datasets}
+                      viewport={currentViewport}
+                      interactionLabel={interactionLabel}
+                      mediaControl={tableMediaControl}
+                    />
+                  )}
+                </Suspense>
+              )
+            })}
+          </VisualizationWrapper>
+        )
       })}
     </div>
   )
