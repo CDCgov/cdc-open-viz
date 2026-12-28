@@ -138,6 +138,15 @@ export const TextAnnotationsSectionTests: Story = {
         return after.annotationCount < before.annotationCount
       }
     )
+
+    for (let count = 1; count <= 4; count++) {
+      await performAndAssert(
+        `Add annotation ${count} to the map`,
+        () => canvasElement.querySelectorAll('div[aria-label*="Annotation text"]').length,
+        async () => await userEvent.click(canvas.getByRole('button', { name: 'Add Annotation' })),
+        (_before, after) => after === count
+      )
+    }
   }
 }
 

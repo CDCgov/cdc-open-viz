@@ -280,11 +280,9 @@ const TextAnnotationsPanel: React.FC = props => {
             </AccessibleAccordion>
           )}
         />
-        {config?.annotations?.length < 3 && (
-          <Button variant='editor-primary' onClick={handleAddAnnotation}>
-            Add Annotation
-          </Button>
-        )}
+        <Button variant='editor-primary' onClick={handleAddAnnotation}>
+          Add Annotation
+        </Button>
       </Accordion.Section>
     </Accordion>
   )
