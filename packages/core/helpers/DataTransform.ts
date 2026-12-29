@@ -1,5 +1,6 @@
 import mapValues from 'lodash/mapValues'
 import { hasIncompleteColumnRoles } from './getColumnRoleConfigurationIssue'
+import type { ConfigureData } from '../types/ConfigureData'
 
 type DataArray = Record<string, any>[]
 
@@ -54,6 +55,15 @@ export class DataTransform {
     if (hasIncompleteColumnRoles(description)) return data
 
     return this.developerStandardize(data, description)
+  }
+
+  updateDataLayout(
+    sourceRows: ConfigureData['data'],
+    currentDescription: ConfigureData['dataDescription'] | undefined,
+    changes: ConfigureData['dataDescription']
+  ): Pick<ConfigureData, 'dataDescription' | 'formattedData'> {
+    const dataDescription = { ...currentDescription, ...changes }
+    return { dataDescription, formattedData: this.developerStandardize(sourceRows, dataDescription) }
   }
 
   //Performs standardizations based on developer provided description of the data
@@ -284,8 +294,7 @@ export class DataTransform {
       mapValues(item, (value, key) => {
         if (key === excludeKey || !includedKeySet.has(key)) return value
 
-        const cleanedValue =
-          typeof value === 'string' ? this.cleanDataPoint(value, stripTrailingPercentage) : value
+        const cleanedValue = typeof value === 'string' ? this.cleanDataPoint(value, stripTrailingPercentage) : value
         return isNumber(cleanedValue) ? cleanedValue : ''
       })
     )

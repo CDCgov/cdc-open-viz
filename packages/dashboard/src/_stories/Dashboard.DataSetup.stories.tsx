@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { waitForAbsence, waitForPresence } from '@cdc/core/helpers/testing'
 import CdcEditor from '@cdc/editor/src/CdcEditor'
 import customOrderDemoData from '../../../../.storybook/assets/custom-order-demo-data.csv?raw'
@@ -56,8 +56,10 @@ export const MultiVizConfigurationWorkflow: Story = {
       const modal = within(await canvas.findByRole('dialog', { name: 'Configure row data' }))
       const dataset = modal.getByRole('combobox', { name: 'Select a dataset' })
       await user.selectOptions(dataset, within(dataset).getByRole('option', { name: 'Demo' }))
-      await user.click(await modal.findByRole('button', { name: 'Vertical - Values go down a column' }))
-      await user.click(modal.getByRole('button', { name: 'One Series' }))
+      await waitFor(() =>
+        expect(modal.getByRole('button', { name: 'Vertical - Values go down a column', pressed: true })).toBeVisible()
+      )
+      expect(modal.getByRole('button', { name: 'One Series', pressed: true })).toBeVisible()
       await user.click(modal.getByRole('checkbox', { name: /Configure Multiple Visualizations/i }))
       await user.selectOptions(modal.getByRole('combobox', { name: 'Multi-Visualization Column' }), 'Location')
       await user.click(modal.getByRole('button', { name: 'Continue' }))

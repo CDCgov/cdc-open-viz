@@ -30,12 +30,14 @@ describe('DataPreviewPanel', () => {
     const previewTab = screen.getByRole('tab', { name: 'Data Preview' })
     const comparisonTab = screen.getByRole('tab', { name: 'Data Comparison' })
     expect(previewTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/Browse and search the original data/)).toBeVisible()
     expect(screen.getByText('Existing preview table')).toBeVisible()
     expect(screen.queryByRole('table', { name: 'Original data' })).not.toBeInTheDocument()
 
     await user.click(comparisonTab)
 
     expect(comparisonTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/Compare original rows with the formatted result/)).toBeVisible()
     const tables = screen.getAllByRole('table')
     expect(tables).toEqual([
       screen.getByRole('table', { name: 'Original data' }),

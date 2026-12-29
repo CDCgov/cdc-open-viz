@@ -1,0 +1,115 @@
+.data-preview-table__header {
+  background: transparent;
+}
+
+.data-preview-table__header input[type='search'] {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.data-preview-table__scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.cove-visualization .data-table.data-preview-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  table-layout: auto;
+  width: 100%;
+}
+
+.cove-visualization .data-table.data-preview-table :is(th, td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cove-visualization .data-table.data-preview-table thead th {
+  cursor: default;
+}
+
+.data-preview-table--sample :is(th, td) {
+  max-width: 16rem;
+}
+
+.cove-visualization .data-table.data-preview-table--summary {
+  width: max-content;
+}
+
+.cove-visualization .data-table.data-preview-table--summary th:first-child {
+  inset-inline-start: 0;
+  position: sticky;
+  z-index: 1;
+}
+
+.cove-visualization .data-table.data-preview-table--summary th[scope='row'] {
+  background-color: var(--white);
+  max-width: clamp(7rem, 30vw, 13rem);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.cove-visualization .data-table.data-preview-table--summary tr:nth-child(odd) th[scope='row'] {
+  background-color: var(--silver);
+}
+
+.data-preview-table__scroll .data-table thead .data-preview-table__sort-button {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0;
+  text-align: start;
+  width: 100%;
+}
+
+.data-preview-table__sort-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.data-preview-table__column-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-preview-table__sort-button .sort-icon {
+  flex: none;
+  position: static;
+  transform: none;
+}
+
+.data-preview-table__sort-button .sort-icon svg {
+  height: 0.5rem;
+}
+
+.data-preview-table__status:not(:empty) {
+  padding-block: 1rem;
+  text-align: center;
+}
+
+.data-preview-pagination {
+  align-items: center;
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: 2rem max-content 2rem;
+  justify-content: center;
+}
+
+.cove-visualization .data-preview-table__scroll + .data-preview-pagination {
+  margin-block: 1rem;
+}
+
+.data-preview-pagination .cove-button {
+  height: 2rem;
+  padding: 0;
+}
+
+.data-preview-pagination > span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

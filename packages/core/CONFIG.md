@@ -58,6 +58,8 @@ Examples: `4.26.4`, `4.26.4-1`
 
 `DataDescription` tells COVE how to standardize developer-provided data into the row/column shape expected by the consuming package. When nested under `ConfigureData.dataDescription` or `DataSet.dataDescription`, it is a partial object: consumers usually only provide the fields needed for the chosen data shape.
 
+The editor sets `horizontal: false` and `series: false` for new standalone data imports that use Describe Data and for new dataset assignments in the dashboard data configuration dialog. Saved configurations retain their existing values when opened.
+
 | Field | Type | Required | Description | Allowed values / Notes |
 | --- | --- | --- | --- | --- |
 | `series` | `boolean` | Yes | Declares whether the source data contains multiple series. | Must be defined before standardization can run. |

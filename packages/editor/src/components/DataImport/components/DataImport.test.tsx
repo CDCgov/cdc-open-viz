@@ -132,7 +132,14 @@ describe('Data Import adoption tracking', () => {
     mockRemote()
     render(
       <Harness
-        config={{ ...fileConfig, data: [], formattedData: [], dataFileName: undefined, dataFileSourceType: undefined }}
+        config={{
+          ...fileConfig,
+          data: [],
+          formattedData: [],
+          dataDescription: undefined,
+          dataFileName: undefined,
+          dataFileSourceType: undefined
+        }}
       />
     )
     fireEvent.click(screen.getByText('Load from URL'))
@@ -141,6 +148,7 @@ describe('Data Import adoption tracking', () => {
     })
     load()
     await waitFor(() => expect(saved().dataFileSourceType).toBe('url'))
+    expect(saved().dataDescription).toEqual({ horizontal: false, series: false })
     expect(saved().tracking).toEqual({ modernizationAccepted: true })
   })
 

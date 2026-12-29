@@ -47,12 +47,15 @@ const getTableStyles = (table: HTMLElement) => {
   const header = getComputedStyle(table.querySelector('thead th')!)
   const cell = getComputedStyle(table.querySelector('tbody td')!)
   return {
+    tableLayout: getComputedStyle(table).tableLayout,
     headerBackground: header.backgroundColor,
     headerColor: header.color,
     headerPadding: header.padding,
     cellBackground: cell.backgroundColor,
     cellShadow: cell.boxShadow,
-    cellPadding: cell.padding
+    cellPadding: cell.padding,
+    cellOverflow: cell.overflow,
+    cellTextOverflow: cell.textOverflow
   }
 }
 
@@ -180,6 +183,7 @@ export const DataComparison: Story = {
 
     expect(search.left).toBeCloseTo(viewport.left, 0)
     expect(search.right).toBeCloseTo(viewport.right, 0)
+    expect(pagination.getBoundingClientRect().top - viewport.bottom).toBeGreaterThanOrEqual(12)
     expect(previous.right).toBeLessThan(pageCount.left)
     expect(pageCount.right).toBeLessThan(next.left)
     expect(Math.abs((pageCount.left + pageCount.right) / 2 - (viewport.left + viewport.right) / 2)).toBeLessThan(1)
@@ -220,6 +224,11 @@ export const DataComparison: Story = {
     )
 
     expect(comparisonTab).toHaveAttribute('aria-selected', 'true')
+    const horizontalTable = within(right.getByRole('table', { name: 'Formatted data' }))
+    const formattedValueRow = horizontalTable.getAllByRole('cell', { name: 'Value' })[0].closest('tr')!
+    expect(within(formattedValueRow).getByRole('cell', { name: '12' })).toBeVisible()
+    expect(within(formattedValueRow).getByRole('cell', { name: '2' })).toBeVisible()
+    expect(within(originalTable).getByRole('columnheader', { name: 'Measure' })).toBeVisible()
 
     await user.click(right.getByRole('tab', { name: 'Data Description' }))
     const description = within(right.getByRole('tabpanel', { name: 'Data Description' }))
@@ -228,6 +237,9 @@ export const DataComparison: Story = {
     expect(getTableStyles(sampleTable)).toEqual(previewStyles)
     expect(getTableStyles(summaryTable)).toEqual(previewStyles)
     const selectionRegion = description.getByRole('region', { name: 'Describe Data selections' })
+    const selectionsPadding = getComputedStyle(selectionRegion)
+    expect(parseFloat(selectionsPadding.paddingInlineStart)).toBeGreaterThan(12)
+    expect(parseFloat(selectionsPadding.paddingInlineEnd)).toBeGreaterThan(12)
     const selections = within(selectionRegion)
     expect(selections.getByText('Horizontal')).toBeVisible()
     expect(selections.getByText('Multiple Series')).toBeVisible()
@@ -265,11 +277,34 @@ export const DataComparison: Story = {
     expect(multipleRowsCard).toHaveAttribute('aria-pressed', 'true')
     expect(getComputedStyle(multipleRowsCard).borderTopWidth).toBe('5px')
     expect(getComputedStyle(singleRowCard).borderTopWidth).toBe('1px')
+    const initialCheck = multipleRowsCard.querySelector('.cove-data-designer__choice-check')!
+    expect(getComputedStyle(initialCheck).borderRadius).toBe('50%')
+    const selectedBackground = getComputedStyle(multipleRowsCard).backgroundColor
+    const unselectedBackground = getComputedStyle(singleRowCard).backgroundColor
+    expect(selectedBackground).not.toBe(unselectedBackground)
+    const singleRowTitle = within(singleRowCard).getByText('Series are in separate columns')
+    const titleBoundsBefore = singleRowTitle.getBoundingClientRect()
+    const cardBoundsBefore = singleRowCard.getBoundingClientRect()
+    const singleRowCheck = singleRowCard.querySelector('.cove-data-designer__choice-check')!
+    expect(singleRowCheck).not.toBeVisible()
 
     await user.click(singleRowCard)
     expect(singleRowCard).toHaveAttribute('aria-pressed', 'true')
     expect(getComputedStyle(singleRowCard).borderTopWidth).toBe('5px')
     expect(getComputedStyle(multipleRowsCard).borderTopWidth).toBe('1px')
+    expect(getComputedStyle(singleRowCard).backgroundColor).toBe(selectedBackground)
+    expect(getComputedStyle(multipleRowsCard).backgroundColor).toBe(unselectedBackground)
+    expect(singleRowCheck).toBeVisible()
+    expect(initialCheck).not.toBeVisible()
+    const titleBoundsAfter = singleRowTitle.getBoundingClientRect()
+    const cardBoundsAfter = singleRowCard.getBoundingClientRect()
+    const checkBounds = singleRowCheck.getBoundingClientRect()
+    expect(cardBoundsAfter.right - checkBounds.right).toBeGreaterThan(8)
+    expect(checkBounds.top - cardBoundsAfter.top).toBeGreaterThan(8)
+    expect(titleBoundsAfter.right).toBeLessThan(checkBounds.left)
+    expect(titleBoundsAfter.left - cardBoundsAfter.left).toBeCloseTo(titleBoundsBefore.left - cardBoundsBefore.left)
+    expect(titleBoundsAfter.top - cardBoundsAfter.top).toBeCloseTo(titleBoundsBefore.top - cardBoundsBefore.top)
+    expect(titleBoundsAfter.width).toBeCloseTo(titleBoundsBefore.width)
     expect(selections.getByText('Series are in separate columns')).toBeVisible()
     expect(selections.queryByText('Series column')).not.toBeInTheDocument()
     expect(selections.queryByText('Ignored columns')).not.toBeInTheDocument()

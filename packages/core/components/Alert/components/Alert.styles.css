@@ -3,13 +3,44 @@
     margin-bottom: 15px;
   }
 
-  .alert {
+  .cove-alert {
     align-items: center;
     display: inline-flex;
-    justify-content: center;
+    gap: 0.75rem;
+    justify-content: space-between;
+  }
 
-    .cove-icon {
-      margin: 5px;
-    }
+  .cove-alert__content {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .cove-alert__content > .cove-icon {
+    flex: none;
+  }
+
+  .cove-alert__text {
+    min-width: 0;
+  }
+
+  .cove-alert button.cove-alert__close {
+    color: inherit;
+    flex: none;
+    height: 2rem;
+    min-height: 2rem;
+    padding: 0;
+    width: 2rem;
+  }
+
+  .cove-alert button.cove-alert__close:hover {
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+    color: inherit;
+  }
+
+  .cove-alert button.cove-alert__close:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
 }

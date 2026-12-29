@@ -9,6 +9,7 @@ import {
 import './data-designer.css'
 import { ConfigureData } from '../../types/ConfigureData'
 import DataColumnRoles from './DataColumnRoles'
+import Alert from '../Alert'
 import getColumnRoleConfigurationIssue, {
   hasIncompleteColumnRoles
 } from '../../helpers/getColumnRoleConfigurationIssue'
@@ -20,6 +21,8 @@ type DataDesignerProps = {
   config?: any // can be one of many different types of chart configs that aren't fully established yet
   setConfig?: (newConfig: any) => void
   headerAction?: ReactNode
+  defaultsSelected?: boolean
+  onDismissDefaults?: () => void
 }
 
 type DataChoiceProps = {
@@ -42,6 +45,7 @@ const DataChoice = ({ title, description, example, selected, onClick }: DataChoi
       aria-pressed={selected}
       onClick={onClick}
     >
+      <span className='cove-data-designer__choice-check' aria-hidden='true' />
       <strong>{title}</strong>
       <span className='cove-data-designer__choice-description' id={descriptionId}>
         {description}
@@ -52,7 +56,8 @@ const DataChoice = ({ title, description, example, selected, onClick }: DataChoi
 }
 
 const DataDesigner = (props: DataDesignerProps) => {
-  const { configureData, updateDescriptionProp, config, setConfig, headerAction } = props
+  const { configureData, updateDescriptionProp, config, setConfig, headerAction, defaultsSelected, onDismissDefaults } =
+    props
   const seriesQuestionId = useId()
   const firstDataRow = configureData?.data?.[0] || {}
   const description = configureData?.dataDescription
@@ -82,6 +87,21 @@ const DataDesigner = (props: DataDesignerProps) => {
           <h3 className='cove-heading--3 mb-1'>Data Configuration</h3>
           {headerAction && <div className='cove-data-designer__heading-action'>{headerAction}</div>}
         </div>
+        {defaultsSelected && (
+          <div className='cove-data-designer__defaults-notice'>
+            <Alert
+              type='info'
+              colors={{ backgroundColor: 'var(--quaternary)', borderColor: 'var(--secondary)', color: 'var(--blue)' }}
+              message={
+                <span>
+                  COVE assumes your data is <strong>Vertical</strong> with <strong>One Series</strong>. If your data is
+                  arranged differently, update the settings below.
+                </span>
+              }
+              onDismiss={onDismissDefaults}
+            />
+          </div>
+        )}
         {hasDataOrientation && (
           <>
             <p className='mb-1'>How are the values arranged in your file?</p>

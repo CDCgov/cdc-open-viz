@@ -17,6 +17,8 @@ When a CSV or JSON file is loaded, COVE can hold two versions of the data:
 
 The answers themselves are saved in `dataDescription`. Whenever an answer changes, COVE runs the transformation again and updates `formattedData`.
 
+New standalone imports and datasets assigned to dashboard rows or widgets start with **Vertical** and **One Series** selected. A green check marks each selected card. Existing saved selections are used when you reopen a configuration.
+
 ```text
 CSV or JSON
     ↓ parsed into objects
@@ -48,11 +50,13 @@ The important contract is therefore the transformed **shape**, not the continued
 
 ### Data preview tools
 
+Data Configuration shows an informational notice when COVE selects **Vertical** and **One Series** as defaults. The notice clears when you change the layout.
+
 The right-hand data pane provides three tabs for standalone visualizations with imported rows and the standard Describe Data flow.
 
 - **Data Preview** remains the default and shows the existing preview table.
 - **Data Comparison** shows a table of original data with a table of formatted data below it.
-- **Data Description** shows the dimensions of the original dataset and a column summary, followed by the first five rows. The summary covers every row and includes inferred types, missing and distinct counts, and minimum, mean, and maximum for numeric columns. Numeric-looking CSV text counts toward numeric statistics, while distinct counts use the original values.
+- **Data Description** shows the dimensions of the original dataset and a column summary, followed by the first five rows. In narrower panes, the summary scrolls horizontally and keeps column names visible. The summary covers every row and includes inferred types, missing and distinct counts, and minimum, mean, and maximum for numeric columns. Numeric-looking CSV text counts toward numeric statistics, while distinct counts use the original values.
 
 The **Describe Data selections** section in Data Description updates as you choose the orientation, number of series, row layout, and column assignments. It shows which choices apply to the current layout and which are still open.
 
@@ -60,17 +64,17 @@ Each comparison table shows up to the first five records and reports the total n
 
 The selected tab is local UI state.
 
-The dashboard row and widget data configuration dialogs also have **Original Data** and **Formatted Data** tabs. Use them to compare the selected dataset with the result of the current configuration. Each table shows up to five rows and the total record count.
+In the dashboard row and widget data configuration dialogs, the **Show preview** button next to the close button opens the last preview tab. The preview panel sits beside the settings on wider screens and covers the settings on smaller screens. Use **Hide preview** to return to the full-width settings. **Data Preview** shows the original dataset with search, sortable and resizable columns, and 25 rows per page. **Data Comparison** shows original and formatted rows in separate tables, with the formatted table updating as you change the settings. Each sample table shows up to five rows and the total record count. **Data Description** shows the current layout selections, the original dataset dimensions, and a column summary.
 
 ## The choices at a glance
 
-| Data orientation | Series choice    | Follow-up choice         | What COVE does                                                                                     |
-| ---------------- | ---------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
-| Vertical         | One Series       | None                     | Leaves the imported rows unchanged.                                                                |
-| Vertical         | Multiple Series  | Separate columns         | Leaves the imported rows unchanged because the series are already separate columns.                |
-| Vertical         | Multiple Series  | Separate rows            | Asks which columns mean category, series, and value, then pivots the series into separate columns. |
-| Horizontal       | One Series       | None                     | Turns numeric columns into rows named `key` and `value`.                                           |
-| Horizontal       | Multiple Series  | Series column table      | Turns numeric columns into rows and pivots series values into separate columns.                    |
+| Data orientation | Series choice   | Follow-up choice    | What COVE does                                                                                     |
+| ---------------- | --------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
+| Vertical         | One Series      | None                | Leaves the imported rows unchanged.                                                                |
+| Vertical         | Multiple Series | Separate columns    | Leaves the imported rows unchanged because the series are already separate columns.                |
+| Vertical         | Multiple Series | Separate rows       | Asks which columns mean category, series, and value, then pivots the series into separate columns. |
+| Horizontal       | One Series      | None                | Turns numeric columns into rows named `key` and `value`.                                           |
+| Horizontal       | Multiple Series | Series column table | Turns numeric columns into rows and pivots series values into separate columns.                    |
 
 The **Series are in separate columns / Series are in separate rows** choice only appears for **Vertical + multiple series**. Horizontal multiple-series data follows one supported pattern: each source row describes a series, so COVE only asks which property identifies that series.
 
@@ -485,13 +489,13 @@ Use the Data Comparison tab to inspect how COVE classified the imported columns.
 
 The transformation requires these answers before it can produce `formattedData`:
 
-| Shape                                    | Required answers                                                            |
-| ---------------------------------------- | --------------------------------------------------------------------------- |
-| Vertical, one series                     | `horizontal` and `series`                                                   |
+| Shape                                       | Required answers                                                            |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| Vertical, one series                        | `horizontal` and `series`                                                   |
 | Vertical, multiple series, separate columns | `horizontal`, `series`, and `singleRow`                                     |
 | Vertical, multiple series, separate rows    | The above plus `seriesKey`, `xKey`, and at least one numeric value property |
-| Horizontal, one series                   | `horizontal` and `series`                                                   |
-| Horizontal, multiple series              | The above plus `seriesKey`                                                  |
+| Horizontal, one series                      | `horizontal` and `series`                                                   |
+| Horizontal, multiple series                 | The above plus `seriesKey`                                                  |
 
 For series in separate rows, you can continue to **Configure your visualization** with some or all roles unassigned. Configure uses the original source columns until the Series, Category, and Data Value roles are assigned. Once those roles produce formatted rows, Configure uses the pivoted columns. Other source columns can stay unassigned.
 
