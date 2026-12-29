@@ -416,13 +416,15 @@ describe('update_4_26_8', () => {
     }
 
     const once = coveUpdateWorker(config as any)
-    const twice = update_4_26_8(once as any)
+    const twice = coveUpdateWorker(once)
 
     expect(once.multiDashboards[0].dashboard.sharedFilters[0].order).toBe('data')
     expect(once.multiDashboards[0].dashboard.sharedFilters[0].values).toEqual(['March'])
     expect(once.multiDashboards[1].dashboard.sharedFilters[0].order).toBe('cust')
     expect(once.multiDashboards[1].dashboard.sharedFilters[0].subGrouping.order).toBe('cust')
-    expect(twice).toEqual({ ...once, version: '4.26.8' })
+    expect(twice.multiDashboards.map(child => child.dashboard.sharedFilters)).toEqual(
+      once.multiDashboards.map(child => child.dashboard.sharedFilters)
+    )
   })
 
   it('backfills horizontal bar label placement in nested dashboard visualizations', () => {

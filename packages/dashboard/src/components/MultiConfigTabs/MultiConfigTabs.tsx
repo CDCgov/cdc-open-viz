@@ -1,9 +1,18 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DashboardContext, DashboardDispatchContext } from '../../DashboardContext'
 import Modal from '@cdc/core/components/ui/Modal'
 import { useGlobalContext } from '@cdc/core/components/GlobalContext'
 import Button from '@cdc/core/components/elements/Button'
 import './multiconfigtabs.styles.css'
+import {
+  DashboardInactiveTabPanels,
+  DashboardTabAnnouncement,
+  DashboardTabDescription,
+  getDashboardTabDescriptionId,
+  getDashboardTabId,
+  getDashboardTabPanelId
+} from './multiDashboardAccessibility'
+import { useDashboardTabKeyboard } from './useDashboardTabKeyboard'
 
 const AreYouSure = (deleteCallback, isLastMultiDashboardTab: boolean) => {
   const message = isLastMultiDashboardTab
@@ -23,14 +32,14 @@ const AreYouSure = (deleteCallback, isLastMultiDashboardTab: boolean) => {
   )
 }
 
-const Tab = ({ name, handleClick, tabs, index, active }) => {
+const Tab = ({ name, handleClick, tabs, index, active, focusProps, tabListId, requestTabFocus }) => {
   const [editing, setEditing] = useState(false)
   const dispatch = useContext(DashboardDispatchContext)
   const { overlay } = useGlobalContext()
   const editRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const saveName = () => {
+  const saveName = (returnFocus = false) => {
     const newVal = inputRef.current?.value ?? ''
     const sameName = newVal === name
     const blankName = !newVal
@@ -39,6 +48,7 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
       dispatch({ type: 'RENAME_DASHBOARD_TAB', payload: { current: name, new: newVal } })
     }
     setEditing(false)
+    if (returnFocus) requestTabFocus(index)
   }
 
   useEffect(() => {
@@ -56,9 +66,7 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [editing])
 
-  const onClick = e => {
-    // ignore click on delete button
-    if (e.target.className === 'remove') return
+  const activate = () => {
     if (active) {
       setEditing(true)
     } else {
@@ -66,7 +74,8 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
     }
   }
 
-  const handleRemove = () => {
+  const handleRemove = e => {
+    e.stopPropagation()
     const deleteCallback = () => {
       dispatch({ type: 'REMOVE_MULTIDASHBOARD_AT_INDEX', payload: index })
       overlay?.actions.toggleOverlay(false)
@@ -79,7 +88,9 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
     const newIndex = index + moveTo
     const inbounds = newIndex > -1 && newIndex <= tabs.length - 1
     if (inbounds) {
+      saveName()
       dispatch({ type: 'REORDER_MULTIDASHBOARDS', payload: { currentIndex: index, newIndex } })
+      if (e.detail === 0) requestTabFocus(newIndex)
     }
   }
 
@@ -92,14 +103,32 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
   const canMoveRight = index <= tabs.length - 2
 
   return (
-    <li className='nav-item d-flex mt-0'>
-      <div
-        className={`edit nav-link${active ? ' active' : ''}${editing ? ' is-editing' : ''}`}
-        aria-current={active ? 'page' : null}
-        onClick={onClick}
-      >
+    <li className='nav-item d-flex mt-0' role='presentation'>
+      <div className={`edit nav-link${active ? ' active' : ''}${editing ? ' is-editing' : ''}`}>
+        <button
+          className={`multi-config-tabs__tab${editing ? ' cdcdataviz-sr-only' : ''}`}
+          id={getDashboardTabId(tabListId, index)}
+          type='button'
+          role='tab'
+          aria-selected={active}
+          aria-controls={getDashboardTabPanelId(tabListId, index)}
+          aria-describedby={getDashboardTabDescriptionId(tabListId, index)}
+          aria-posinset={index + 1}
+          aria-setsize={tabs.length}
+          {...focusProps}
+          tabIndex={editing ? -1 : focusProps.tabIndex}
+          onClick={activate}
+        >
+          {name}
+        </button>
         {editing ? (
-          <div className='multi-config-tabs__edit' ref={editRef}>
+          <div
+            className='multi-config-tabs__edit'
+            ref={editRef}
+            onBlur={e => {
+              if (!e.currentTarget.contains(e.relatedTarget)) saveName()
+            }}
+          >
             {canMoveLeft && (
               <button
                 aria-label='Move dashboard tab left'
@@ -114,9 +143,11 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
             <input
               type='text'
               defaultValue={name}
-              onBlur={e => {
-                e.stopPropagation()
-                saveName()
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  saveName(true)
+                }
               }}
               ref={inputRef}
             />
@@ -133,19 +164,21 @@ const Tab = ({ name, handleClick, tabs, index, active }) => {
             )}
           </div>
         ) : (
-          <>
-            {name}
-            <Button variant='danger' className='multi-config-tabs__remove border-0' onClick={handleRemove}>
-              X
-            </Button>
-          </>
+          <Button
+            variant='danger'
+            className='multi-config-tabs__remove border-0'
+            aria-label={`Delete dashboard ${name}`}
+            onClick={handleRemove}
+          >
+            X
+          </Button>
         )}
       </div>
     </li>
   )
 }
 
-const MultiConfigTabs = () => {
+const MultiConfigTabs = ({ tabListId }: { tabListId: string }) => {
   const { config } = useContext(DashboardContext)
   const dispatch = useContext(DashboardDispatchContext)
   const tabs = useMemo<string[]>(
@@ -153,6 +186,16 @@ const MultiConfigTabs = () => {
     [config.multiDashboards]
   )
   const activeTab = useMemo<number>(() => config.activeDashboard, [config.activeDashboard])
+  const { tabListKeyboardProps, getTabFocusProps } = useDashboardTabKeyboard(activeTab)
+  const tabListRef = useRef<HTMLUListElement>(null)
+  const [requestedTabFocus, requestTabFocus] = useState<number>()
+
+  useLayoutEffect(() => {
+    if (requestedTabFocus === undefined) return
+
+    tabListRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[requestedTabFocus]?.focus()
+    requestTabFocus(undefined)
+  }, [requestedTabFocus])
 
   const saveAndLoad = (indexToSwitchTo: number) => {
     dispatch({ type: 'SAVE_CURRENT_CHANGES' })
@@ -161,23 +204,50 @@ const MultiConfigTabs = () => {
 
   if (!config.multiDashboards) return null
   return (
-    <ul className='nav nav-tabs multi-config-tabs multi-config-tabs--editor'>
-      {tabs.map((tab, index) => (
-        <Tab
-          key={tab + index}
-          name={tab}
-          tabs={tabs}
-          index={index}
-          handleClick={() => saveAndLoad(index)}
-          active={index === activeTab}
+    <>
+      <ul
+        className='nav nav-tabs multi-config-tabs multi-config-tabs--editor'
+        role='tablist'
+        aria-label='Dashboards'
+        ref={tabListRef}
+        {...tabListKeyboardProps}
+      >
+        {tabs.map((tab, index) => (
+          <Tab
+            key={tab + index}
+            name={tab}
+            tabs={tabs}
+            index={index}
+            handleClick={() => saveAndLoad(index)}
+            active={index === activeTab}
+            focusProps={getTabFocusProps(index)}
+            tabListId={tabListId}
+            requestTabFocus={requestTabFocus}
+          />
+        ))}
+        <li className='nav-item'>
+          <button
+            className='nav-link add'
+            type='button'
+            aria-label='Add dashboard'
+            onClick={() => dispatch({ type: 'ADD_NEW_DASHBOARD' })}
+          >
+            +
+          </button>
+        </li>
+      </ul>
+      <DashboardInactiveTabPanels id={tabListId} activeTab={activeTab} count={tabs.length} />
+      {config.multiDashboards.map((dashboard, index) => (
+        <DashboardTabDescription
+          key={dashboard.label + index}
+          dashboard={dashboard}
+          id={getDashboardTabDescriptionId(tabListId, index)}
         />
       ))}
-      <li className='nav-item'>
-        <button className='nav-link add' onClick={() => dispatch({ type: 'ADD_NEW_DASHBOARD' })}>
-          +
-        </button>
-      </li>
-    </ul>
+      {config.multiDashboards[activeTab] && (
+        <DashboardTabAnnouncement dashboard={config.multiDashboards[activeTab]} index={activeTab} total={tabs.length} />
+      )}
+    </>
   )
 }
 

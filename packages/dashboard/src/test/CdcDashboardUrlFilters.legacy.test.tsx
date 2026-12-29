@@ -615,7 +615,7 @@ describe('CdcDashboard legacy URL filter behavior', () => {
         )
       )
 
-      fireEvent.click(screen.getByRole('link', { name: 'API Dashboard 2' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'API Dashboard 2' }))
       await waitFor(() => {
         const lastRequest = new URL(requestedUrls.at(-1)!)
         expect(lastRequest.searchParams.get('$datakey')).toBe('ardi_aad')
@@ -625,7 +625,7 @@ describe('CdcDashboard legacy URL filter behavior', () => {
       expect(await screen.findByText('Under-21 total')).toBeInTheDocument()
       expect(screen.queryByText('All-ages total')).not.toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('link', { name: 'API Dashboard', exact: true }))
+      fireEvent.click(screen.getByRole('tab', { name: 'API Dashboard' }))
       await waitFor(() => {
         const probe = readDatasetProbe('dataset-apiData')
         expect(new URL(probe.runtimeDataUrl).searchParams.get('data_category')).toBe('"' + category + '"')

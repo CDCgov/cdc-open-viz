@@ -1,5 +1,6 @@
 import isEmpty from 'lodash/isEmpty'
 import uniq from 'lodash/uniq'
+import escape from 'lodash/escape'
 import { timeParse } from 'd3-time-format'
 import {
   MarkupVariable,
@@ -130,6 +131,7 @@ export const processMarkupVariables = (
     configDataKey?: string // Add support for widget's assigned dataset
     locale?: string
     dataMetadata?: Record<string, string>
+    escapeDataValues?: boolean // Preserve column and metadata values as text when rendering HTML.
   } = {}
 ): {
   processedContent: string
@@ -295,7 +297,7 @@ export const processMarkupVariables = (
             emptyVariableChecker.push(true)
           }
 
-          return finalDisplay
+          return options.escapeDataValues ? escape(finalDisplay) : finalDisplay
         }
 
         // Extract values with error handling
@@ -329,7 +331,7 @@ export const processMarkupVariables = (
           emptyVariableChecker.push(true)
         }
 
-        return finalDisplay
+        return options.escapeDataValues ? escape(finalDisplay) : finalDisplay
       } catch (error) {
         console.error(`Error processing markup variable ${variableTag}:`, error)
         return variableTag // Return original tag on error

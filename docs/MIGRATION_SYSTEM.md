@@ -170,4 +170,17 @@ The retained coverage includes:
 - child version eligibility, sparse dashboards, input immutability, and heavy data restoration through the worker (`coveUpdateWorker.test.ts`),
 - historical field conversions and compatibility markers in their version-specific migration tests.
 
-**Never assert on `result.version` from `coveUpdateWorker` in migration tests.** `coveUpdateWorker` always stamps the final config with the last version in its migration array, so a version assertion will break as soon as any subsequent migration is added — with no relation to the behavior being tested. Assert on the config fields the migration actually changed instead.
+The full migration worker stamps its output with the latest config version. When testing migration behavior, avoid both ways of asserting that stamp:
+
+- **Direct version assertions.** Avoid checks like `expect(result.version).toBe('4.26.11')` when `result` comes from `coveUpdateWorker()`.
+- **Whole-config comparisons across migration paths.** Avoid comparing a worker result with a saved config or the output of a specific migration. Deep equality checks `version` along with every other field, even when the assertion never mentions it. For example, `expect(update_4_26_11(result)).toEqual(result)` compares the historical migration's stamp with the worker's latest stamp.
+
+Assert the fields the worker should migrate, and test an individual migration's idempotence by running that migration twice.
+
+```ts
+const migrated = coveUpdateWorker(input)
+expect(migrated.locationLinks).toEqual({ enableMapNavigation: true, enableDataTableLinks: true })
+
+const once = update_4_26_11(input)
+expect(update_4_26_11(once)).toEqual(once)
+```

@@ -97,14 +97,23 @@ export const Missing_Datasets_Multi_Dashboard_Loads_Safely: Story = {
     expectNoCrashText(canvasElement)
     expect(canvasElement.textContent).toContain('This tab has no datasets object entries for its chart.')
 
-    const emptyDatasetTab = canvas.getByRole('link', { name: 'Empty Dataset' })
-    await user.click(emptyDatasetTab)
+    const missingDatasetTab = canvas.getByRole('tab', { name: 'Missing Dataset', selected: true })
+    const emptyDatasetTab = canvas.getByRole('tab', { name: 'Empty Dataset', selected: false })
+    expect(emptyDatasetTab).toHaveAttribute('tabindex', '-1')
+    missingDatasetTab.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(emptyDatasetTab).toHaveFocus()
 
     await performAndAssert(
       'Switch to multi-dashboard tab with empty dataset',
       () => canvasElement.textContent || '',
-      async () => {},
+      async () => await user.keyboard(' '),
       (_before, after) => after.includes('This sub-dashboard has a datasets object, but the dataset is empty.')
+    )
+    expect(emptyDatasetTab).toHaveAttribute('aria-selected', 'true')
+    expect(canvas.getByRole('tabpanel', { name: 'Empty Dataset' })).toHaveAttribute(
+      'id',
+      emptyDatasetTab.getAttribute('aria-controls')
     )
 
     expectNoCrashText(canvasElement)
@@ -204,7 +213,7 @@ export const Multi_Dashboard_Versioning_Remains_Stable: Story = {
     await assertVisualizationRendered(canvasElement)
     expectNoCrashText(canvasElement)
 
-    await user.click(canvas.getByRole('link', { name: 'Explicit Version' }))
+    await user.click(canvas.getByRole('tab', { name: 'Explicit Version' }))
 
     await performAndAssert(
       'Switch to explicit-version sub-dashboard',
@@ -213,7 +222,7 @@ export const Multi_Dashboard_Versioning_Remains_Stable: Story = {
       (_before, after) => after.includes('Because this sub-dashboard is already at')
     )
 
-    await user.click(canvas.getByRole('link', { name: 'Fallback Version' }))
+    await user.click(canvas.getByRole('tab', { name: 'Fallback Version' }))
 
     await performAndAssert(
       'Switch to fallback-version sub-dashboard',
@@ -224,6 +233,23 @@ export const Multi_Dashboard_Versioning_Remains_Stable: Story = {
 
     expectNoCrashText(canvasElement)
     expect(canvasElement.textContent).toContain('Fallback version tab')
+  }
+}
+
+export const Dashboard_Tab_Descriptions_Are_Scoped_To_Each_Embed: Story = {
+  render: () => (
+    <>
+      <Dashboard config={MissingDatasetsMultiConfig} />
+      <Dashboard config={MultiDashboardVersionConfig} />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const emptyDatasetTab = await canvas.findByRole('tab', { name: 'Empty Dataset' })
+    const fallbackVersionTab = await canvas.findByRole('tab', { name: 'Fallback Version' })
+
+    expect(emptyDatasetTab).toHaveAccessibleDescription('Contains 1 visualization: 1 chart.')
+    expect(fallbackVersionTab).toHaveAccessibleDescription('Contains 1 visualization: 1 text section.')
   }
 }
 

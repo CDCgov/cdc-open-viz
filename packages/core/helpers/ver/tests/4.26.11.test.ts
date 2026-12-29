@@ -131,7 +131,9 @@ describe('4.26.11 location link compatibility', () => {
     expect(result.locationLinks).toEqual({ enableMapNavigation: true, enableDataTableLinks: true })
     expect(input.general.type).toBe('map')
     expect(input).not.toHaveProperty('locationLinks')
-    expect(update_4_26_11(result)).toEqual(result)
+
+    const once = update_4_26_11(input)
+    expect(update_4_26_11(once)).toEqual(once)
   })
 
   it.each([{ data: [] }, { data: [{ State: 'Alabama' }] }])(
@@ -141,7 +143,6 @@ describe('4.26.11 location link compatibility', () => {
       const result = coveUpdateWorker(input as any)
       expect(result.locationLinks).toEqual({ enableMapNavigation: true, enableDataTableLinks: true })
       expect(input).not.toHaveProperty('locationLinks')
-      expect(update_4_26_11(result)).toEqual(result)
     }
   )
   it.each([undefined, null, '', '   ', 12])('leaves unconfigured columns untouched: %j', name => {
@@ -179,7 +180,7 @@ describe('4.26.11 location link compatibility', () => {
     expect(update_4_26_11(map('URL', { general: { type: 'navigation' } }))).not.toHaveProperty('locationLinks')
     expect(update_4_26_11(map('URL', { type: 'chart' }))).not.toHaveProperty('locationLinks')
   })
-  it('does not migrate maps saved at the current version', () => {
+  it('does not apply the location link migration to maps saved at 4.26.11', () => {
     expect(coveUpdateWorker(map('URL', { version: '4.26.11' }) as any)).not.toHaveProperty('locationLinks')
   })
 })
