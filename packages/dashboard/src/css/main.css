@@ -1875,12 +1875,20 @@ button.row-menu__btn[title*='Equal Height Rows'] {
   .cdc-dashboard-inner-container
   .row:has(.bite__style--tp5):has([class*='col-'] ~ [class*='col-'])
   .bite__style--tp5
+  .cdc-callout__heading,
+.cove-visualization.type-dashboard.has-multi-column-child-editor
+  > .type-data-bite.is-editor
+  .bite__style--tp5
   .cdc-callout__heading {
   padding-right: 0;
 }
 .cove-visualization.type-dashboard
   .cdc-dashboard-inner-container
   .row:has(.bite__style--tp5):has([class*='col-'] ~ [class*='col-'])
+  .bite__style--tp5
+  .cdc-callout__flag,
+.cove-visualization.type-dashboard.has-multi-column-child-editor
+  > .type-data-bite.is-editor
   .bite__style--tp5
   .cdc-callout__flag {
   display: none;
@@ -1948,6 +1956,9 @@ button.row-menu__btn[title*='Equal Height Rows'] {
   .cdc-dashboard-inner-container
   .row:has(.gauge__style--tp5):has([class*='col-'] ~ [class*='col-'])
   .gauge__style--tp5
+  .cdc-callout__flag,
+.cove-visualization.type-dashboard.has-multi-column-child-editor
+  > .is-editor:is(.waffle__style--tp5, .gauge__style--tp5)
   .cdc-callout__flag {
   display: none;
 }
