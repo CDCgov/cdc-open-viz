@@ -75,7 +75,7 @@ function setup(usedBy?: SharedFilter['usedBy'], config = makeConfig()) {
     )
   }
   const result = render(<Harness />)
-  fireEvent.click(screen.getByText('Filter scope'))
+  fireEvent.click(screen.getByText('Used By'))
   return { ...result, onChange, config }
 }
 
@@ -85,8 +85,8 @@ describe('FilterScope', () => {
     const targets = screen.getAllByRole('checkbox')
     expect(targets).toHaveLength(getSharedFilterTargetOptions(config, makeFilter()).options.length)
     targets.forEach(target => expect(target).toBeChecked())
-    fireEvent.click(screen.getByText('Filter scope'))
-    fireEvent.click(screen.getByText('Filter scope'))
+    fireEvent.click(screen.getByText('Used By'))
+    fireEvent.click(screen.getByText('Used By'))
     expect(onChange).not.toHaveBeenCalled()
   })
 
@@ -202,7 +202,7 @@ describe('FilterScope', () => {
     Object.assign(config.visualizations.cases, { usesSharedFilter: true })
     const filter = { ...makeFilter([0, 'vaccination']), setBy: 'vaccination' }
     render(<FilterScope config={config} filter={filter} onChange={vi.fn()} />)
-    fireEvent.click(screen.getByText('Filter scope'))
+    fireEvent.click(screen.getByText('Used By'))
     expect(screen.queryByRole('checkbox', { name: 'Cases' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Vaccination' })).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Row 1' })).toBeChecked()

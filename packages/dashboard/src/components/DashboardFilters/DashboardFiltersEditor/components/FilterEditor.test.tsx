@@ -366,7 +366,7 @@ describe('FilterEditor nested dropdown display toggle', () => {
       />
     )
 
-    fireEvent.click(screen.getByText('Filter scope'))
+    fireEvent.click(screen.getByText('Used By'))
 
     expect(screen.getByText('Row 1')).toBeInTheDocument()
     expect(screen.queryByText('Row 1 Dashboard Condition')).not.toBeInTheDocument()
@@ -387,7 +387,7 @@ describe('FilterEditor nested dropdown display toggle', () => {
         updateFilterProp={updateFilterProp}
       />
     )
-    const summary = screen.getByText('Filter scope')
+    const summary = screen.getByText('Used By')
     const queryLabel = screen.getByText('Default Value Set By Query String Parameter:')
     expect(queryLabel.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(summary)
@@ -408,7 +408,7 @@ describe('FilterEditor nested dropdown display toggle', () => {
         updateFilterProp={updateFilterProp}
       />
     )
-    fireEvent.click(screen.getByText('Filter scope'))
+    fireEvent.click(screen.getByText('Used By'))
     fireEvent.click(screen.getByRole('checkbox', { name: 'First Markup' }))
     expect(updateFilterProp).toHaveBeenLastCalledWith('usedBy', ['viz-2', 0])
   })

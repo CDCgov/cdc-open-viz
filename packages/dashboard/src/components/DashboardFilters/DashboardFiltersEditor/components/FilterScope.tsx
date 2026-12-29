@@ -79,7 +79,7 @@ export default function FilterScope({ config, filter, onChange }: Props) {
   return (
     <details className='filter-scope'>
       <summary>
-        <span>Filter scope</span>
+        <span>Used By</span>
         <span className='filter-scope__summary'>
           {global ? 'Applies to everything' : `${selectedKeys.size} selected targets`}
         </span>
