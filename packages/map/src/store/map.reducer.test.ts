@@ -11,6 +11,48 @@ const savedConfig = (filter = {}) => ({
   filters: [{ columnName: 'State', values: ['Ohio', 'Georgia'], active: 'Georgia', defaultValue: 'Ohio', ...filter }]
 })
 
+describe('generateRuntimeFilters', () => {
+  const data = [{ State: 'Ohio' }, { State: 'Georgia' }, { State: 'Ohio' }]
+  const customFilter = { columnName: 'State', order: 'cust' }
+
+  it.each([
+    ['missing', {}],
+    ['empty', { values: [] }],
+    ['nonempty', { values: ['Ohio', 'Georgia'] }]
+  ])('uses the authored order with %s saved values', (_label, savedValues) => {
+    const filters = [{ ...customFilter, ...savedValues, orderedValues: ['Georgia', 'Ohio'] }]
+
+    const [filter] = generateRuntimeFilters({ data, filters }, 1, [])
+
+    expect(filter.values).toEqual(['Georgia', 'Ohio'])
+  })
+
+  it.each([
+    ['missing', {}],
+    ['empty', { values: [], orderedValues: [] }]
+  ])('uses dataset options when both saved arrays are %s', (_label, savedOptions) => {
+    const filters = [{ ...customFilter, ...savedOptions }]
+
+    const [filter] = generateRuntimeFilters({ data, filters }, 1, [])
+
+    expect(filter.values).toEqual(['Ohio', 'Georgia'])
+  })
+
+  it('uses nonempty saved values when the authored order is missing', () => {
+    const filters = [{ ...customFilter, values: ['Georgia', 'Ohio'] }]
+
+    const [filter] = generateRuntimeFilters({ data, filters }, 1, [])
+
+    expect(filter.values).toEqual(['Georgia', 'Ohio'])
+  })
+
+  it('returns no options when the dataset is empty and both saved arrays are missing', () => {
+    const [filter] = generateRuntimeFilters({ data: [], filters: [customFilter] }, 1, [])
+
+    expect(filter.values).toEqual([])
+  })
+})
+
 describe('getInitialState', () => {
   it('keeps equalNumberOptIn enabled for new maps from initial state', () => {
     const state = getInitialState(initialState)

@@ -1,6 +1,13 @@
 {
   "type": "waffle-chart",
-  "dataUrl": "/examples/__data__/example-data.json",
+  "visualizationType": "TP5 Waffle",
+  "data": [
+    {
+      "Value": 42
+    }
+  ],
+  "dataColumn": "Value",
+  "dataFunction": "Sum",
   "filters": [],
   "title": "Chart Title",
   "content": "of cases occurred in the home",

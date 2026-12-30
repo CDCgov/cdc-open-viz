@@ -266,6 +266,9 @@ const generateViteConfig = (componentName, configOptions = {}, reactOptions = {}
         'Access-Control-Allow-Origin': '*'
       }
     },
+    optimizeDeps: {
+      entries: ['src/index.{js,jsx,ts,tsx}']
+    },
     build: {
       minify: true, // toggle this line for debugging
       commonjsOptions: {

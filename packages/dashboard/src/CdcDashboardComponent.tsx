@@ -69,7 +69,7 @@ import Alert from '@cdc/core/components/Alert'
 import { shouldLoadAllFilters } from './helpers/shouldLoadAllFilters'
 import { subscribe, unsubscribe } from '@cdc/core/helpers/events'
 import { updateChildFilters } from './helpers/updateChildFilters'
-import { getColumnWidgetEntries } from './helpers/dashboardColumnWidgets'
+import { getColumnWidgetEntries, hasAuthoredWidgetEntries } from './helpers/dashboardColumnWidgets'
 const VisualizationsPanel = lazy(() => import('./components/VisualizationsPanel'))
 const DashboardEditors = lazy(() => import('./components/DashboardEditors'))
 const DashboardEditorProviders = lazy(() => import('./components/DashboardEditorProviders'))
@@ -529,6 +529,7 @@ export default function CdcDashboard({
   if (state.loading) return <Loading />
 
   let body: JSX.Element | null = null
+  let hasMultiColumnChildEditor = false
   // Editor mode
   if (isEditor && !isPreview) {
     let subVisualizationEditing = false
@@ -552,6 +553,12 @@ export default function CdcDashboard({
 
       if (visualizationConfig.editing) {
         subVisualizationEditing = true
+        const row = rowNumber === undefined ? undefined : state.config.rows[rowNumber]
+        const omitEmptyColumns = row?.toggle || row?.multiVizColumn
+        const columns = row?.columns.filter(
+          column => column.width && (!omitEmptyColumns || hasAuthoredWidgetEntries(column))
+        )
+        hasMultiColumnChildEditor = (columns?.length ?? 0) > 1
 
         const _updateConfig = newConfig => {
           let dataCorrectedConfig = visualizationConfig.originalFormattedData
@@ -792,7 +799,9 @@ export default function CdcDashboard({
       >
         <DashboardDispatchContext.Provider value={dispatch}>
           <VisualizationContainer
-            className={isEditor ? 'is-dashboard-editor' : undefined}
+            className={[isEditor && 'is-dashboard-editor', hasMultiColumnChildEditor && 'has-multi-column-child-editor']
+              .filter(Boolean)
+              .join(' ')}
             config={state.config}
             currentViewport={currentViewport}
             imageId={imageId}

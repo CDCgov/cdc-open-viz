@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { generateRuntimeFilters } from '@cdc/map/src/helpers/generateRuntimeFilters'
 import { cleanSharedFilters, stripConfig } from '../formatConfigBeforeSave'
 import { DashboardConfig } from '../../types/DashboardConfig'
 
@@ -147,6 +148,43 @@ describe('cleanSharedFilters', () => {
 })
 
 describe('stripConfig', () => {
+  it('restores a map filter’s custom order and default from a saved dashboard', () => {
+    const config = {
+      type: 'dashboard',
+      dashboard: { sharedFilters: [] },
+      datasets: { states: { data: [{ State: 'Ohio' }, { State: 'Georgia' }] } },
+      rows: [{ columns: [{ width: 12, widget: 'stateMap' }] }],
+      visualizations: {
+        stateMap: {
+          type: 'map',
+          dataKey: 'states',
+          filters: [
+            {
+              columnName: 'State',
+              order: 'cust',
+              values: ['Ohio', 'Georgia'],
+              orderedValues: ['Georgia', 'Ohio'],
+              active: 'Georgia',
+              defaultValue: 'Ohio'
+            }
+          ]
+        }
+      }
+    }
+
+    const restored = JSON.parse(JSON.stringify(stripConfig(config)))
+    const map = restored.visualizations.stateMap
+    const [savedFilter] = map.filters
+
+    expect(savedFilter).not.toHaveProperty('values')
+    expect(savedFilter.orderedValues).toEqual(['Georgia', 'Ohio'])
+
+    const data = restored.datasets[map.dataKey].data
+    const [filter] = generateRuntimeFilters({ ...map, data }, 1, [])
+
+    expect(filter).toMatchObject({ values: ['Georgia', 'Ohio'], active: 'Ohio' })
+  })
+
   it('handles sparse multi-dashboard entries without visualizations', () => {
     const config = {
       type: 'dashboard',

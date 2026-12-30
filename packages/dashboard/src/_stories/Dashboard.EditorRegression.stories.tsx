@@ -30,6 +30,66 @@ const dataConfigurationDashboard = {
   }
 }
 
+const dashboardBite = {
+  type: 'data-bite',
+  biteStyle: 'tp5',
+  dataKey: 'shared-filter-data',
+  dataColumn: 'Value',
+  dataFunction: 'Pass Through',
+  biteBody: 'Cases reported',
+  visual: { showTitle: true, whiteBackground: false }
+}
+const dashboardWaffle = {
+  type: 'waffle-chart',
+  dataKey: 'shared-filter-data',
+  dataColumn: 'Value',
+  dataFunction: 'Mean (Average)',
+  dataDenom: '100',
+  showTitle: true,
+  visual: { whiteBackground: false }
+}
+
+export const ChildEditorMatchesDashboardFlagVisibility: Story = {
+  args: {
+    config: {
+      ...SharedFilterRowDeleteConfig,
+      dashboard: { ...SharedFilterRowDeleteConfig.dashboard, sharedFilters: [] },
+      rows: [
+        { columns: [{ width: 12, widget: 'single-column-bite' }] },
+        { columns: [{ width: 6, widget: 'multi-column-bite' }, { width: 6 }] },
+        { columns: [{ width: 6 }, { width: 6, widget: 'multi-column-waffle' }] },
+        { columns: [{ width: 6 }, { width: 6, widget: 'multi-column-gauge' }] }
+      ],
+      visualizations: {
+        'single-column-bite': { ...dashboardBite, title: 'Single-column Cases' },
+        'multi-column-bite': { ...dashboardBite, title: 'Multi-column Cases' },
+        'multi-column-waffle': { ...dashboardWaffle, visualizationType: 'TP5 Waffle', title: 'Waffle Cases' },
+        'multi-column-gauge': { ...dashboardWaffle, visualizationType: 'TP5 Gauge', title: 'Gauge Cases' }
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    const openWidget = async (title: string) => {
+      const widget = (await canvas.findByText(title)).closest<HTMLElement>('.widget')!
+      await user.click(within(widget).getByTitle('Configure Visualization'))
+      return waitForPresence('.is-editor .cdc-callout__flag', canvasElement)
+    }
+    const back = () => user.click(canvas.getByText(/Back to dashboard settings/i))
+
+    const biteFlag = await openWidget('Multi-column Cases')
+    expect(biteFlag).not.toBeVisible()
+    expect(biteFlag.parentElement?.querySelector('.cdc-callout__heading')).toHaveStyle({ paddingRight: '0px' })
+    await back()
+    expect(await openWidget('Single-column Cases')).toBeVisible()
+    await back()
+    expect(await openWidget('Waffle Cases')).not.toBeVisible()
+    await back()
+    expect(await openWidget('Gauge Cases')).not.toBeVisible()
+  }
+}
+
 export const ConfigureWidgetWithUnfinishedDataLayout: Story = {
   args: {
     config: {
