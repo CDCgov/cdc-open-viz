@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { DashboardContext, DashboardDispatchContext, initialState } from '../DashboardContext'
 import { GlobalContext } from '@cdc/core/components/GlobalContext'
 import { DashboardConditionModal } from './DashboardConditionModal'
+import { DashboardConditionSummary } from './DashboardConditionSummary'
+import { DashboardCondition } from '../types/ConfigRow'
 
 vi.mock('@cdc/core/components/ui/Icon', () => ({
   default: props => <span data-testid='mock-icon' {...props} />
@@ -33,7 +35,7 @@ const buildConfig = () =>
     },
     rows: [
       {
-        columns: [{ width: 12, widget: 'markup-1' }],
+        columns: [{ width: 12, widgets: [{ widget: 'markup-1' }] }],
         expandCollapseAllButtons: false
       }
     ],
@@ -53,7 +55,7 @@ const buildConfig = () =>
     }
   } as any)
 
-const buildConditionalConfig = (dashboardCondition = undefined) =>
+const buildConditionalConfig = (dashboardCondition?: DashboardCondition) =>
   ({
     ...buildConfig(),
     rows: [
@@ -61,7 +63,7 @@ const buildConditionalConfig = (dashboardCondition = undefined) =>
         columns: [
           {
             width: 12,
-            conditionalWidgets: [{ widget: 'markup-1', dashboardCondition }]
+            widgets: [{ widget: 'markup-1', dashboardCondition }]
           }
         ],
         expandCollapseAllButtons: false
@@ -111,11 +113,11 @@ const renderModal = () => {
   return { dispatch, toggleOverlay }
 }
 
-const renderRowModal = (dashboardCondition = undefined) => {
+const renderRowModal = (dashboardCondition?: DashboardCondition) => {
   const dispatch = vi.fn()
   const toggleOverlay = vi.fn()
 
-  render(
+  const { unmount } = render(
     <GlobalContext.Provider
       value={{
         overlay: {
@@ -136,7 +138,7 @@ const renderRowModal = (dashboardCondition = undefined) => {
             ...buildConfig(),
             rows: [
               {
-                columns: [{ width: 12, widget: 'markup-1' }],
+                columns: [{ width: 12, widgets: [{ widget: 'markup-1' }] }],
                 dashboardCondition,
                 expandCollapseAllButtons: false
               }
@@ -159,13 +161,15 @@ const renderRowModal = (dashboardCondition = undefined) => {
     </GlobalContext.Provider>
   )
 
-  return { dispatch, toggleOverlay }
+  return { dispatch, toggleOverlay, unmount }
 }
 
-const renderConditionalEntryModal = (dashboardCondition = undefined) => {
+const renderConditionalEntryModal = (dashboardCondition?: DashboardCondition, entryIndex = 0) => {
   const dispatch = vi.fn()
+  const config = buildConditionalConfig(dashboardCondition)
+  if (entryIndex === 1) config.rows[0].columns[0].widgets.unshift({ widget: 'sibling' })
 
-  render(
+  const { unmount } = render(
     <GlobalContext.Provider
       value={{
         overlay: {
@@ -182,7 +186,7 @@ const renderConditionalEntryModal = (dashboardCondition = undefined) => {
       <DashboardContext.Provider
         value={{
           ...initialState,
-          config: buildConditionalConfig(dashboardCondition),
+          config,
           outerContainerRef: vi.fn(),
           setParentConfig: vi.fn(),
           isDebug: false,
@@ -194,13 +198,13 @@ const renderConditionalEntryModal = (dashboardCondition = undefined) => {
         }}
       >
         <DashboardDispatchContext.Provider value={dispatch}>
-          <DashboardConditionModal rowIndex={0} columnIndex={0} entryIndex={0} />
+          <DashboardConditionModal rowIndex={0} columnIndex={0} entryIndex={entryIndex} />
         </DashboardDispatchContext.Provider>
       </DashboardContext.Provider>
     </GlobalContext.Provider>
   )
 
-  return { dispatch }
+  return { dispatch, unmount }
 }
 
 describe('DashboardConditionModal', () => {
@@ -256,7 +260,7 @@ describe('DashboardConditionModal', () => {
         rowData: {
           columns: [
             expect.objectContaining({
-              conditionalWidgets: [
+              widgets: [
                 expect.objectContaining({
                   widget: 'markup-1',
                   dashboardCondition: expect.objectContaining({
@@ -273,7 +277,7 @@ describe('DashboardConditionModal', () => {
     expect(toggleOverlay).toHaveBeenCalledWith(false)
   })
 
-  it('converts a simple column into conditional mode only after save', () => {
+  it('saves a condition on a single visualization', () => {
     const { dispatch } = renderModal()
 
     fireEvent.change(screen.getByRole('combobox', { name: /Condition Type/i }), { target: { value: 'hasData' } })
@@ -292,8 +296,7 @@ describe('DashboardConditionModal', () => {
         rowData: {
           columns: [
             expect.objectContaining({
-              widget: undefined,
-              conditionalWidgets: [
+              widgets: [
                 expect.objectContaining({
                   widget: 'markup-1',
                   dashboardCondition: expect.objectContaining({
@@ -309,7 +312,7 @@ describe('DashboardConditionModal', () => {
     })
   })
 
-  it('collapses a one-entry conditional column back to simple mode when its condition is removed', () => {
+  it('keeps a single item in the array when its condition is removed', () => {
     const { dispatch } = renderConditionalEntryModal({
       id: 'existing-condition',
       datasetKey: 'condition-data',
@@ -326,8 +329,7 @@ describe('DashboardConditionModal', () => {
         rowData: {
           columns: [
             expect.objectContaining({
-              widget: 'markup-1',
-              conditionalWidgets: undefined
+              widgets: [{ widget: 'markup-1' }]
             })
           ]
         }
@@ -335,32 +337,24 @@ describe('DashboardConditionModal', () => {
     })
   })
 
-  it('collapses conditional mode back to simple mode when the last condition is removed', () => {
-    const { dispatch } = renderConditionalEntryModal({
-      id: 'existing-condition',
-      datasetKey: 'condition-data',
-      operator: 'hasData'
-    })
+  it.each(['hasData', ''])('saves condition type %j on the second item without changing stack order', operator => {
+    const condition: DashboardCondition = { id: 'saved-condition', datasetKey: 'condition-data', operator: 'hasNoData' }
+    const { dispatch } = renderConditionalEntryModal(condition, 1)
 
-    fireEvent.change(screen.getByRole('combobox', { name: /Condition Type/i }), { target: { value: '' } })
+    fireEvent.change(screen.getByRole('combobox', { name: /Condition Type/i }), { target: { value: operator } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(dispatch).toHaveBeenCalledWith({
-      type: 'UPDATE_ROW',
-      payload: {
-        rowIndex: 0,
-        rowData: {
-          columns: [expect.objectContaining({ widget: 'markup-1', conditionalWidgets: undefined })]
-        }
-      }
-    })
+    expect(dispatch.mock.calls[0][0].payload.rowData.columns[0].widgets).toEqual([
+      { widget: 'sibling' },
+      operator ? { widget: 'markup-1', dashboardCondition: { ...condition, operator } } : { widget: 'markup-1' }
+    ])
   })
 
-  it('requires dataset, column, and values for Column Has Any Value', () => {
+  it.each(['columnHasAnyValue', 'columnHasNoneOfValues'])('requires dataset, column, and values for %s', operator => {
     renderModal()
 
     fireEvent.change(screen.getByRole('combobox', { name: /Condition Type/i }), {
-      target: { value: 'columnHasAnyValue' }
+      target: { value: operator }
     })
 
     const saveButton = screen.getByRole('button', { name: 'Save' })
@@ -378,6 +372,109 @@ describe('DashboardConditionModal', () => {
     fireEvent.click(screen.getByText('North'))
 
     expect(saveButton).not.toBeDisabled()
+  })
+
+  it.each(['row', 'stack item'])(
+    'preserves column value settings when switching and reopening a %s condition',
+    target => {
+      const condition: DashboardCondition = {
+        id: 'saved-condition',
+        datasetKey: 'condition-data',
+        operator: 'columnHasAnyValue',
+        columnName: 'region',
+        values: ['North']
+      }
+      const renderTarget = (condition: DashboardCondition) =>
+        target === 'row' ? renderRowModal(condition) : renderConditionalEntryModal(condition, 1)
+      const { dispatch, unmount } = renderTarget(condition)
+
+      const conditionType = screen.getByRole('combobox', { name: /Condition Type/i })
+      expect(screen.getByRole('option', { name: 'Show when column has any of these values' })).toHaveValue(
+        'columnHasAnyValue'
+      )
+      expect(screen.getByRole('option', { name: 'Show when column has none of these values' })).toHaveValue(
+        'columnHasNoneOfValues'
+      )
+
+      fireEvent.click(screen.getByLabelText('Expand'))
+      fireEvent.click(screen.getByRole('option', { name: 'South' }))
+      for (const operator of ['columnHasNoneOfValues', 'columnHasAnyValue', 'columnHasNoneOfValues']) {
+        fireEvent.change(conditionType, { target: { value: operator } })
+        expect(screen.getAllByRole('combobox')[1]).toHaveValue('condition-data')
+        expect(screen.getAllByRole('combobox')[2]).toHaveValue('region')
+        expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2)
+      }
+      expect(screen.getByText(/This condition passes when no filtered row contains/)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      const { rowData } = dispatch.mock.calls[0][0].payload
+      const savedCondition =
+        target === 'row' ? rowData.dashboardCondition : rowData.columns[0].widgets[1].dashboardCondition
+      expect(savedCondition).toEqual({ ...condition, operator: 'columnHasNoneOfValues', values: ['North', 'South'] })
+
+      unmount()
+      renderTarget(savedCondition)
+      expect(screen.getByRole('combobox', { name: /Condition Type/i })).toHaveValue('columnHasNoneOfValues')
+      expect(screen.getAllByRole('combobox')[1]).toHaveValue('condition-data')
+      expect(screen.getAllByRole('combobox')[2]).toHaveValue('region')
+      expect(screen.getByText('North')).toBeVisible()
+      expect(screen.getByText('South')).toBeVisible()
+    }
+  )
+
+  it.each([
+    ['columnHasAnyValue', 'any'],
+    ['columnHasNoneOfValues', 'none']
+  ] as const)('renders the %s comparison in the visible and accessible summary', (operator, comparison) => {
+    render(
+      <DashboardConditionSummary
+        dashboardCondition={{ operator, columnName: 'geography', values: ['National'] }}
+        rowIndex={0}
+      />
+    )
+
+    const summary = `Show when geography has ${comparison} of: National`
+    const button = screen.getByRole('button', { name: `Configure Dashboard Condition: ${summary}` })
+    expect(button).toHaveTextContent(summary)
+    expect(screen.getByText('National', { selector: 'strong' })).toBeVisible()
+  })
+
+  it('summarizes longer lists with the first three values and the remaining count', () => {
+    render(
+      <DashboardConditionSummary
+        dashboardCondition={{
+          operator: 'columnHasAnyValue',
+          columnName: 'geography',
+          values: ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California']
+        }}
+        rowIndex={0}
+      />
+    )
+
+    const summary = 'Show when geography has any of: Alabama, Alaska, Arizona +2 more'
+    const button = screen.getByRole('button', { name: `Configure Dashboard Condition: ${summary}` })
+    expect(button).toHaveTextContent(summary)
+    expect(button).toHaveAttribute('title', summary)
+    expect(screen.getByText('Alabama, Alaska, Arizona', { selector: 'strong' })).toBeVisible()
+    expect(screen.queryByText(/\+2 more/, { selector: 'strong' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['hasData', 'has data'],
+    ['hasNoData', 'has no data']
+  ] as const)('shows the condition dataset in the %s summary', (operator, comparison) => {
+    const Wrapper = ({ children }: React.PropsWithChildren) => {
+      const context = React.useContext(DashboardContext)
+      return (
+        <DashboardContext.Provider value={{ ...context, config: buildConfig() }}>{children}</DashboardContext.Provider>
+      )
+    }
+    render(<DashboardConditionSummary dashboardCondition={{ operator, datasetKey: 'condition-data' }} rowIndex={0} />, {
+      wrapper: Wrapper
+    })
+
+    const summary = `Show when Condition data ${comparison}`
+    expect(screen.getByRole('button', { name: `Configure Dashboard Condition: ${summary}` })).toHaveTextContent(summary)
   })
 
   it('allows filtersIncomplete without dataset, column, or values', () => {
@@ -403,7 +500,7 @@ describe('DashboardConditionModal', () => {
         rowData: {
           columns: [
             expect.objectContaining({
-              conditionalWidgets: [
+              widgets: [
                 expect.objectContaining({
                   widget: 'markup-1',
                   dashboardCondition: expect.objectContaining({
@@ -416,8 +513,8 @@ describe('DashboardConditionModal', () => {
         }
       }
     })
-    expect(
-      dispatch.mock.calls[0][0].payload.rowData.columns[0].conditionalWidgets[0].dashboardCondition
-    ).not.toHaveProperty('datasetKey')
+    expect(dispatch.mock.calls[0][0].payload.rowData.columns[0].widgets[0].dashboardCondition).not.toHaveProperty(
+      'datasetKey'
+    )
   })
 })

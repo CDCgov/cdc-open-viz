@@ -159,7 +159,7 @@ describe('editor reducer dashboard datasets', () => {
         label: 'new_source'
       }
     })
-    expect(nextState.config.rows).toEqual([{ columns: [{ width: 12, widget: 'dashboard-table-new-source' }] }])
+    expect(nextState.config.rows).toEqual([{ columns: [{ width: 12, widgets: [{ widget: 'dashboard-table-new-source' }] }] }])
   })
 
   it('uses a numeric suffix when the generated table widget key already exists', () => {
@@ -183,7 +183,7 @@ describe('editor reducer dashboard datasets', () => {
       dataKey: 'new_source',
       generatedBy: 'dataset-import'
     })
-    expect(nextState.config.rows[0].columns[0].widget).toBe('dashboard-table-new-source-1')
+    expect(nextState.config.rows[0].columns[0].widgets?.[0]?.widget).toBe('dashboard-table-new-source-1')
   })
 
   it('uses the dataset label when creating its generated table', () => {
@@ -209,7 +209,7 @@ describe('editor reducer dashboard datasets', () => {
       formattedData: [{ value: 'stale-row' }]
     }
     state.config.visualizations['dashboard-table-new-source'] = createGeneratedTable('new_source')
-    state.config.rows = [{ columns: [{ width: 12, widget: 'dashboard-table-new-source' }] }]
+    state.config.rows = [{ columns: [{ width: 12, widgets: [{ widget: 'dashboard-table-new-source' }] }] }]
 
     const nextState = reducer(state, {
       type: 'SET_DASHBOARD_DATASET',
@@ -258,12 +258,12 @@ describe('editor reducer dashboard datasets', () => {
   it('removes generated tables and their table-only rows when deleting a dataset', () => {
     const state = createState()
     state.config.rows = [
-      { columns: [{ width: 12, widget: 'generatedTable' }] },
-      { columns: [{ width: 12, widget: 'manualChart' }] },
+      { columns: [{ width: 12, widgets: [{ widget: 'generatedTable' }] }] },
+      { columns: [{ width: 12, widgets: [{ widget: 'manualChart' }] }] },
       {
         columns: [
-          { width: 6, widget: 'generatedTable' },
-          { width: 6, widget: 'manualChart' }
+          { width: 6, widgets: [{ widget: 'generatedTable' }] },
+          { width: 6, widgets: [{ widget: 'manualChart' }] }
         ]
       }
     ]
@@ -283,14 +283,14 @@ describe('editor reducer dashboard datasets', () => {
     expect(nextState.config.visualizations.generatedTable).toBeUndefined()
     expect(nextState.config.visualizations.manualChart).toBeDefined()
     expect(nextState.config.rows).toEqual([
-      { columns: [{ width: 12, widget: 'manualChart' }] },
-      { columns: [{ width: 6, widget: 'manualChart' }] }
+      { columns: [{ width: 12, widgets: [{ widget: 'manualChart' }] }] },
+      { columns: [{ width: 6, widgets: [{ widget: 'manualChart' }] }] }
     ])
   })
 
   it('does not remove unmarked manual table widgets when deleting a dataset', () => {
     const state = createState()
-    state.config.rows = [{ columns: [{ width: 12, widget: 'manualTable' }] }]
+    state.config.rows = [{ columns: [{ width: 12, widgets: [{ widget: 'manualTable' }] }] }]
     state.config.visualizations = {
       manualTable: {
         type: 'table',
@@ -306,7 +306,7 @@ describe('editor reducer dashboard datasets', () => {
     } as any)
 
     expect(nextState.config.visualizations.manualTable).toBeDefined()
-    expect(nextState.config.rows).toEqual([{ columns: [{ width: 12, widget: 'manualTable' }] }])
+    expect(nextState.config.rows).toEqual([{ columns: [{ width: 12, widgets: [{ widget: 'manualTable' }] }] }])
   })
 
   it('removes dashboard datasets immutably and falls back to another loaded preview dataset', () => {
@@ -366,13 +366,13 @@ describe('editor reducer dashboard datasets', () => {
       {
         label: 'Tab A',
         dashboard: { sharedFilters: [] },
-        rows: [{ columns: [{ width: 12, widget: 'chartA' }] }],
+        rows: [{ columns: [{ width: 12, widgets: [{ widget: 'chartA' }] }] }],
         visualizations: { chartA: { type: 'chart' } }
       },
       {
         label: 'Tab B',
         dashboard: { sharedFilters: [] },
-        rows: [{ columns: [{ width: 12, widget: 'chartB' }] }],
+        rows: [{ columns: [{ width: 12, widgets: [{ widget: 'chartB' }] }] }],
         visualizations: { chartB: { type: 'chart' } }
       }
     ]
@@ -409,13 +409,13 @@ describe('editor reducer dashboard datasets', () => {
       {
         label: 'Tab A',
         dashboard: { sharedFilters: [] },
-        rows: [{ columns: [{ width: 12, widget: 'tableA' }] }],
+        rows: [{ columns: [{ width: 12, widgets: [{ widget: 'tableA' }] }] }],
         visualizations: { tableA: createGeneratedTable('old_source') }
       },
       {
         label: 'Tab B',
         dashboard: { sharedFilters: [] },
-        rows: [{ columns: [{ width: 12, widget: 'tableB' }] }, { columns: [{ width: 12, widget: 'manualB' }] }],
+        rows: [{ columns: [{ width: 12, widgets: [{ widget: 'tableB' }] }] }, { columns: [{ width: 12, widgets: [{ widget: 'manualB' }] }] }],
         visualizations: {
           tableB: createGeneratedTable('old_source'),
           manualB: { type: 'chart', dataKey: 'secondary' }
@@ -434,7 +434,7 @@ describe('editor reducer dashboard datasets', () => {
     expect(nextState.config.multiDashboards[0].rows).toEqual([])
     expect(nextState.config.multiDashboards[1].visualizations.tableB).toBeUndefined()
     expect(nextState.config.multiDashboards[1].visualizations.manualB).toBeDefined()
-    expect(nextState.config.multiDashboards[1].rows).toEqual([{ columns: [{ width: 12, widget: 'manualB' }] }])
+    expect(nextState.config.multiDashboards[1].rows).toEqual([{ columns: [{ width: 12, widgets: [{ widget: 'manualB' }] }] }])
     expect(nextState.config.rows).toEqual(nextState.config.multiDashboards[1].rows)
     expect(nextState.config.visualizations).toEqual(nextState.config.multiDashboards[1].visualizations)
   })

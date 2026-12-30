@@ -7,7 +7,7 @@ import type { ConfigRow, DashboardCondition } from '../types/ConfigRow'
 import type { Dashboard } from '../types/Dashboard'
 import type { SharedFilter } from '../types/SharedFilter'
 import { getDashboardConditionIds } from './dashboardConditions'
-import { getConditionalWidgets, hasConditionalWidgets, normalizeConditionalColumn } from './dashboardColumnWidgets'
+import { canInsertColumnWidget, getColumnWidgetEntries, insertColumnWidget } from './dashboardColumnWidgets'
 
 export type CloneDashboardWidgetTarget = {
   rowIdx: number
@@ -60,9 +60,7 @@ const sanitizeCrossDashboardSharedFilter = (sharedFilter: SharedFilter): SharedF
 const getSourceDashboardCondition = (rows: ConfigRow[], sourceWidgetKey: string): DashboardCondition | undefined => {
   for (const row of rows) {
     for (const column of row.columns || []) {
-      if (!hasConditionalWidgets(column)) continue
-
-      const sourceEntry = getConditionalWidgets(column).find(entry => entry.widget === sourceWidgetKey)
+      const sourceEntry = getColumnWidgetEntries(column).find(entry => entry.widget === sourceWidgetKey)
       if (sourceEntry?.dashboardCondition) return sourceEntry.dashboardCondition
     }
   }
@@ -73,8 +71,8 @@ const getSourceDashboardCondition = (rows: ConfigRow[], sourceWidgetKey: string)
 const getWidgetFilterTarget = (rows: ConfigRow[], widgetKey: string): string | number => {
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
     const row = rows[rowIndex]
-    const widgetInRow = row.columns?.some(
-      column => column.widget === widgetKey || getConditionalWidgets(column).some(entry => entry.widget === widgetKey)
+    const widgetInRow = row.columns?.some(column =>
+      getColumnWidgetEntries(column).some(entry => entry.widget === widgetKey)
     )
 
     if (widgetInRow) {
@@ -109,14 +107,7 @@ export const cloneDashboardWidget = (
   options: CloneDashboardWidgetOptions = {}
 ): MultiDashboardConfig => {
   const sourceVisualization = copiedWidget.visualization
-  const targetColumn = config.rows?.[target.rowIdx]?.columns?.[target.colIdx]
-
-  if (!sourceVisualization || !targetColumn) return config
-
-  if (target.entryIdx !== undefined) {
-    const existingEntry = getConditionalWidgets(targetColumn)[target.entryIdx]
-    if (existingEntry?.widget) return config
-  } else if (targetColumn.widget || hasConditionalWidgets(targetColumn)) {
+  if (!sourceVisualization || !canInsertColumnWidget(config.rows?.[target.rowIdx], target.colIdx, target.entryIdx)) {
     return config
   }
 
@@ -132,21 +123,10 @@ export const cloneDashboardWidget = (
   const nextRows = cloneDeep(config.rows)
   const nextTargetColumn = nextRows[target.rowIdx].columns[target.colIdx]
 
-  if (target.entryIdx !== undefined || hasConditionalWidgets(nextTargetColumn) || clonedDashboardCondition) {
-    const nextConditionalWidgets = [...(nextTargetColumn.conditionalWidgets || [])]
-    const targetEntryIndex = target.entryIdx ?? nextConditionalWidgets.length
-    nextConditionalWidgets[targetEntryIndex] = {
-      widget: clonedWidgetKey,
-      ...(clonedDashboardCondition ? { dashboardCondition: clonedDashboardCondition } : {})
-    }
-    nextRows[target.rowIdx].columns[target.colIdx] = normalizeConditionalColumn({
-      ...nextTargetColumn,
-      widget: undefined,
-      conditionalWidgets: nextConditionalWidgets.filter(entry => !!entry?.widget)
-    })
-  } else {
-    nextRows[target.rowIdx].columns[target.colIdx].widget = clonedWidgetKey
-  }
+  nextRows[target.rowIdx].columns[target.colIdx] = insertColumnWidget(nextTargetColumn, {
+    widget: clonedWidgetKey,
+    ...(clonedDashboardCondition ? { dashboardCondition: clonedDashboardCondition } : {})
+  })
 
   let sharedFilters = config.dashboard.sharedFilters
   const isSameDashboard = !options.isCrossDashboardPaste

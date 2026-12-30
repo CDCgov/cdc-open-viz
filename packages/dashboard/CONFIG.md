@@ -66,11 +66,10 @@ During load and save cleanup, current dashboard flows prefer named `datasets`. L
 | Field | Type | Required | Default | Description | Allowed values / Notes |
 | --- | --- | --- | --- | --- | --- |
 | `rows` | `ConfigRow[]` | Yes | `[{ columns: [{ width: 12 }] }]` in practice | Layout rows that place widgets on the page. | The dashboard can render without explicit row chrome, but it needs at least one row for visible widgets. |
-| `rows[].columns[]` | `object` | Yes | None | Column slots inside each row. | A column is populated when `widget` points to a visualization key, or when `conditionalWidgets` holds one or more candidate widgets. |
+| `rows[].columns[]` | `object` | Yes | None | Columns inside each row. | Each column wraps as a unit at narrow widths. |
 | `rows[].columns[].width` | `number` | Yes for visible columns | None | Column width in the dashboard grid. | `12` is a full-width column. Empty placeholder columns may omit `width` and are ignored by rendering. |
-| `rows[].columns[].widget` | `string` | No | None | Visualization key rendered in that slot in simple mode. | Must match a key in `visualizations`. Ignored when `conditionalWidgets.length > 0`. |
 | `rows[].columns[].toggleName` | `string` | No | Visualization type label | User-visible label for a widget in toggle rows. | Only meaningful when the parent row has `toggle: true`. When omitted, runtime falls back to labels such as `chart`, `map`, or `table`, not the child widget title. |
-| `rows[].columns[].conditionalWidgets` | `ConditionalWidget[]` | No | None | Ordered candidate widgets for one column slot. | First matching entry wins. If no entry matches, the column renders empty. |
+| `rows[].columns[].widgets` | `DashboardColumnWidget[]` | No | None | Ordered visualizations stacked within one regular column. | Use for any populated column, including a single unconditional visualization. Toggle and multi-viz rows support one item per column. |
 | `rows[].dashboardCondition` | `DashboardCondition` | No | None | Optional post-filter visibility rule for the entire row. | Evaluated after shared dashboard filtering; unresolved inputs hide the row. Not supported on toggle or multi-viz rows in v1. |
 | `rows[].toggle` | `boolean` | No | `false` | Turns a row into a toggle row. | Only one column is shown at a time. |
 | `rows[].equalHeight` | `boolean` | No | `false` | Forces equal-height cards within the row. | TP5 layouts may also trigger equalization automatically. |
@@ -163,21 +162,22 @@ Dashboard conditions are optional visibility rules owned by rows and conditional
 | Field | Type | Required | Default | Description | Allowed values / Notes |
 | --- | --- | --- | --- | --- | --- |
 | `rows[].dashboardCondition.id` | `string` | No | Auto-generated | Internal dashboard-condition id used for filtered-data cache keys and stable condition identity. | The editor generates ids like `condition-4fzzzxjy` and preserves existing ids once dashboard-condition authoring is enabled. It is not an author-facing shared-filter target. |
-| `rows[].columns[].conditionalWidgets[].widget` | `string` | Yes in conditional mode | None | Visualization key for one candidate component in the column. | Must match a key in `visualizations`. Author order defines priority. |
-| `rows[].columns[].conditionalWidgets[].dashboardCondition.id` | `string` | No | Auto-generated | Internal dashboard-condition id used for filtered-data cache keys and stable condition identity. | The editor generates ids like `condition-8fzzzbjm` for new conditions and keeps older saved ids unchanged. It is not an author-facing shared-filter target. Scope component conditions with the owning visualization key or row index instead. |
+| `rows[].columns[].widgets[].widget` | `string` | Yes in each entry | None | Visualization key for one item in the column. | Must match a key in `visualizations`. The array sets display order. |
+| `rows[].columns[].widgets[].dashboardCondition.id` | `string` | No | Auto-generated | Internal dashboard-condition id used for filtered-data cache keys and stable condition identity. | The editor generates ids like `condition-8fzzzbjm` for new conditions and keeps older saved ids unchanged. It is not an author-facing shared-filter target. Scope component conditions with the owning visualization key or row index instead. |
 | `*.dashboardCondition.datasetKey` | `string` | Yes except for `filtersIncomplete` | None | Dataset used to evaluate data-backed dashboard conditions. | May differ from the visualization dataset. Not used by `filtersIncomplete`. |
-| `*.dashboardCondition.operator` | `string` | Yes when a dashboard condition is enabled | None | Dashboard-condition comparison mode. | `hasData`, `hasNoData`, `columnHasAnyValue`, `filtersIncomplete` |
-| `*.dashboardCondition.columnName` | `string` | Only for `columnHasAnyValue` | None | Dataset column inspected by the dashboard condition. | Must exist in the dashboard-condition dataset. |
-| `*.dashboardCondition.values` | `string[]` | Only for `columnHasAnyValue` | `[]` | One or more acceptable values. | Runtime uses loose string coercion so numeric dataset values can match authored strings. |
+| `*.dashboardCondition.operator` | `string` | Yes when a dashboard condition is enabled | None | Dashboard-condition comparison mode. | `hasData`, `hasNoData`, `columnHasAnyValue`, `columnHasNoneOfValues`, `filtersIncomplete` |
+| `*.dashboardCondition.columnName` | `string` | For `columnHasAnyValue` and `columnHasNoneOfValues` | None | Dataset column inspected by the dashboard condition. | Must exist in the dashboard-condition dataset. |
+| `*.dashboardCondition.values` | `string[]` | For `columnHasAnyValue` and `columnHasNoneOfValues` | `[]` | One or more values to compare against the selected column. | Cell values are compared as strings. Null and missing cells never match. |
 
 | Behavior | Details |
 | --- | --- |
 | Shared filter application | Conditions apply unscoped filters plus filters targeted to the content they control. Row conditions inherit the row index target. Component conditions inherit the same target their component data would use: the row index when data is configured on the row, otherwise the owning visualization key. Filters whose `columnName` is missing from the condition dataset are ignored for data-backed conditions. |
 | `filtersIncomplete` targeting | `filtersIncomplete` uses the same inherited row or widget target as other dashboard conditions and includes unscoped filters. It passes only when an applicable visible filter is at reset state, and ignores filters scoped to unrelated targets. Use it for static helper content, such as a markup include message. It replaces the default incomplete-filter message but does not make ordinary data-backed rows or widgets render while filters are incomplete. |
-| Unresolved inputs | For data-backed operators, if the condition dataset is unavailable or an applicable filter is still at reset state, the condition resolves as hidden rather than behaving like `hasNoData`. `filtersIncomplete` resolves from filter reset state instead of dataset availability. |
-| Conditional columns | `conditionalWidgets` lets one dashboard column hold multiple candidate components while still rendering as one slot. Runtime uses the first matching entry in author order. |
-| Simple/conditional cleanup | The editor automatically collapses conditional mode back to simple mode when only one unconditioned entry remains after a completed save or delete action. |
-| Row suppression | A false row condition hides the full row. A no-match conditional column hides only that widget slot while preserving grid width. |
+| Column value comparisons | `columnHasAnyValue` passes when at least one filtered row contains a selected value. `columnHasNoneOfValues` passes when no filtered row contains a selected value, including when the filtered result is empty. |
+| Unresolved inputs | Missing required settings, an unavailable condition dataset, or an applicable filter at reset state keep a data-backed condition unresolved and its target hidden. `filtersIncomplete` resolves from filter reset state alone. |
+| Column stacks | All eligible items render in order. Unconditional items are eligible whenever the row is visible. A conditional item is eligible once its condition resolves and passes. Hidden items leave no gap inside the stack. The row retains its authored column widths while it has visible items. |
+| Saved forms | The editor saves all items in `widgets` and omits unfilled drop slots. The 4.27.1 migration converts older column shapes while preserving order and condition ids. |
+| Row suppression | A failing or unresolved row condition hides the full row. A row with zero visible items is omitted. |
 | v1 limitations | Toggle rows and multi-viz rows do not expose condition editing in the editor, and runtime ignores any condition config found there. |
 
 ### `APIFilter`

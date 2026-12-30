@@ -24,7 +24,7 @@ import { Visualization } from '@cdc/core/types/Visualization'
 import { labelHash } from '@cdc/core/helpers/labelHash'
 import { removeDashboardFilter } from '../helpers/removeDashboardFilter'
 import { dashboardConditionsSupportedForRow, remapRowTargetsInSharedFilters } from '../helpers/dashboardFilterTargets'
-import { getColumnPrimaryWidget, getColumnWidgetKeys } from '../helpers/dashboardColumnWidgets'
+import { getColumnWidgetEntries, getColumnWidgetKeys, rowHasWidgetStack } from '../helpers/dashboardColumnWidgets'
 import { createCoveId } from '@cdc/core/helpers/createCoveId'
 
 type RowMenuProps = {
@@ -48,7 +48,10 @@ const RowMenu: React.FC<RowMenuProps> = ({ rowIdx }) => {
     }, '')
   }, [row])
 
+  const hasStack = rowHasWidgetStack(row)
+
   const setRowLayout = (layout: number[], toggle = undefined) => {
+    if (toggle && hasStack) return
     const newRows = cloneDeep(rows)
     newRows[rowIdx].toggle = toggle
     const rowColumns = newRows[rowIdx].columns
@@ -64,9 +67,9 @@ const RowMenu: React.FC<RowMenuProps> = ({ rowIdx }) => {
       const mapRow = rowColumns.length > layout.length ? columnsWithWidgets : rowColumns
 
       // Adds placeholder column name that defaults to the visualization type.
-      newRows[rowIdx].columns.forEach((col, idx) => {
-        const primaryWidget = getColumnPrimaryWidget(col)
-        col.toggleName = col.toggleName || labelHash[config.visualizations[primaryWidget]?.type] || undefined
+      newRows[rowIdx].columns.forEach(col => {
+        const [entry] = getColumnWidgetEntries(col)
+        col.toggleName = col.toggleName || labelHash[config.visualizations[entry?.widget]?.type] || undefined
       })
 
       newRows[rowIdx].columns = layout.map((width, colIndex) => {
@@ -227,7 +230,12 @@ const RowMenu: React.FC<RowMenuProps> = ({ rowIdx }) => {
       className={curr === 'toggle' ? `current row-menu__list--item` : `row-menu__list--item`}
       onClick={() => setRowLayout([12, 12, 12], true)}
       key='toggle'
-      title='Toggle between up to three visualizations'
+      aria-disabled={hasStack || undefined}
+      title={
+        hasStack
+          ? 'Keep at most one visualization per column to use a toggle row'
+          : 'Toggle between up to three visualizations'
+      }
     >
       <ToggleIcon />
     </li>
@@ -327,9 +335,8 @@ const Row: React.FC<RowProps> = ({ row, idx: rowIdx, uuid }) => {
           />
         )}
         <div className='column-container'>
-          {row.columns
-            .filter(column => column.width)
-            .map((column, colIdx) => (
+          {row.columns.map((column, colIdx) =>
+            column.width ? (
               <Column
                 data={column}
                 key={`row-${uuid}-col-${colIdx}`}
@@ -337,7 +344,8 @@ const Row: React.FC<RowProps> = ({ row, idx: rowIdx, uuid }) => {
                 colIdx={colIdx}
                 toggleRow={row.toggle}
               />
-            ))}
+            ) : null
+          )}
         </div>
       </div>
     </>

@@ -259,6 +259,41 @@ const modernStylesChartButtonName = 'Preview a modernized version of this chart'
 const modernStylesDashboardButtonName = 'Preview a modernized version of this dashboard'
 const modernStylesMapButtonName = 'Preview a modernized version of this map'
 
+it('removes a generated table placement from an imported legacy dashboard before Configure', () => {
+  const updateEvents: string[] = []
+  const onUpdate = (event: Event) => updateEvents.push((event as CustomEvent).detail)
+  window.addEventListener('updateVizConfig', onUpdate)
+
+  try {
+    render(<CdcEditor />)
+    fireEvent.change(screen.getByPlaceholderText('{ }'), {
+      target: {
+        value: JSON.stringify({
+          type: 'dashboard',
+          version: '4.26.11',
+          dashboard: { sharedFilters: [] },
+          datasets: { primary: { dataFileName: 'primary.csv', data: [{ value: 1 }] } },
+          rows: [{ columns: [{ width: 12, widget: 'generated-table' }] }],
+          visualizations: {
+            'generated-table': { type: 'table', dataKey: 'primary', generatedBy: 'dataset-import' }
+          }
+        })
+      }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Load', exact: true }))
+
+    expect(screen.queryByTestId('mock-dashboard-editor')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove', exact: true }))
+
+    const savedConfig = getLatestConfigEvent(updateEvents)
+    expect(savedConfig.datasets).not.toHaveProperty('primary')
+    expect(savedConfig.visualizations).not.toHaveProperty('generated-table')
+    expect(savedConfig.rows).toEqual([])
+  } finally {
+    window.removeEventListener('updateVizConfig', onUpdate)
+  }
+})
+
 describe('CdcEditor modern styles preview', () => {
   it('does not show the action when no recipe applies', () => {
     renderEditor({ type: 'map', data: [], formattedData: [] } as any)

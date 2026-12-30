@@ -26,11 +26,9 @@ describe('dashboardConditions', () => {
         columns: [
           {
             width: 6,
-            conditionalWidgets: [
-              { widget: 'viz-1', dashboardCondition: { datasetKey: 'dataset-1', operator: 'hasData' } }
-            ]
+            widgets: [{ widget: 'viz-1', dashboardCondition: { datasetKey: 'dataset-1', operator: 'hasData' } }]
           },
-          { width: 6, widget: 'viz-2' }
+          { width: 6, widgets: [{ widget: 'viz-2' }] }
         ],
         dashboardCondition: { datasetKey: 'dataset-1', operator: 'hasData' },
         expandCollapseAllButtons: false
@@ -38,9 +36,9 @@ describe('dashboardConditions', () => {
     ] as any)
 
     expect(rows[0].dashboardCondition?.id).toMatch(/^condition-[a-z0-9]{8}$/)
-    expect(rows[0].columns[0].conditionalWidgets?.[0].dashboardCondition?.id).toMatch(/^condition-[a-z0-9]{8}$/)
-    expect(rows[0].dashboardCondition?.id).not.toBe(rows[0].columns[0].conditionalWidgets?.[0].dashboardCondition?.id)
-    expect(rows[0].columns[1]).toMatchObject({ widget: 'viz-2' })
+    expect(rows[0].columns[0].widgets?.[0].dashboardCondition?.id).toMatch(/^condition-[a-z0-9]{8}$/)
+    expect(rows[0].dashboardCondition?.id).not.toBe(rows[0].columns[0].widgets?.[0].dashboardCondition?.id)
+    expect(rows[0].columns[1]).toMatchObject({ widgets: [{ widget: 'viz-2' }] })
   })
 
   it('assigns row condition ids before touching optional columns', () => {
@@ -58,7 +56,7 @@ describe('dashboardConditions', () => {
   })
 
   it('preserves legacy array-shaped rows for non-initial update callers', () => {
-    const legacyRow = [{ width: 12, widget: 'viz-1' }]
+    const legacyRow = [{ width: 12, widgets: [{ widget: 'viz-1' }] }]
     const rows = ensureRowConditionIds([legacyRow] as any)
 
     expect(rows[0]).toBe(legacyRow)
@@ -70,7 +68,7 @@ describe('dashboardConditions', () => {
         columns: [
           {
             width: 12,
-            conditionalWidgets: [
+            widgets: [
               { widget: 'viz-1', dashboardCondition: { id: 'column-condition-1', operator: 'hasData' } },
               { widget: 'viz-3', dashboardCondition: { id: 'column-condition-3', operator: 'hasNoData' } }
             ]
@@ -83,16 +81,14 @@ describe('dashboardConditions', () => {
         columns: [
           {
             width: 12,
-            conditionalWidgets: [
-              { widget: 'viz-row-data', dashboardCondition: { id: 'row-data-condition', operator: 'hasData' } }
-            ]
+            widgets: [{ widget: 'viz-row-data', dashboardCondition: { id: 'row-data-condition', operator: 'hasData' } }]
           }
         ],
         dataKey: 'row-data',
         expandCollapseAllButtons: false
       },
       {
-        columns: [{ width: 12, widget: 'viz-2' }],
+        columns: [{ width: 12, widgets: [{ widget: 'viz-2' }] }],
         dashboardCondition: { id: 'row-condition-2', operator: 'hasData' },
         expandCollapseAllButtons: false,
         toggle: true
@@ -136,8 +132,8 @@ describe('dashboardConditions', () => {
       {
         dashboard: { sharedFilters: [] },
         rows: [
-          { columns: [{ width: 12, widget: 'markup-1' }] },
-          { dataKey: '', columns: [{ width: 12, widget: 'markup-2' }] }
+          { columns: [{ width: 12, widgets: [{ widget: 'markup-1' }] }] },
+          { dataKey: '', columns: [{ width: 12, widgets: [{ widget: 'markup-2' }] }] }
         ],
         visualizations: {
           'markup-1': { uid: 'markup-1', type: 'markup-include', visualizationType: 'markup-include' },
@@ -184,7 +180,7 @@ describe('dashboardConditions', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'markup-1',
                   dashboardCondition: { id: 'column-condition-1', operator: 'filtersIncomplete' }
@@ -248,7 +244,7 @@ describe('dashboardConditions', () => {
       },
       rows: [
         {
-          columns: [{ width: 12, widget: 'weeklyViz' }],
+          columns: [{ width: 12, widgets: [{ widget: 'weeklyViz' }] }],
           dashboardCondition: {
             id: 'weekly-condition',
             datasetKey: 'metadata',
@@ -258,7 +254,7 @@ describe('dashboardConditions', () => {
           }
         },
         {
-          columns: [{ width: 12, widget: 'mapViz' }],
+          columns: [{ width: 12, widgets: [{ widget: 'mapViz' }] }],
           dashboardCondition: {
             id: 'map-condition',
             datasetKey: 'metadata',
@@ -311,51 +307,58 @@ describe('dashboardConditions', () => {
       ).toBe(false)
     })
 
-    it('suppresses fetch errors when a conditional widget consumer is not the selected widget', () => {
-      expect(
-        shouldSuppressFetchErrorForHiddenDataset({
-          dashboard: baseConfig.dashboard,
-          datasets: baseConfig.datasets,
-          data: { metadata },
-          visualizations: {
-            weeklyViz: { type: 'chart', dataKey: 'weeklyData' },
-            mapViz: { type: 'map', dataKey: 'mapData' }
-          },
-          rows: [
-            {
-              columns: [
-                {
-                  width: 12,
-                  conditionalWidgets: [
-                    {
-                      widget: 'weeklyViz',
-                      dashboardCondition: {
-                        id: 'weekly-condition',
-                        datasetKey: 'metadata',
-                        operator: 'columnHasAnyValue',
-                        columnName: 'module_weekly',
-                        values: ['true']
+    it.each([
+      { datasetKey: 'weeklyData', weeklyValue: 'true', suppressed: true },
+      { datasetKey: 'mapData', weeklyValue: 'true', suppressed: false },
+      { datasetKey: 'mapData', weeklyValue: 'false', suppressed: false }
+    ])(
+      'evaluates the $datasetKey error against its own condition ($weeklyValue)',
+      ({ datasetKey, weeklyValue, suppressed }) => {
+        expect(
+          shouldSuppressFetchErrorForHiddenDataset({
+            dashboard: baseConfig.dashboard,
+            datasets: baseConfig.datasets,
+            data: { metadata },
+            visualizations: {
+              weeklyViz: { type: 'chart', dataKey: 'weeklyData' },
+              mapViz: { type: 'map', dataKey: 'mapData' }
+            },
+            rows: [
+              {
+                columns: [
+                  {
+                    width: 12,
+                    widgets: [
+                      {
+                        widget: 'weeklyViz',
+                        dashboardCondition: {
+                          id: 'weekly-condition',
+                          datasetKey: 'metadata',
+                          operator: 'columnHasAnyValue',
+                          columnName: 'module_weekly',
+                          values: [weeklyValue]
+                        }
+                      },
+                      {
+                        widget: 'mapViz',
+                        dashboardCondition: {
+                          id: 'map-condition',
+                          datasetKey: 'metadata',
+                          operator: 'columnHasAnyValue',
+                          columnName: 'module_map',
+                          values: ['true']
+                        }
                       }
-                    },
-                    {
-                      widget: 'mapViz',
-                      dashboardCondition: {
-                        id: 'map-condition',
-                        datasetKey: 'metadata',
-                        operator: 'columnHasAnyValue',
-                        columnName: 'module_map',
-                        values: ['true']
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          datasetKey: 'weeklyData'
-        } as any)
-      ).toBe(true)
-    })
+                    ]
+                  }
+                ]
+              }
+            ],
+            datasetKey
+          } as any)
+        ).toBe(suppressed)
+      }
+    )
 
     it('suppresses fetch errors when a row dataKey consumer is hidden by a resolved row condition', () => {
       expect(
@@ -369,7 +372,7 @@ describe('dashboardConditions', () => {
           rows: [
             {
               dataKey: 'weeklyData',
-              columns: [{ width: 12, widget: 'weeklyViz' }],
+              columns: [{ width: 12, widgets: [{ widget: 'weeklyViz' }] }],
               dashboardCondition: {
                 id: 'weekly-condition',
                 datasetKey: 'metadata',
@@ -509,6 +512,49 @@ describe('dashboardConditions', () => {
 
     expect(result.matches).toBe(true)
     expect(result.resolved).toBe(true)
+  })
+
+  describe('column value conditions', () => {
+    const condition = {
+      id: 'column-condition-1',
+      datasetKey: 'condition-data',
+      columnName: 'status',
+      values: ['Yes', '2024', 'null', 'undefined']
+    }
+    const positiveCondition = { ...condition, operator: 'columnHasAnyValue' } as const
+    const negativeCondition = { ...condition, operator: 'columnHasNoneOfValues' } as const
+
+    it.each([
+      { name: 'matching and nonmatching rows', rows: [{ status: 'Yes' }, { status: 'No' }], hasMatch: true },
+      { name: 'only nonmatching rows', rows: [{ status: 'No' }], hasMatch: false },
+      { name: 'an empty result', rows: [], hasMatch: false },
+      { name: 'null and missing cells', rows: [{ status: null }, {}], hasMatch: false },
+      { name: 'a number matching a string', rows: [{ status: 2024 }], hasMatch: true }
+    ])('evaluates complementary conditions for $name', ({ rows, hasMatch }) => {
+      expect(evaluateDashboardCondition(positiveCondition, rows)).toEqual({ matches: hasMatch, resolved: true })
+      expect(evaluateDashboardCondition(negativeCondition, rows)).toEqual({ matches: !hasMatch, resolved: true })
+    })
+
+    it('keeps both conditions unresolved while filtered data is unavailable', () => {
+      const unresolved = { matches: false, resolved: false }
+      expect(evaluateDashboardCondition(positiveCondition)).toEqual(unresolved)
+      expect(evaluateDashboardCondition(negativeCondition)).toEqual(unresolved)
+    })
+
+    it.each([{ datasetKey: undefined }, { columnName: undefined }, { values: undefined }, { values: [] }])(
+      'requires complete settings for both operators with %j',
+      missingInput => {
+        for (const condition of [positiveCondition, negativeCondition]) {
+          const incompleteCondition = { ...condition, ...missingInput }
+          expect(
+            getDashboardConditionFilteredData(incompleteCondition, { sharedFilters: [] } as any, {
+              'condition-data': [{ status: 'No' }]
+            })
+          ).toBeUndefined()
+          expect(evaluateDashboardCondition(incompleteCondition, [])).toEqual({ matches: false, resolved: false })
+        }
+      }
+    )
   })
 
   it('does not treat unrelated unscoped filters without matching dataset columns as unresolved', () => {

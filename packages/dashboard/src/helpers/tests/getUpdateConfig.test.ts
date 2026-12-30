@@ -20,7 +20,10 @@ describe('getUpdateConfig', () => {
       visualizations: {
         vizA: { dataKey: 'data1' }
       },
-      rows: [{ dataKey: 'data1', data: data.data1, columns: [] }, { columns: [{ width: 12, widget: 'vizA' }] }]
+      rows: [
+        { dataKey: 'data1', data: data.data1, columns: [] },
+        { columns: [{ width: 12, widgets: [{ widget: 'vizA' }] }] }
+      ]
     } as any)
 
   const getFilteredData = (sharedFilters: SharedFilter[]) => {
@@ -116,7 +119,7 @@ describe('getUpdateConfig', () => {
     ]
     const config = {
       ...getConfig(sharedFilters),
-      rows: [{ dataKey: 'data1', data: data.data1, columns: [{ width: 12, widget: 'vizA' }] }]
+      rows: [{ dataKey: 'data1', data: data.data1, columns: [{ width: 12, widgets: [{ widget: 'vizA' }] }] }]
     }
 
     const [, filteredData] = getUpdateConfig({ data, filteredData: {} } as any)(config)
@@ -160,7 +163,7 @@ describe('getUpdateConfig', () => {
           migrations: { generatedFromDashboardTable: true }
         }
       },
-      rows: [{ columns: [{ width: 12, widget: 'dashboard-table-data1' }] }]
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'dashboard-table-data1' }] }] }]
     }
 
     const [, filteredData] = getUpdateConfig({ data, filteredData: {} } as any)(config)
@@ -190,7 +193,7 @@ describe('getUpdateConfig', () => {
           migrations: { generatedFromDashboardTable: true }
         }
       },
-      rows: [{ columns: [{ width: 12, widget: 'dashboard-table-data1' }] }]
+      rows: [{ columns: [{ width: 12, widgets: [{ widget: 'dashboard-table-data1' }] }] }]
     }
 
     const [, filteredData] = getUpdateConfig({ data, filteredData: {} } as any)(config)
@@ -228,7 +231,7 @@ describe('getUpdateConfig', () => {
         {
           dataKey,
           multiVizColumn: 'measure',
-          columns: [{ width: 12, widget: 'vizA' }]
+          columns: [{ width: 12, widgets: [{ widget: 'vizA' }] }]
         }
       ]
     }
@@ -290,7 +293,7 @@ describe('getUpdateConfig', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'vizA',
                   dashboardCondition: {
@@ -334,7 +337,7 @@ describe('getUpdateConfig', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'vizA',
                   dashboardCondition: {
@@ -407,7 +410,7 @@ describe('getUpdateConfig', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'vizA',
                   dashboardCondition: {

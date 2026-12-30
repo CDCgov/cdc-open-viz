@@ -1,3 +1,4 @@
+import { getColumnWidgetEntries } from '../../helpers/dashboardColumnWidgets'
 import { ConfigRow } from '../../types/ConfigRow'
 import { AnyVisualization } from '@cdc/core/types/Visualization'
 import { getIcon } from '../../helpers/iconHash'
@@ -20,8 +21,9 @@ const Toggle: React.FC<ToggleProps> = ({ active, row, visualizations, setToggled
   return (
     <div className='toggle-component' role='radiogroup' aria-label='Visualization options'>
       {row.columns.map((col, colIndex) => {
-        if (!col.widget) return null
-        const type = visualizations[col.widget].type
+        const widget = getColumnWidgetEntries(col)[0]?.widget
+        if (!widget || !visualizations[widget]) return null
+        const type = visualizations[widget].type
         // Get the column toggele Text or default to the type
         const text = col.toggleName ? col.toggleName : labelHash[type]
         const selected = colIndex === active
@@ -36,7 +38,7 @@ const Toggle: React.FC<ToggleProps> = ({ active, row, visualizations, setToggled
             tabIndex={0}
             aria-label={`Toggle ${text}`}
           >
-            <span aria-hidden='true'>{getIcon(visualizations[col.widget])}</span> <span>{text}</span>
+            <span aria-hidden='true'>{getIcon(visualizations[widget])}</span> <span>{text}</span>
           </div>
         )
       })}

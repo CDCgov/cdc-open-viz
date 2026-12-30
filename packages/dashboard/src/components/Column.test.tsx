@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DashboardContext, DashboardDispatchContext, initialState } from '../DashboardContext'
 import { DashboardCopyPasteContext } from '../DashboardCopyPasteContext'
+import type { ConfigRow } from '../types/ConfigRow'
 import Column from './Column'
 
 vi.mock('react-dnd', () => ({
@@ -31,13 +32,17 @@ const makeCopiedWidget = () => ({
   sourceFilterTarget: 'source-widget'
 })
 
+type ColumnData = ConfigRow['columns'][number]
+
 const renderColumn = ({
   data,
+  otherColumns = [],
   copiedWidget = undefined,
   sharedFilters = [],
   visualizations = {}
 }: {
-  data: any
+  data: ColumnData
+  otherColumns?: ColumnData[]
   copiedWidget?: any
   sharedFilters?: any[]
   visualizations?: any
@@ -45,7 +50,7 @@ const renderColumn = ({
   const dispatch = vi.fn()
   const clearCopiedWidget = vi.fn()
 
-  render(
+  const columnView = (currentColumn: ColumnData, siblings: ColumnData[]) => (
     <DashboardContext.Provider
       value={
         {
@@ -55,7 +60,7 @@ const renderColumn = ({
             activeDashboard: 0,
             dashboard: { sharedFilters },
             datasets: {},
-            rows: [{ columns: [data], expandCollapseAllButtons: false }],
+            rows: [{ columns: [currentColumn, ...siblings], expandCollapseAllButtons: false }],
             visualizations: {
               'existing-widget': {
                 uid: 'existing-widget',
@@ -80,13 +85,18 @@ const renderColumn = ({
     >
       <DashboardDispatchContext.Provider value={dispatch}>
         <DashboardCopyPasteContext.Provider value={{ copiedWidget, copyWidget: vi.fn(), clearCopiedWidget }}>
-          <Column data={data} rowIdx={0} colIdx={0} toggleRow={false} />
+          <Column data={currentColumn} rowIdx={0} colIdx={0} toggleRow={false} />
         </DashboardCopyPasteContext.Provider>
       </DashboardDispatchContext.Provider>
     </DashboardContext.Provider>
   )
+  const { rerender } = render(columnView(data, otherColumns))
 
-  return { dispatch, clearCopiedWidget }
+  return {
+    dispatch,
+    clearCopiedWidget,
+    rerenderColumn: (column: ColumnData, siblings: ColumnData[]) => rerender(columnView(column, siblings))
+  }
 }
 
 describe('Column copy paste slots', () => {
@@ -105,16 +115,18 @@ describe('Column copy paste slots', () => {
     expect(clearCopiedWidget).toHaveBeenCalled()
   })
 
-  it('shows paste-ready text in the empty conditional slot and dispatches with entry index', () => {
+  it('opens a slot for an unconditional sibling and pastes into it', () => {
     const copiedWidget = makeCopiedWidget()
     const { dispatch } = renderColumn({
-      data: { width: 12, conditionalWidgets: [{ widget: 'existing-widget' }] },
+      data: { width: 6, widgets: [{ widget: 'existing-widget' }] },
+      otherColumns: [{ width: 6 }],
       copiedWidget
     })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Add to this column' }))
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Click here to paste copied alternate visualization or drag and drop a new alternate'
+        name: 'Click here to paste copied component or drag and drop a new visualization'
       })
     )
 
@@ -124,22 +136,42 @@ describe('Column copy paste slots', () => {
     })
   })
 
-  it('labels empty conditional slots as first-match alternates', () => {
-    renderColumn({
-      data: { width: 12, conditionalWidgets: [{ widget: 'existing-widget' }] }
+  it('opens only one extra slot on demand', () => {
+    renderColumn({ data: { width: 6, widgets: [{ widget: 'existing-widget' }] }, otherColumns: [{ width: 6 }] })
+
+    expect(screen.queryByText(/Drag and drop/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add to this column' }))
+    expect(screen.getAllByText(/Drag and drop/)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Add to this column' })).not.toBeInTheDocument()
+  })
+
+  it('keeps existing widgets and closes the extra slot when the row changes to one column', () => {
+    const stack = { width: 6, widgets: [{ widget: 'existing-widget' }, { widget: 'second-widget' }] }
+    const { rerenderColumn } = renderColumn({
+      data: stack,
+      otherColumns: [{ width: 6 }],
+      visualizations: {
+        'second-widget': { type: 'markup-include', contentEditor: { title: 'Second' } }
+      }
     })
 
-    expect(screen.getByText('Drag and drop an alternate visualization.')).toBeInTheDocument()
-    expect(
-      screen.getByText('If multiple conditions match, only the first match in this column is shown.')
-    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add to this column' }))
+    expect(screen.getByText(/Drag and drop/)).toBeInTheDocument()
+
+    rerenderColumn({ ...stack, width: 12 }, [])
+    expect(screen.getAllByTestId('mock-widget')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Add to this column' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Drag and drop/)).not.toBeInTheDocument()
+
+    rerenderColumn({ width: 12 }, [])
+    expect(screen.getByText(/Drag and drop/)).toBeInTheDocument()
   })
 })
 
 describe('Column widget summaries', () => {
   it('falls back to the canonical type for a Data Bite without visualizationType', () => {
     renderColumn({
-      data: { width: 12, widget: 'legacy-data-bite' },
+      data: { width: 12, widgets: [{ widget: 'legacy-data-bite' }] },
       visualizations: {
         'legacy-data-bite': {
           uid: 'legacy-data-bite',
@@ -153,23 +185,9 @@ describe('Column widget summaries', () => {
     expect(screen.getByTestId('mock-widget')).toHaveAttribute('data-type', 'data-bite')
   })
 
-  it('falls back to the canonical type in conditional widget slots', () => {
-    renderColumn({
-      data: { width: 12, conditionalWidgets: [{ widget: 'legacy-data-bite' }] },
-      visualizations: {
-        'legacy-data-bite': {
-          uid: 'legacy-data-bite',
-          type: 'data-bite'
-        }
-      }
-    })
-
-    expect(screen.getByTestId('mock-widget')).toHaveAttribute('data-type', 'data-bite')
-  })
-
   it('uses the row widget key as the widget uid when saved config contains a stale inner uid', () => {
     renderColumn({
-      data: { width: 12, widget: 'canonical-widget-key' },
+      data: { width: 12, widgets: [{ widget: 'canonical-widget-key' }] },
       visualizations: {
         'canonical-widget-key': {
           uid: 'stale-inner-uid',
@@ -185,7 +203,7 @@ describe('Column widget summaries', () => {
 
   it('shows dashboard filter labels from user-entered keys when they are configured', () => {
     renderColumn({
-      data: { width: 12, widget: 'dashboard-filters' },
+      data: { width: 12, widgets: [{ widget: 'dashboard-filters' }] },
       sharedFilters: [
         { key: 'State', columnName: 'state' },
         { key: 'Year', columnName: 'year' },
@@ -207,7 +225,7 @@ describe('Column widget summaries', () => {
 
   it('falls back to dashboard filter columns when labels are not configured', () => {
     renderColumn({
-      data: { width: 12, widget: 'dashboard-filters' },
+      data: { width: 12, widgets: [{ widget: 'dashboard-filters' }] },
       sharedFilters: [{ key: '', columnName: 'state' }, { columnName: 'year' }],
       visualizations: {
         'dashboard-filters': {
@@ -224,7 +242,7 @@ describe('Column widget summaries', () => {
 
   it('uses the table label for table summaries', () => {
     renderColumn({
-      data: { width: 12, widget: 'table-widget' },
+      data: { width: 12, widgets: [{ widget: 'table-widget' }] },
       visualizations: {
         'table-widget': {
           uid: 'table-widget',

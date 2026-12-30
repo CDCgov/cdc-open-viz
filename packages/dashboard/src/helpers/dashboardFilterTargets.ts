@@ -2,7 +2,7 @@ import { ConfigRow, DashboardCondition } from '../types/ConfigRow'
 import { DashboardConfig } from '../types/DashboardConfig'
 import { Dashboard } from '../types/Dashboard'
 import { SharedFilter } from '../types/SharedFilter'
-import { getConditionalWidgets, hasConditionalWidgets } from './dashboardColumnWidgets'
+import { getColumnWidgetEntries } from './dashboardColumnWidgets'
 import { getVizRowColumnLocator } from './getVizRowColumnLocator'
 
 export type SharedFilterTarget = string | number
@@ -48,20 +48,17 @@ export const getDashboardConditionTargets = (rows: ConfigRow[]): DashboardCondit
     }
 
     row.columns?.forEach((column, columnIndex) => {
-      if (hasConditionalWidgets(column)) {
-        getConditionalWidgets(column).forEach((entry, entryIndex) => {
-          if (!entry.dashboardCondition?.id) return
-          targets.push({
-            id: entry.dashboardCondition.id,
-            dashboardCondition: entry.dashboardCondition,
-            rowIndex,
-            filterTarget: row.dataKey ? rowIndex : entry.widget,
-            columnIndex,
-            entryIndex
-          })
+      getColumnWidgetEntries(column).forEach((entry, entryIndex) => {
+        if (!entry.dashboardCondition?.id) return
+        targets.push({
+          id: entry.dashboardCondition.id,
+          dashboardCondition: entry.dashboardCondition,
+          rowIndex,
+          filterTarget: row.dataKey ? rowIndex : entry.widget,
+          columnIndex,
+          entryIndex
         })
-        return
-      }
+      })
     })
 
     return targets

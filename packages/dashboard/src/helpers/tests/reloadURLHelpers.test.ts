@@ -398,7 +398,7 @@ describe('getDatasetKeys', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'explainer',
                   dashboardCondition: {
@@ -436,7 +436,7 @@ describe('getDatasetKeys', () => {
         },
         rows: [
           {
-            columns: [{ width: 12, widget: 'chart' }],
+            columns: [{ width: 12, widgets: [{ widget: 'chart' }] }],
             dashboardCondition: {
               id: 'has-data-condition',
               datasetKey: 'conditionData',
@@ -502,7 +502,7 @@ describe('filterUsedByDataUrl', () => {
         columns: [
           {
             width: 12,
-            conditionalWidgets: [
+            widgets: [
               {
                 widget: 'viz1',
                 dashboardCondition: {
@@ -544,7 +544,7 @@ describe('filterUsedByDataUrl', () => {
         columns: [
           {
             width: 12,
-            conditionalWidgets: [
+            widgets: [
               {
                 widget: 'viz2',
                 dashboardCondition: {

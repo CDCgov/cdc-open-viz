@@ -1,24 +1,14 @@
 import { ConfigureData } from '@cdc/core/types/ConfigureData'
 
-export type DashboardCondition = {
-  id?: string
-  datasetKey?: string
-  operator?: 'hasData' | 'hasNoData' | 'columnHasAnyValue' | 'filtersIncomplete'
-  columnName?: string
-  values?: string[]
-}
+import type { DashboardColumnWidget, DashboardCondition } from '@cdc/core/helpers/dashboardColumnWidgets'
 
-export type ConditionalWidget = {
-  widget: string
-  dashboardCondition?: DashboardCondition
-}
+export type { DashboardCondition } from '@cdc/core/helpers/dashboardColumnWidgets'
 
 type Col = {
   equalHeight?: boolean
   width: number | null
   hide?: boolean
-  widget?: string
-  conditionalWidgets?: ConditionalWidget[]
+  widgets?: DashboardColumnWidget[]
   toggleName?: string
   uuid?: string | number
 }

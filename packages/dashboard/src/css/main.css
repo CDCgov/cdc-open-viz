@@ -389,7 +389,7 @@ button.row-menu__btn[title*='Equal Height Rows'] {
   border-color: var(--dashboard-copy-paste-orange);
   cursor: copy;
 }
-.cove-visualization.type-dashboard .builder-column--conditional {
+.cove-visualization.type-dashboard .builder-column--stack {
   align-items: stretch;
   background: none;
   border: none;
@@ -398,7 +398,7 @@ button.row-menu__btn[title*='Equal Height Rows'] {
   height: auto;
   justify-content: flex-start;
 }
-.cove-visualization.type-dashboard .builder-column--conditional__slot {
+.cove-visualization.type-dashboard .builder-column--stack__slot {
   align-items: center;
   background-color: transparent;
   border: 2px dashed #c2c2c2;
@@ -409,14 +409,14 @@ button.row-menu__btn[title*='Equal Height Rows'] {
   position: relative;
   width: 100%;
 }
-.cove-visualization.type-dashboard .builder-column--conditional__slot:hover {
+.cove-visualization.type-dashboard .builder-column--stack__slot:hover {
   border-color: #8f8f8f;
 }
-.cove-visualization.type-dashboard .builder-column--conditional__slot.column--populated {
+.cove-visualization.type-dashboard .builder-column--stack__slot.column--populated {
   background: none;
   border: none;
 }
-.cove-visualization.type-dashboard .builder-column--conditional__slot.column--paste-ready {
+.cove-visualization.type-dashboard .builder-column--stack__slot.column--paste-ready {
   background-color: var(--dashboard-copy-paste-orange-bg);
   border-color: var(--dashboard-copy-paste-orange);
   cursor: copy;
@@ -446,12 +446,6 @@ button.row-menu__btn[title*='Equal Height Rows'] {
   line-height: 19px;
   padding: 0.5rem;
   text-align: center;
-}
-.cove-visualization.type-dashboard .builder-column__hint {
-  display: block;
-  font-size: 13px;
-  line-height: 15px;
-  margin-top: 0.25rem;
 }
 .cove-visualization.type-dashboard .column--paste-ready .builder-column__text {
   max-width: 16rem;
@@ -1190,6 +1184,11 @@ button.row-menu__btn[title*='Equal Height Rows'] {
 }
 .cove-visualization.type-dashboard .row > [class*='col-']:last-child {
   margin-bottom: 0;
+}
+.cove-visualization.type-dashboard .row > .dashboard-column--stack {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--dashboard-column-gap);
 }
 .cove-visualization.type-dashboard .row:last-child {
   margin-bottom: 0;

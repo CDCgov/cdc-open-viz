@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CdcDashboard, { formatDashboardInitialState } from '../CdcDashboard'
 import { coveUpdateWorker } from '@cdc/core/helpers/coveUpdateWorker'
+import { stripConfig } from '../helpers/formatConfigBeforeSave'
 import MissingDatasetsMultiConfig from '../../examples/dashboard-missing-datasets-multi.json'
 
 vi.mock('resize-observer-polyfill', () => ({
@@ -172,6 +173,37 @@ describe('CdcDashboard', () => {
     expect(initial.filteredData.waffle).toEqual([data[1]])
   })
 
+  it('reloads a saved stack with its filter targets and condition ids', () => {
+    const config = createDashboardConfig()
+    config.dashboard.sharedFilters[0].order = 'data'
+    const dashboardCondition = {
+      id: 'saved-condition',
+      datasetKey: 'waffle-data.json',
+      operator: 'hasData'
+    }
+    const stackColumn = {
+      width: 12,
+      widgets: [{ widget: 'waffle', dashboardCondition }, { widget: 'second-waffle' }]
+    }
+    const data = { 'waffle-data.json': config.datasets['waffle-data.json'].data }
+    const oldConfig = {
+      ...config,
+      version: '4.26.11',
+      rows: [config.rows[0], { columns: [stackColumn] }],
+      visualizations: {
+        ...config.visualizations,
+        'second-waffle': { ...config.visualizations.waffle, uid: 'second-waffle' }
+      }
+    }
+    const saved = JSON.parse(JSON.stringify(stripConfig(projectDashboard(oldConfig, data).config)))
+    const reloaded = projectDashboard(saved, data)
+
+    expect(reloaded.config.rows[1].columns[0].widgets).toEqual(stackColumn.widgets)
+    expect(reloaded.config.rows[0].columns[0]).toMatchObject({ widgets: [{ widget: 'filters' }] })
+    expect(reloaded.config.dashboard.sharedFilters[0].usedBy).toEqual(['waffle'])
+    expect(reloaded.filteredData).toMatchObject({ 'saved-condition': [data['waffle-data.json'][1]] })
+  })
+
   it('migrates 4.24.3 and 4.24.7 dashboards before deriving row filters and conditions', () => {
     const data = [
       { region: 'East', message: 'Visible' },
@@ -204,7 +236,7 @@ describe('CdcDashboard', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'conditional-text',
                   dashboardCondition: {
@@ -236,10 +268,12 @@ describe('CdcDashboard', () => {
 
     const initial = projectDashboard(config, { main: data })
     const rowConditionId = initial.config.rows[2].dashboardCondition.id
-    const componentConditionId = initial.config.rows[2].columns[0].conditionalWidgets[0].dashboardCondition.id
+    const componentConditionId = initial.config.rows[2].columns[0].widgets[0].dashboardCondition.id
 
-    expect(initial.config.rows[1].columns).toEqual([{ width: 12, widget: 'legacy-array-row', uuid: undefined }])
-    expect(initial.config.rows[2].columns[0].conditionalWidgets[0].widget).toBe('conditional-text')
+    expect(initial.config.rows[1].columns).toEqual([
+      { width: 12, widgets: [{ widget: 'legacy-array-row' }], uuid: undefined }
+    ])
+    expect(initial.config.rows[2].columns[0].widgets[0].widget).toBe('conditional-text')
     expect(initial.config.dashboard.sharedFilters[0].usedBy).toEqual(['2', 'conditional-text'])
     expect(initial.filteredData).toMatchObject({
       '2': [data[0]],
@@ -309,7 +343,7 @@ describe('CdcDashboard', () => {
 
     const initial = projectDashboard(config, { main: data })
 
-    expect(initial.config.rows[2].columns[0].widget).toMatch(/^markup-include-/)
+    expect(initial.config.rows[2].columns[0].widgets?.[0]?.widget).toMatch(/^markup-include-/)
     expect(initial.config.rows[3].dataKey).toBe('main')
     expect(initial.filteredData).toMatchObject({
       '3': [data[0]],
@@ -445,7 +479,7 @@ describe('CdcDashboard', () => {
 
     expect(initial.filteredData).toMatchObject({ '0': [parentData[0]] })
     expect(childDashboard.version).toBe(initial.config.version)
-    expect(childDashboard.rows[0].columns[0].widget).toBe('legacySharedFilters')
+    expect(childDashboard.rows[0].columns[0].widgets?.[0]?.widget).toBe('legacySharedFilters')
     expect(childDashboard.rows[1].dataKey).toBe('child')
     expect(childDashboard.dashboard.sharedFilters[0].usedBy).toEqual(['1'])
   })

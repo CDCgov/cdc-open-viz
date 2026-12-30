@@ -1,3 +1,4 @@
+import { getColumnWidgetEntries, setColumnWidgetEntries } from '@cdc/core/helpers/dashboardColumnWidgets'
 import { getDatasetLabel } from '@cdc/core/helpers/dashboardDatasetLabels'
 
 const DATASET_IMPORT_GENERATED_BY = 'dataset-import'
@@ -36,7 +37,7 @@ const addGeneratedTableForDataset = (
   dashboard.rows = [
     ...(dashboard.rows || []),
     {
-      columns: [{ width: 12, widget: widgetKey }]
+      columns: [{ width: 12, widgets: [{ widget: widgetKey }] }]
     }
   ]
   return dashboard
@@ -100,19 +101,12 @@ const removeGeneratedTableRowReferences = (dashboard: DashboardConfig, generated
   dashboard.rows = (dashboard.rows || []).flatMap(row => {
     const columns = row.columns || []
     const nextColumns = columns.flatMap(column => {
-      if (column.widget && generatedWidgetKeys.has(column.widget)) return []
-
-      if (column.conditionalWidgets) {
-        const conditionalWidgets = column.conditionalWidgets.filter(
-          conditionalWidget => !generatedWidgetKeys.has(conditionalWidget.widget)
-        )
-        if (conditionalWidgets.length !== column.conditionalWidgets.length) {
-          const columnWithoutConditionalWidgets = { ...column }
-          delete columnWithoutConditionalWidgets.conditionalWidgets
-          return [conditionalWidgets.length ? { ...column, conditionalWidgets } : columnWithoutConditionalWidgets]
-        }
+      const entries = getColumnWidgetEntries(column)
+      const remaining = entries.filter(entry => !generatedWidgetKeys.has(entry.widget))
+      if (remaining.length !== entries.length) {
+        if (entries.length === 1 && !entries[0].dashboardCondition) return []
+        return [setColumnWidgetEntries(column, remaining)]
       }
-
       return [column]
     })
 

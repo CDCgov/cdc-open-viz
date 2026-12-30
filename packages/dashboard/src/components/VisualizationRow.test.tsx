@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardContext, initialState } from '../DashboardContext'
+import { getFilteredData } from '../helpers/getFilteredData'
 import VisualizationRow from './VisualizationRow'
 
 const visualizationProps = vi.hoisted(() => ({
@@ -36,7 +37,7 @@ vi.mock('@cdc/markup-include/src/CdcMarkupInclude', () => ({
 }))
 
 vi.mock('./Toggle', () => ({
-  default: ({ row }) => <div>{row.columns.filter(column => column.widget).length} toggle options</div>
+  default: ({ row }) => <div>{row.columns.filter(column => column.widgets?.length).length} toggle options</div>
 }))
 
 describe('VisualizationRow', () => {
@@ -48,8 +49,8 @@ describe('VisualizationRow', () => {
   it('passes dashboard datasets to chart and map visualizations', async () => {
     const row = {
       columns: [
-        { width: 6, widget: 'chart-widget' },
-        { width: 6, widget: 'map-widget' }
+        { width: 6, widgets: [{ widget: 'chart-widget' }] },
+        { width: 6, widgets: [{ widget: 'map-widget' }] }
       ],
       expandCollapseAllButtons: false
     } as any
@@ -124,12 +125,16 @@ describe('VisualizationRow', () => {
     expect(visualizationProps.maps[0].datasets).toBe(datasets)
   })
 
-  it('renders the first matching conditional entry and hides rows with no resolved widgets', async () => {
+  it.each([
+    { name: 'passing', primaryData: [{ flag: 'show-primary' }], primaryVisible: true },
+    { name: 'failing', primaryData: [{ flag: 'show-fallback' }], primaryVisible: false },
+    { name: 'unresolved', primaryData: undefined, primaryVisible: false }
+  ])('renders eligible entries in stack order with a $name sibling', async ({ primaryData, primaryVisible }) => {
     const matchingRow = {
       columns: [
         {
           width: 12,
-          conditionalWidgets: [
+          widgets: [
             {
               widget: 'markup-primary',
               dashboardCondition: {
@@ -160,7 +165,7 @@ describe('VisualizationRow', () => {
       columns: [
         {
           width: 12,
-          conditionalWidgets: [
+          widgets: [
             {
               widget: 'markup-hidden',
               dashboardCondition: {
@@ -206,7 +211,7 @@ describe('VisualizationRow', () => {
         }
       } as any,
       filteredData: {
-        'conditional-primary': [{ flag: 'show-fallback' }],
+        'conditional-primary': primaryData,
         'conditional-fallback': [{ flag: 'show-fallback' }],
         'conditional-hidden': [{ flag: 'show-fallback' }]
       },
@@ -252,15 +257,123 @@ describe('VisualizationRow', () => {
       </DashboardContext.Provider>
     )
 
-    expect(screen.queryByText('Primary conditional content')).not.toBeInTheDocument()
-    expect(await screen.findByText('Fallback conditional content')).toBeInTheDocument()
+    const secondary = await screen.findByText('Fallback conditional content')
+    const primary = screen.queryByText('Primary conditional content')
+    const column = secondary.closest('.col-md-12')
+    if (primaryVisible) {
+      expect(primary).toBeInTheDocument()
+      expect(primary.closest('.col-md-12')).toBe(column)
+      expect(column).toHaveClass('dashboard-column--stack')
+      expect(primary.compareDocumentPosition(secondary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } else {
+      expect(primary).not.toBeInTheDocument()
+      expect(column).not.toHaveClass('dashboard-column--stack')
+    }
     expect(screen.queryByText('Should not render')).not.toBeInTheDocument()
     expect(container.querySelectorAll('[data-row-index]').length).toBe(1)
   })
 
+  it.each([
+    { name: 'matching rows', region: 'North', mapVisible: true, fallbackVisible: false },
+    { name: 'nonmatching rows', region: 'South', mapVisible: false, fallbackVisible: true },
+    { name: 'no rows', region: 'West', mapVisible: false, fallbackVisible: true },
+    { name: 'an unresolved filter', region: '', mapVisible: false, fallbackVisible: false }
+  ])('renders complementary stack items with $name', async ({ region, mapVisible, fallbackVisible }) => {
+    const condition = { datasetKey: 'condition-data', columnName: 'status', values: ['Yes'] }
+    const row = {
+      columns: [
+        {
+          width: 12,
+          widgets: [
+            {
+              widget: 'map-widget',
+              dashboardCondition: { ...condition, id: 'map-condition', operator: 'columnHasAnyValue' }
+            },
+            {
+              widget: 'markup-fallback',
+              dashboardCondition: { ...condition, id: 'fallback-condition', operator: 'columnHasNoneOfValues' }
+            }
+          ]
+        }
+      ],
+      expandCollapseAllButtons: false
+    } as const
+    const contextValue = {
+      ...initialState,
+      config: {
+        type: 'dashboard',
+        dashboard: {
+          sharedFilters: [
+            {
+              key: 'region',
+              type: 'datafilter',
+              columnName: 'region',
+              showDropdown: true,
+              active: region,
+              usedBy: ['map-widget', 'markup-fallback']
+            }
+          ]
+        },
+        datasets: {},
+        rows: [row],
+        visualizations: {
+          'map-widget': {
+            uid: 'map-widget',
+            type: 'map',
+            general: { title: 'Status map' },
+            dataKey: 'condition-data'
+          },
+          'markup-fallback': {
+            uid: 'markup-fallback',
+            type: 'markup-include',
+            visualizationType: 'markup-include',
+            contentEditor: { title: 'No matching locations' }
+          }
+        }
+      } as any,
+      data: {
+        'condition-data': [
+          { status: 'Yes', region: 'North' },
+          { status: 'No', region: 'North' },
+          { status: 'No', region: 'South' }
+        ]
+      },
+      isEditor: false
+    }
+
+    const { container } = render(
+      <DashboardContext.Provider value={{ ...contextValue, filteredData: getFilteredData(contextValue) }}>
+        <VisualizationRow
+          allExpanded
+          groupName=''
+          row={contextValue.config.rows[0]}
+          rowIndex={0}
+          inNoDataState={false}
+          setSharedFilter={vi.fn()}
+          updateChildConfig={vi.fn()}
+          apiFilterDropdowns={{}}
+          currentViewport={{} as any}
+          interactionLabel='dashboard-test'
+        />
+      </DashboardContext.Provider>
+    )
+
+    if (mapVisible) {
+      expect(await screen.findByText('Status map')).toBeInTheDocument()
+    } else {
+      expect(screen.queryByText('Status map')).not.toBeInTheDocument()
+    }
+    if (fallbackVisible) {
+      expect(await screen.findByText('No matching locations')).toBeInTheDocument()
+    } else {
+      expect(screen.queryByText('No matching locations')).not.toBeInTheDocument()
+    }
+    expect(container.querySelectorAll('[data-row-index]')).toHaveLength(region ? 1 : 0)
+  })
+
   it('does not render raw legacy filtered-text widgets that bypass migration', () => {
     const legacyRow = {
-      columns: [{ width: 12, widget: 'legacy-filtered-text' }],
+      columns: [{ width: 12, widgets: [{ widget: 'legacy-filtered-text' }] }],
       expandCollapseAllButtons: false
     } as any
 
@@ -315,7 +428,7 @@ describe('VisualizationRow', () => {
   it('skips truly empty runtime columns in toggle rows', () => {
     const toggleRow = {
       toggle: true,
-      columns: [{ width: 12, widget: 'markup-visible' }, { width: 12 }],
+      columns: [{ width: 12, widgets: [{ widget: 'markup-visible' }] }, { width: 12 }],
       expandCollapseAllButtons: false
     } as any
 
@@ -374,7 +487,7 @@ describe('VisualizationRow', () => {
 
   it('does not render a row that only contains dashboard filters with no visible referenced filters', () => {
     const filterRow = {
-      columns: [{ width: 12, widget: 'dashboard-filters-hidden' }],
+      columns: [{ width: 12, widgets: [{ widget: 'dashboard-filters-hidden' }] }],
       expandCollapseAllButtons: false
     } as any
 
@@ -442,7 +555,7 @@ describe('VisualizationRow', () => {
 
   it('does not render a row that only contains a dashboard filter widget with empty sharedFilterIndexes', () => {
     const filterRow = {
-      columns: [{ width: 12, widget: 'dashboard-filters-empty' }],
+      columns: [{ width: 12, widgets: [{ widget: 'dashboard-filters-empty' }] }],
       expandCollapseAllButtons: false
     } as any
 

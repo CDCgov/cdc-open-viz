@@ -69,7 +69,7 @@ import Alert from '@cdc/core/components/Alert'
 import { shouldLoadAllFilters } from './helpers/shouldLoadAllFilters'
 import { subscribe, unsubscribe } from '@cdc/core/helpers/events'
 import { updateChildFilters } from './helpers/updateChildFilters'
-import { getColumnWidgetEntries } from './helpers/dashboardColumnWidgets'
+import { getConditionEligibleColumns, getVisibleRowColumns } from './helpers/dashboardRowVisibility'
 const VisualizationsPanel = lazy(() => import('./components/VisualizationsPanel'))
 const DashboardEditors = lazy(() => import('./components/DashboardEditors'))
 const DashboardEditorProviders = lazy(() => import('./components/DashboardEditorProviders'))
@@ -131,31 +131,25 @@ export default function CdcDashboard({
       return true
     }
 
-    const vals = reloadURLHelpers
-      .getDatasetKeys(state.config, { includeDashboardConditionDatasetKeys: false })
-      .map(key => state.data[key])
+    const { config, filteredData, data } = state
+    const eligibleDatasetKeys = new Set<string>()
+    let needsData = false
+    config.rows.forEach(row => {
+      const eligibleWidgets = getConditionEligibleColumns(row, filteredData).flat()
+      if (eligibleWidgets.length && row.dataKey) eligibleDatasetKeys.add(row.dataKey)
+      eligibleWidgets.forEach(key => {
+        const viz = config.visualizations[key]
+        if (!viz || viz.type === 'dashboardFilters') return
 
-    // Check if there are any visualizations that actually need data
-    // Markup-includes without dataKey don't require dashboard data
-    const visualizationsNeedingData = Object.values(state.config.visualizations).filter(viz => {
-      if (viz.type === 'dashboardFilters') return false
-      return viz.type !== 'markup-include' || viz.dataKey
+        if (viz.dataKey) eligibleDatasetKeys.add(viz.dataKey)
+        if (viz.footnotes?.dataKey) eligibleDatasetKeys.add(viz.footnotes.dataKey)
+        if (viz.type !== 'markup-include' || viz.dataKey || row.dataKey) needsData = true
+      })
     })
 
-    // If no visualizations need data, don't show no-data state
-    if (!vals.length && visualizationsNeedingData.length === 0) return false
-
-    if (!vals.length) return true
-    return vals.some(val => val === undefined)
-  }, [
-    state.data,
-    state.config.visualizations,
-    state.config.datasets,
-    state.config.rows,
-    state.filtersApplied,
-    hasIncompleteSharedFilters,
-    hasFiltersIncompleteCondition
-  ])
+    const vals = [...eligibleDatasetKeys].filter(key => config.datasets?.[key]).map(key => data[key])
+    return vals.length ? vals.some(val => val === undefined) : needsData
+  }, [state.data, state.config, state.filteredData, state.filtersApplied, hasIncompleteSharedFilters])
 
   const vizRowColumnLocator = getVizRowColumnLocator(state.config.rows)
 
@@ -184,7 +178,8 @@ export default function CdcDashboard({
     setAPILoading(true)
     const newData = {}
     const newDatasets = { ...config.datasets }
-    const failedDatasetKeys: string[] = []
+    const failedDatasetKeys = new Set(state.failedDatasetKeys)
+    const newlyFailedDatasetKeys: string[] = []
     let dataWasFetched = false
 
     for (let i = 0; i < datasetKeys.length; i++) {
@@ -280,10 +275,12 @@ export default function CdcDashboard({
               }
               newDatasets[datasetKey] = { ...newDatasets[datasetKey], data, dataMetadata, runtimeDataUrl: dataUrlFinal }
               newData[datasetKey] = data
+              failedDatasetKeys.delete(datasetKey)
             })
             .catch(e => {
               console.error(e)
-              failedDatasetKeys.push(datasetKey)
+              newlyFailedDatasetKeys.push(datasetKey)
+              failedDatasetKeys.add(datasetKey)
               newDatasets[datasetKey] = { ...newDatasets[datasetKey], data: [], runtimeDataUrl: dataUrlFinal }
               newData[datasetKey] = []
             })
@@ -291,12 +288,14 @@ export default function CdcDashboard({
       }
     }
 
-    failedDatasetKeys.forEach(datasetKey => {
+    const nextFailedDatasetKeys = [...failedDatasetKeys]
+    newlyFailedDatasetKeys.forEach(datasetKey => {
       const suppressFetchErrorMessage = shouldSuppressFetchErrorForHiddenDataset({
         ...config,
         dashboard: { ...config.dashboard, sharedFilters: filters },
         data: { ...state.data, ...newData },
-        datasetKey
+        datasetKey,
+        failedDatasetKeys: nextFailedDatasetKeys
       })
 
       if (!suppressFetchErrorMessage) {
@@ -317,7 +316,7 @@ export default function CdcDashboard({
       const _newData = { ...newData, ...dataFiles }
       dispatch({
         type: 'SET_DATA',
-        payload: { data: _newData, activeDashboard: config.activeDashboard }
+        payload: { data: _newData, activeDashboard: config.activeDashboard, failedDatasetKeys: nextFailedDatasetKeys }
       })
       const dataFilterIndexes = config.dashboard.sharedFilters.reduce((acc, filter, index) => {
         if (filter.type === 'datafilter') acc.push(index)
@@ -331,7 +330,7 @@ export default function CdcDashboard({
 
       const dashboardConfig = { ...config.dashboard, sharedFilters: filtersWithNewValues }
       const filteredData = getFilteredData(
-        { ...state, config: { ...state.config, dashboard: dashboardConfig } },
+        { ...state, config: { ...state.config, dashboard: dashboardConfig }, failedDatasetKeys: nextFailedDatasetKeys },
         {},
         _newData
       )
@@ -616,49 +615,45 @@ export default function CdcDashboard({
     const dashboardDownloads = config.dashboard?.downloads || {}
     const dashboardDownloadAppearance = dashboardDownloads.downloadImageButtonStyle === 'link' ? 'link' : 'button'
 
-    const filteredRows =
-      config.rows
-        ?.map((row, index) => ({ row, index }))
-        .filter(({ row }) => row.columns.some(col => getColumnWidgetEntries(col).length > 0)) || []
+    const filteredRows = (config.rows || [])
+      .map((row, index) => ({
+        row,
+        index,
+        visibleColumns: getVisibleRowColumns(row, config, state.filteredData, inNoDataState)
+      }))
+      .filter(({ visibleColumns }) => visibleColumns.some(widgets => widgets.length))
 
-    const isTableOnlyRow = row => {
-      const widgetEntries = row.columns.flatMap(getColumnWidgetEntries)
-      return (
-        widgetEntries.length > 0 &&
-        widgetEntries.every(({ widget }) => config.visualizations?.[widget]?.type === 'table')
-      )
-    }
-    const getRelocatedDashboardImageTable = row => {
-      if (
-        row.dashboardCondition ||
-        row.toggle ||
-        row.multiVizColumn ||
-        row.originalMultiVizColumn ||
-        row.expandCollapseAllButtons
-      ) {
-        return undefined
-      }
-
-      const authoredColumns = row.columns.filter(column => getColumnWidgetEntries(column).length > 0)
-      const [column] = authoredColumns
-      if (authoredColumns.length !== 1 || column.width !== 12 || column.conditionalWidgets?.length) return undefined
-
-      const widget = getColumnWidgetEntries(column)[0]?.widget
-      const tableConfig = widget ? config.visualizations?.[widget] : undefined
-      if (tableConfig?.type !== 'table' || tableConfig.table?.showDownloadImgButton === true) return undefined
-
-      const dataConfig = tableConfig.dataKey ? config.datasets?.[tableConfig.dataKey] : undefined
-      return { tableConfig, dataConfig }
-    }
     let firstBottomTableRowIndex = filteredRows.length
-    while (firstBottomTableRowIndex > 0 && isTableOnlyRow(filteredRows[firstBottomTableRowIndex - 1].row)) {
+    while (
+      firstBottomTableRowIndex > 0 &&
+      filteredRows[firstBottomTableRowIndex - 1].visibleColumns
+        .flat()
+        .every(key => config.visualizations[key]?.type === 'table')
+    ) {
       firstBottomTableRowIndex -= 1
     }
 
     const visualizationRows = filteredRows.slice(0, firstBottomTableRowIndex)
     const tableRows = filteredRows.slice(firstBottomTableRowIndex)
-    const relocatedDashboardImageTable =
-      tableRows.length && !inNoDataState ? getRelocatedDashboardImageTable(tableRows[0].row) : undefined
+    const getRelocatedDashboardImageTable = () => {
+      const firstTableRow = tableRows[0]
+      if (!firstTableRow || inNoDataState) return undefined
+
+      const { row, visibleColumns } = firstTableRow
+      if (row.toggle || row.multiVizColumn || row.originalMultiVizColumn || row.expandCollapseAllButtons)
+        return undefined
+
+      const widgetKeys = visibleColumns.flat()
+      const columnIndex = visibleColumns.findIndex(widgets => widgets.length)
+      if (widgetKeys.length !== 1 || row.columns[columnIndex].width !== 12) return undefined
+
+      const tableConfig = config.visualizations[widgetKeys[0]]
+      if (tableConfig?.type !== 'table' || tableConfig.table?.showDownloadImgButton === true) return undefined
+
+      const dataConfig = tableConfig.dataKey ? config.datasets?.[tableConfig.dataKey] : undefined
+      return { tableConfig, dataConfig }
+    }
+    const relocatedDashboardImageTable = getRelocatedDashboardImageTable()
     const shouldRelocateDashboardImageControl = Boolean(
       dashboardDownloads.downloadImageButton && dashboardDownloadAppearance === 'link' && relocatedDashboardImageTable
     )

@@ -13,7 +13,7 @@ import { DashboardConditionModal } from '../DashboardConditionModal'
 import { DashboardConditionSummary } from '../DashboardConditionSummary'
 import { labelHash } from '@cdc/core/helpers/labelHash'
 import { dashboardConditionsSupportedForRow } from '../../helpers/dashboardFilterTargets'
-import { getConditionalWidgets, hasConditionalWidgets } from '../../helpers/dashboardColumnWidgets'
+import { getColumnWidgetEntries } from '../../helpers/dashboardColumnWidgets'
 import { createCopiedDashboardWidget } from '../../helpers/cloneDashboardWidget'
 import './widget.styles.css'
 
@@ -67,6 +67,7 @@ const Widget = ({
   const [{ isDragging, ...collected }, drag] = useDrag(
     {
       type: 'vis-widget',
+      item: { rowIdx: widgetConfig?.rowIdx, colIdx: widgetConfig?.colIdx, uid: widgetConfig?.uid },
       end: handleWidgetMove,
       collect: monitor => ({
         isDragging: monitor.isDragging()
@@ -162,15 +163,10 @@ const Widget = ({
   const rowSupportsDashboardConditions = widgetConfig
     ? dashboardConditionsSupportedForRow(config.rows[widgetConfig.rowIdx])
     : false
-  const conditionalWidgets = hasConditionalWidgets(column) ? getConditionalWidgets(column) : []
-  const hasDashboardCondition =
-    widgetConfig && widgetConfig.entryIdx !== undefined
-      ? !!conditionalWidgets[widgetConfig.entryIdx]?.dashboardCondition
-      : false
-  const dashboardCondition =
-    widgetConfig && widgetConfig.entryIdx !== undefined
-      ? conditionalWidgets[widgetConfig.entryIdx]?.dashboardCondition
-      : undefined
+  const dashboardCondition = getColumnWidgetEntries(column).find(
+    entry => entry.widget === widgetConfig?.uid
+  )?.dashboardCondition
+  const hasDashboardCondition = !!dashboardCondition
   const isCopiedWidget = !!widgetConfig?.uid && copiedWidget?.sourceWidgetKey === widgetConfig.uid
 
   const widgetContent = (

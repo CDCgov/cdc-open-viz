@@ -14,7 +14,7 @@ import DataTransform from '@cdc/core/helpers/DataTransform'
 import { ConfigureData } from '@cdc/core/types/ConfigureData'
 import { DEFAULT_DATA_LAYOUT } from '@cdc/core/types/DataDescription'
 import Icon from '@cdc/core/components/ui/Icon'
-import { getColumnWidgetKeys } from '../helpers/dashboardColumnWidgets'
+import { getColumnWidgetKeys, rowHasWidgetStack } from '../helpers/dashboardColumnWidgets'
 import { getDatasetDisplayLabel } from '@cdc/core/helpers/dashboardDatasetLabels'
 
 import './data-designer-modal.css'
@@ -33,6 +33,7 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
   const row = config.rows[rowIndex]
   const [canContinue, setCanContinue] = useState(false)
   const [useRow, setUseRow] = useState(!vizKey)
+  const hasStack = rowHasWidgetStack(row)
   const [multiViz, setMultiViz] = useState(!!row.multiVizColumn)
   const [errorMessage, setErrorMessage] = useState('')
   const [loadingAPIData, setLoadingAPIData] = useState(false)
@@ -124,13 +125,14 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
   }
 
   const setMultiVizColumn = (column: string) => {
-    if (column !== '') {
+    if (column !== '' && !hasStack) {
       dispatch({ type: 'UPDATE_ROW', payload: { rowIndex, rowData: { multiVizColumn: column } } })
       setCanContinue(true)
     }
   }
 
   const updateMultiViz = (enabled: boolean) => {
+    if (enabled && hasStack) return
     setMultiViz(enabled)
     if (!enabled && (row.multiVizColumn || row.expandCollapseAllButtons)) {
       dispatch({
@@ -242,6 +244,7 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
                       id={`${id}-configure-multiple-visualizations`}
                       fieldName='configureMultipleVisualizations'
                       label='Configure Multiple Visualizations'
+                      disabled={hasStack && !multiViz}
                       value={multiViz}
                       tooltip={
                         <Tooltip style={{ textTransform: 'none' }}>
@@ -250,8 +253,9 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
                           </Tooltip.Target>
                           <Tooltip.Content>
                             <p>
-                              You can select a column where for each unique value in the column the configuration for
-                              the row will be repeated in to the data preview.
+                              {hasStack
+                                ? 'Keep at most one visualization per column to configure multiple visualizations.'
+                                : 'You can select a column where for each unique value in the column the configuration for the row will be repeated in to the data preview.'}
                             </p>
                           </Tooltip.Content>
                         </Tooltip>

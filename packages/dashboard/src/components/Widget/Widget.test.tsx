@@ -75,7 +75,7 @@ const renderWidget = (
                 columns: [
                   {
                     width: 12,
-                    conditionalWidgets: [
+                    widgets: [
                       {
                         widget: 'markup-1',
                         dashboardCondition: {
@@ -129,16 +129,18 @@ describe('Widget', () => {
     renderWidget()
 
     expect(screen.getByTitle('Configure Dashboard Condition')).toHaveClass('is-active')
-    expect(screen.getByRole('button', { name: "Configure Dashboard Condition: Show when there's data" })).toHaveClass(
-      'dashboard-condition-summary'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Configure Dashboard Condition: Show when condition-data has data' })
+    ).toHaveClass('dashboard-condition-summary')
   })
 
   it('opens the condition modal from the widget condition button or summary strip', () => {
     const { openOverlay } = renderWidget()
 
     fireEvent.click(screen.getByTitle('Configure Dashboard Condition'))
-    fireEvent.click(screen.getByRole('button', { name: "Configure Dashboard Condition: Show when there's data" }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Configure Dashboard Condition: Show when condition-data has data' })
+    )
 
     expect(openOverlay).toHaveBeenCalledTimes(2)
   })

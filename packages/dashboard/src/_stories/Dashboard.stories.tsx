@@ -126,7 +126,7 @@ const DashboardConditionsConfig: Config = {
       columns: [
         {
           width: 12,
-          conditionalWidgets: [
+          widgets: [
             {
               widget: 'markup-filters-incomplete',
               dashboardCondition: {
@@ -148,7 +148,7 @@ const DashboardConditionsConfig: Config = {
       columns: [
         {
           width: 6,
-          conditionalWidgets: [
+          widgets: [
             {
               widget: 'markup-condition-a',
               dashboardCondition: {

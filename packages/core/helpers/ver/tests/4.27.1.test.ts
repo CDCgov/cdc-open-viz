@@ -50,3 +50,79 @@ describe('4.27.1 small multiple title template', () => {
     expect(result.multiDashboards[1].visualizations.chart.smallMultiples.titleTemplate).toBeUndefined()
   })
 })
+
+describe('4.27.1 dashboard columns', () => {
+  const condition = { id: 'existing-condition', datasetKey: 'source', operator: 'hasData' }
+
+  it('converts both old column forms and keeps condition ids, width, and order', () => {
+    const config = {
+      type: 'dashboard',
+      rows: [
+        {
+          columns: [
+            { width: 6, widget: 'single', conditionalWidgets: [{ widget: '' }], toggleName: 'Single' },
+            {
+              width: 6,
+              conditionalWidgets: [
+                { widget: 'conditional', dashboardCondition: condition },
+                { widget: '' },
+                { widget: 'always' }
+              ]
+            }
+          ]
+        },
+        { columns: [{ width: 12 }] }
+      ],
+      dashboard: { sharedFilters: [{ usedBy: ['single', 'conditional', 'always', 0] }] }
+    }
+
+    const result = update_4_27_1(config)
+    expect(result.rows[0].columns).toEqual([
+      { width: 6, widgets: [{ widget: 'single' }], toggleName: 'Single' },
+      { width: 6, widgets: [{ widget: 'conditional', dashboardCondition: condition }, { widget: 'always' }] }
+    ])
+    expect(result.rows[1].columns).toEqual([{ width: 12 }])
+    expect(result.dashboard.sharedFilters).toEqual(config.dashboard.sharedFilters)
+    expect(config.rows[0].columns[0].widget).toBe('single')
+    expect(update_4_27_1(result).rows).toEqual(result.rows)
+  })
+
+  it('keeps an existing widgets array when old fields are present', () => {
+    const config = {
+      type: 'dashboard',
+      rows: [
+        {
+          columns: [
+            {
+              width: 12,
+              widget: 'old',
+              conditionalWidgets: [{ widget: 'old-stack' }],
+              widgets: [{ widget: 'current' }]
+            }
+          ]
+        }
+      ]
+    }
+
+    expect(update_4_27_1(config).rows[0].columns[0]).toEqual({ width: 12, widgets: [{ widget: 'current' }] })
+  })
+
+  it('converts old columns on a saved dashboard tab through the migration worker', () => {
+    const config = {
+      type: 'dashboard',
+      version: '4.26.11',
+      multiDashboards: [
+        {
+          label: 'First',
+          dashboard: { sharedFilters: [] },
+          rows: [{ columns: [{ width: 12, widget: 'chart' }] }],
+          visualizations: { chart: chart() }
+        }
+      ]
+    }
+
+    const result = coveUpdateWorker(config)
+    expect(result.multiDashboards[0].rows[0].columns[0]).toEqual({ width: 12, widgets: [{ widget: 'chart' }] })
+    expect(result).not.toHaveProperty('rows')
+  })
+})

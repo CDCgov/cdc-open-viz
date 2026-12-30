@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useContext } from 'react'
 import Button from '@cdc/core/components/elements/Button'
 import { useGlobalContext } from '@cdc/core/components/GlobalContext'
+import { DashboardContext } from '../DashboardContext'
 import { iconHash } from '../helpers/iconHash'
-import { getColumnHasAnyValueSummaryParts, getDashboardConditionSummary } from '../helpers/dashboardConditionUi'
+import { getDashboardConditionSummaryParts } from '../helpers/dashboardConditionUi'
 import { DashboardCondition } from '../types/ConfigRow'
 import { DashboardConditionModal } from './DashboardConditionModal'
 
@@ -24,20 +25,12 @@ export const DashboardConditionSummary: React.FC<DashboardConditionSummaryProps>
   className = ''
 }) => {
   const { overlay } = useGlobalContext()
-  const summary = getDashboardConditionSummary(dashboardCondition)
-  const columnHasAnyValueSummaryParts =
-    dashboardCondition.operator === 'columnHasAnyValue'
-      ? getColumnHasAnyValueSummaryParts(dashboardCondition.columnName)
-      : undefined
-  const summaryContent = columnHasAnyValueSummaryParts ? (
-    <>
-      {columnHasAnyValueSummaryParts.prefix}
-      <strong>{columnHasAnyValueSummaryParts.columnName}</strong>
-      {columnHasAnyValueSummaryParts.suffix}
-    </>
-  ) : (
-    summary
+  const { config } = useContext(DashboardContext)
+  const { prefix, subject, suffix, valuePreview, remainingValues } = getDashboardConditionSummaryParts(
+    dashboardCondition,
+    config.datasets
   )
+  const summary = `${prefix}${subject ?? ''}${suffix ?? ''}${valuePreview ?? ''}${remainingValues ?? ''}`
 
   return (
     <Button
@@ -53,7 +46,13 @@ export const DashboardConditionSummary: React.FC<DashboardConditionSummaryProps>
       <span className='dashboard-condition-summary__icon' aria-hidden='true'>
         {iconHash['condition']}
       </span>
-      <span className='dashboard-condition-summary__text'>{summaryContent}</span>
+      <span className='dashboard-condition-summary__text'>
+        {prefix}
+        {subject && <strong>{subject}</strong>}
+        {suffix}
+        {valuePreview && <strong>{valuePreview}</strong>}
+        {remainingValues}
+      </span>
     </Button>
   )
 }

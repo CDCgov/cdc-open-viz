@@ -138,16 +138,18 @@ describe('Row', () => {
     renderRow({ id: 'row-condition-1', datasetKey: 'condition-data', operator: 'hasData' })
 
     expect(screen.getByTitle('Configure Dashboard Condition')).toHaveClass('is-active')
-    expect(screen.getByRole('button', { name: "Configure Dashboard Condition: Show when there's data" })).toHaveClass(
-      'dashboard-condition-summary'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Configure Dashboard Condition: Show when condition-data has data' })
+    ).toHaveClass('dashboard-condition-summary')
   })
 
   it('opens the condition modal from the row condition button or summary strip', () => {
     const { openOverlay } = renderRow({ id: 'row-condition-1', datasetKey: 'condition-data', operator: 'hasData' })
 
     fireEvent.click(screen.getByTitle('Configure Dashboard Condition'))
-    fireEvent.click(screen.getByRole('button', { name: "Configure Dashboard Condition: Show when there's data" }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Configure Dashboard Condition: Show when condition-data has data' })
+    )
 
     expect(openOverlay).toHaveBeenCalledTimes(2)
   })
@@ -173,7 +175,7 @@ describe('Row', () => {
           expandCollapseAllButtons: false
         },
         {
-          columns: [{ width: 12, widget: 'dashboard-filters-1' }],
+          columns: [{ width: 12, widgets: [{ widget: 'dashboard-filters-1' }] }],
           dashboardCondition: { id: 'condition-1', datasetKey: 'condition-data', operator: 'hasData' },
           expandCollapseAllButtons: false
         }

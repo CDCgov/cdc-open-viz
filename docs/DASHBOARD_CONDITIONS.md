@@ -19,8 +19,8 @@ The important design constraint is:
 V1 supports:
 
 - one inline `dashboardCondition` per row
-- one conditional column with ordered candidate widgets when a component-level dashboard condition is needed
-- operators `hasData`, `hasNoData`, `columnHasAnyValue`, and `filtersIncomplete`
+- ordered visualization stacks in regular columns, with an optional condition per item
+- operators `hasData`, `hasNoData`, `columnHasAnyValue`, `columnHasNoneOfValues`, and `filtersIncomplete`
 - shared-filter scoping through the existing `usedBy` model
 
 V1 does not support:
@@ -48,7 +48,7 @@ The v1 config shape is:
 type DashboardCondition = {
   id?: string
   datasetKey?: string
-  operator?: 'hasData' | 'hasNoData' | 'columnHasAnyValue' | 'filtersIncomplete'
+  operator?: 'hasData' | 'hasNoData' | 'columnHasAnyValue' | 'columnHasNoneOfValues' | 'filtersIncomplete'
   columnName?: string
   values?: string[]
 }
@@ -57,12 +57,12 @@ type DashboardCondition = {
 It is used here:
 
 - `rows[].dashboardCondition`
-- `rows[].columns[].conditionalWidgets[].dashboardCondition`
+- `rows[].columns[].widgets[].dashboardCondition`
 
-Conditional columns also introduce:
+Each stack entry uses this shape.
 
 ```ts
-type ConditionalWidget = {
+type DashboardColumnWidget = {
   widget: string
   dashboardCondition?: DashboardCondition
 }
@@ -75,9 +75,9 @@ Notes:
 - `id` is internal. It is used for filtered-data cache keys and stable condition identity, not as an author-facing `sharedFilters[].usedBy` target.
 - `datasetKey` may differ from the dataset used by the controlled visualization.
 - `filtersIncomplete` is a dashboard-state condition and does not use `datasetKey`, `columnName`, or `values`.
-- `columnName` and `values` are only meaningful for `columnHasAnyValue`.
-- component-level conditions always live on `conditionalWidgets[]` entries.
-- saving the first component condition converts a simple `column.widget` into `conditionalWidgets[0]`.
+- `columnName` and at least one entry in `values` are required for both column value operators.
+- Component conditions live on `widgets[]` entries. Every populated column uses `widgets`, including columns with a single unconditional item.
+- The 4.27.1 config migration converts older column shapes and preserves authored order and condition ids. Each converted entry is evaluated independently.
 
 ## High-Level Flow
 
@@ -117,7 +117,7 @@ This logic lives in:
 
 ### Phase 3: Render-time evaluation
 
-At render time, `VisualizationRow` reads the precomputed condition data and evaluates the final operator.
+The row visibility helpers read the precomputed condition data and return eligible visualization keys in column and item order. Rendering and dashboard table controls use the same visibility rules.
 
 This keeps render-time logic simple:
 
@@ -125,7 +125,7 @@ This keeps render-time logic simple:
 - `[]` means resolved-empty
 - non-empty array means resolved-non-empty
 
-That distinction is what allows `hasNoData` to work without treating unresolved state as empty data.
+The evaluator checks for unresolved inputs before applying the operator. Both `hasNoData` and `columnHasNoneOfValues` pass on resolved empty results.
 
 ## Why Conditions Use Their Own Filtered Data
 
@@ -167,12 +167,10 @@ For filtered row and visualization data, shared filters with missing `usedBy` or
 The runtime rules are:
 
 - A row-level `dashboardCondition` must pass for the row to render.
-- A component-level `dashboardCondition` on a `conditionalWidgets[]` entry must pass for that widget to render.
-- A conditional column renders the first candidate widget whose entry-level `dashboardCondition` passes.
-- If no conditional entry matches, the column renders empty and keeps its grid width.
-- Row and column conditions combine with implicit AND.
-- Hidden widgets preserve their grid width.
-- If every widget column in a row is hidden, the row does not render.
+- A column renders every eligible item in authored order. Unconditional entries are eligible whenever their row is visible. Conditional entries are eligible once their rule resolves and passes.
+- The responsive width belongs to the entire column. Hidden items leave no gaps within the stack. Empty columns retain their authored widths while the row is visible.
+- If the row has no visible items, it is omitted.
+- Fetch-error suppression checks each dataset consumer. Errors stay visible for condition datasets and when consumer visibility is unresolved.
 - Dashboards without a `filtersIncomplete` condition keep the legacy incomplete-filter row suppression and static `Please complete your selection to continue.` message.
 - Dashboards with at least one `filtersIncomplete` condition suppress that static reset-filter message and let authored conditional rows/widgets handle the incomplete-filter state.
 - A `filtersIncomplete` condition does not disable incomplete-filter suppression for ordinary data-backed rows/widgets; it only replaces the static message with authored conditional content.
@@ -188,13 +186,15 @@ This distinction is central to the feature.
 | State                                 | Meaning             | Render behavior    |
 | ------------------------------------- | ------------------- | ------------------ |
 | No `filteredData[conditionId]` entry  | Unresolved          | Hidden             |
-| `filteredData[conditionId] = []`      | Resolved, empty     | `hasNoData` passes |
-| `filteredData[conditionId] = [ ... ]` | Resolved, non-empty | `hasData` may pass |
+| `filteredData[conditionId] = []`      | Resolved, empty     | `hasNoData` and `columnHasNoneOfValues` pass |
+| `filteredData[conditionId] = [ ... ]` | Resolved, non-empty | `hasData` passes. Column value comparisons depend on the rows. |
 
 Typical unresolved cases:
 
 - the condition dataset has not loaded yet
+- loading the condition dataset failed and a successful load has not replaced it
 - an applicable shared filter is still at reset state
+- a required condition setting is missing
 
 This is why unresolved conditions must not be treated as a synonym for empty filtered results.
 
@@ -215,7 +215,7 @@ Important distinction:
 - `Row.tsx` and `Widget.tsx` are builder/editor components.
 - `VisualizationRow.tsx` is the runtime rendering component.
 
-The editor uses full dataset access when authoring `columnHasAnyValue`:
+The editor uses the full dataset for both column value operators:
 
 - dataset selection
 - column selection
@@ -229,12 +229,14 @@ Current editor behavior to preserve:
 - the condition control shows a dedicated icon instead of text-only `If`
 - condition buttons render with an active visual state when a condition already exists
 - saved row and component conditions also render editor-only clickable blue summary strips that open the same condition modal
+- summary strips show the column and selected values for column comparisons, with a count after the first three values. The modal lists all selected values. Summaries for `hasData` and `hasNoData` show the condition dataset's display name.
 - the active condition icon remains visible when a summary strip is shown
 - the modal uses a `Condition Type` dropdown with `No condition` representing the absence of `dashboardCondition`
-- tooltips explain the condition-type choices and the column/value authoring flow for `columnHasAnyValue`
-- a column stays in simple mode until the first widget condition is explicitly saved
-- the second conditional component slot appears only after the first conditional entry has a saved condition
-- cleanup back to simple mode happens only after completed save or delete actions, not while the first condition is still being authored
+- the column value options are **Show when column has any of these values** and **Show when column has none of these values**. Switching between them keeps the selected dataset, column, values, and condition id.
+- In a regular row with multiple columns, **Add to this column** opens one additional drop or paste slot below existing items. Open slots exist only in editor state. Switching to a one-column layout keeps any existing stack editable and hides the add control.
+- Items can be moved between columns or reordered by dropping onto another item in their stack. Moves carry the condition. Pasting follows the dashboard's existing rules for cloning condition ids and shared-filter references.
+- Setting or clearing a condition leaves the visualization in place.
+- Layout changes to toggle or multi-visualization rows require at most one item per column.
 
 ## Supported Operators
 
@@ -248,18 +250,21 @@ Passes when the filtered condition dataset resolves successfully and is empty.
 
 ### `columnHasAnyValue`
 
-Passes when at least one filtered row contains a value that loosely matches one of the authored string values.
+Passes when at least one filtered row contains a selected value.
+
+### `columnHasNoneOfValues`
+
+Passes when no filtered row contains a selected value. A resolved empty result passes.
+
+Both column value operators compare cells as strings, so a dataset number like `2024` matches the selected value `'2024'`. Null and missing cells never match.
+
+For example, stack a Map and an explanatory message in one column. Set the Map to show when the `status` column has any of `Yes`, and the message to show when it has none of `Yes`. When both conditions receive the same filtered data, one item appears once evaluation resolves. Both stay hidden while evaluation is unresolved. Each condition still inherits the shared-filter scope of its own target.
 
 ### `filtersIncomplete`
 
 Passes when any visible shared filter applicable to the condition owner target is at reset state. It uses the same targeting rules as other dashboard conditions, including unscoped shared filters.
 
 It ignores filters scoped only to unrelated rows or widgets. It is intended for authored "please select filters" content and does not match data/API loading states by itself.
-
-Comparison behavior:
-
-- values are compared with string coercion
-- this allows dataset numbers like `2024` to match authored values like `'2024'`
 
 ## Contract Note
 
@@ -268,6 +273,7 @@ The saved operator values are now:
 - `hasData`
 - `hasNoData`
 - `columnHasAnyValue`
+- `columnHasNoneOfValues`
 - `filtersIncomplete`
 
 ## V1 Exclusions
@@ -289,7 +295,7 @@ If a config somehow contains a dashboard condition on one of those unsupported r
 
 | File                                                                                                                                                                                                              | Role                                                                               |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [packages/dashboard/src/helpers/dashboardColumnWidgets.ts](../packages/dashboard/src/helpers/dashboardColumnWidgets.ts)                                                                                           | Column widget source-of-truth, first-match resolution, and collapse normalization  |
+| [packages/dashboard/src/helpers/dashboardColumnWidgets.ts](../packages/dashboard/src/helpers/dashboardColumnWidgets.ts) | Column editing helpers and shared saved-form normalization |
 | [packages/dashboard/src/helpers/dashboardConditions.ts](../packages/dashboard/src/helpers/dashboardConditions.ts)                                                                                                 | Dashboard-condition ids and operator evaluation                                    |
 | [packages/dashboard/src/helpers/dashboardFilterTargets.ts](../packages/dashboard/src/helpers/dashboardFilterTargets.ts)                                                                                           | Shared-filter target resolution for rows, visualizations, and condition owners     |
 | [packages/dashboard/src/helpers/getFilteredData.ts](../packages/dashboard/src/helpers/getFilteredData.ts)                                                                                                         | Runtime filtered-data precompute, now including condition targets                  |
@@ -349,10 +355,10 @@ When adding behavior, test these cases first:
 
 - row condition true/false
 - column condition true/false
-- conditional column first-match wins
-- conditional column no-match renders empty
-- conversion into conditional mode only after the first condition save
-- collapse back to simple mode when one unconditioned entry remains
+- all passing items render in authored order
+- unmatched and unresolved entries leave no gaps in a stack
+- adding, moving, copying, reordering, and clearing conditions preserve the other items
+- a single unconditional item uses a one-entry `widgets` array
 - unresolved vs resolved-empty
 - different condition dataset than visualization dataset
 - sibling components with independent conditions

@@ -3,7 +3,7 @@ import '../css/choose-vis-tab.css'
 
 import { createNewChartConfig } from '@cdc/chart/src/helpers/createNewChartConfig'
 import { createNewMapConfig } from '@cdc/map/src/helpers/createNewMapConfig'
-import { CURRENT_COVE_CONFIG_VERSION } from '@cdc/core/helpers/coveUpdateWorker'
+import { coveUpdateWorker, CURRENT_COVE_CONFIG_VERSION } from '@cdc/core/helpers/coveUpdateWorker'
 import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorContext'
 import Tooltip from '@cdc/core/components/ui/Tooltip'
 import Button from '@cdc/core/components/elements/Button'
@@ -103,14 +103,18 @@ const ChooseTab: React.FC = (): JSX.Element => {
 
   const importConfig = text => {
     let newConfig
+    let isVega: boolean
     try {
       newConfig = JSON.parse(text)
-    } catch (e) {
+      isVega = Boolean(isVegaConfig(newConfig))
+      if (!isVega && newConfig.type) {
+        newConfig = coveUpdateWorker(newConfig)
+      }
+    } catch {
       alert('The JSON that was entered is invalid.')
       return
     }
 
-    const isVega = isVegaConfig(newConfig)
     if (isVega) {
       newConfig = importVegaConfig(newConfig)
       if (!newConfig) {

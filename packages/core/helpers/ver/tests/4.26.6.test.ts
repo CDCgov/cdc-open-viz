@@ -130,7 +130,7 @@ describe('update_4_26_6', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'chart',
                   dashboardCondition: {
@@ -148,7 +148,7 @@ describe('update_4_26_6', () => {
     } as any)
 
     expect(result.rows[0].dashboardCondition.datasetKey).toBe('condition-data')
-    expect(result.rows[0].columns[0].conditionalWidgets[0].dashboardCondition.datasetKey).toBe('column-condition-data')
+    expect(result.rows[0].columns[0].widgets[0].dashboardCondition.datasetKey).toBe('column-condition-data')
   })
 
   it('migrates nested dashboard File Name URL filters', () => {
@@ -391,7 +391,9 @@ const getGeneratedTables = config =>
   )
 
 const everyRowWidgetHasVisualization = config =>
-  config.rows.every(row => row.columns?.every(column => Boolean(config.visualizations[column.widget])))
+  config.rows.every(row =>
+    row.columns?.every(column => column.widgets?.every(entry => Boolean(config.visualizations[entry.widget])))
+  )
 
 describe('update_4_26_6', () => {
   it('creates one standalone generated table row for a single dashboard dataset', () => {
@@ -751,7 +753,7 @@ describe('update_4_26_6', () => {
     expect(result.multiDashboards[0].rows[result.multiDashboards[0].rows.length - 1].dataKey).toBeUndefined()
     expect(
       result.multiDashboards[0].rows.filter(row =>
-        row.columns?.some(column => column.widget === childGeneratedTables[0][0])
+        row.columns?.some(column => column.widgets?.some(entry => entry.widget === childGeneratedTables[0][0]))
       )
     ).toHaveLength(1)
     expect(secondChildGeneratedTables).toHaveLength(1)
@@ -764,7 +766,7 @@ describe('update_4_26_6', () => {
     })
     expect(
       result.multiDashboards[1].rows.filter(row =>
-        row.columns?.some(column => column.widget === secondChildGeneratedTables[0][0])
+        row.columns?.some(column => column.widgets?.some(entry => entry.widget === secondChildGeneratedTables[0][0]))
       )
     ).toHaveLength(1)
   })
@@ -818,9 +820,15 @@ describe('update_4_26_6', () => {
     expect(result.multiDashboards[0].rows).toEqual(result.rows)
     expect(result.multiDashboards[0].visualizations).toEqual(result.visualizations)
 
-    expect(result.rows.filter(row => row.columns?.some(column => column.widget === activeTableKey))).toHaveLength(1)
     expect(
-      result.multiDashboards[0].rows.filter(row => row.columns?.some(column => column.widget === activeTableKey))
+      result.rows.filter(row =>
+        row.columns?.some(column => column.widgets?.some(entry => entry.widget === activeTableKey))
+      )
+    ).toHaveLength(1)
+    expect(
+      result.multiDashboards[0].rows.filter(row =>
+        row.columns?.some(column => column.widgets?.some(entry => entry.widget === activeTableKey))
+      )
     ).toHaveLength(1)
     expect(result.dashboard.sharedFilters[0].usedBy).toEqual(['chartA', activeTableKey])
     expect(everyRowWidgetHasVisualization(result)).toBe(true)
@@ -864,7 +872,7 @@ describe('update_4_26_6', () => {
       key: 'child-filter',
       usedBy: ['childChart', childTableKey]
     })
-    expect(result.multiDashboards[0].rows[0].columns[0].widget).toBe('childChart')
+    expect(result.multiDashboards[0].rows[0].columns[0].widgets[0].widget).toBe('childChart')
     expect(result.multiDashboards[0].visualizations.childChart).toBeDefined()
     expect(result.multiDashboards[0].visualizations.rootChart).toBeUndefined()
   })

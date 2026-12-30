@@ -92,7 +92,7 @@ const baseState = (): DashboardState =>
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'viz-1',
                   dashboardCondition: {
@@ -138,16 +138,15 @@ const copyWidgetFromState = (state: DashboardState, sourceWidgetKey: string, act
   dashboard: structuredClone(state.config.dashboard),
   sourceDashboardIndex: activeDashboard,
   sourceDashboardCondition: structuredClone(
-    state.config.rows[0]?.columns[0]?.conditionalWidgets?.find(entry => entry.widget === sourceWidgetKey)
-      ?.dashboardCondition
+    state.config.rows[0]?.columns[0]?.widgets?.find(entry => entry.widget === sourceWidgetKey)?.dashboardCondition
   ),
   sourceFilterTarget: sourceWidgetKey
 })
 
-describe('dashboard reducer conditional columns', () => {
-  it('collapses back to simple mode when deleting alternates leaves one unconditioned entry', () => {
+describe('dashboard reducer column stacks', () => {
+  it('keeps a one-item array after deleting the other item', () => {
     const state = baseState()
-    state.config.rows[0].columns[0].conditionalWidgets = [
+    state.config.rows[0].columns[0].widgets = [
       { widget: 'viz-1' },
       {
         widget: 'viz-2',
@@ -166,16 +165,39 @@ describe('dashboard reducer conditional columns', () => {
 
     expect(nextState.config.rows[0].columns[0]).toMatchObject({
       width: 12,
-      widget: 'viz-1',
-      conditionalWidgets: undefined
+      widgets: [{ widget: 'viz-1' }]
     })
   })
+
+  it('appends to a one-item column and reorders without replacing either item', () => {
+    const state = baseState()
+    state.config.rows[0].columns = [{ width: 12, widgets: [{ widget: 'viz-1' }] }]
+    const added = reducer(state, {
+      type: 'ADD_VISUALIZATION',
+      payload: { rowIdx: 0, colIdx: 0, entryIdx: 1, newViz: state.config.visualizations['viz-2'] }
+    })
+    expect(added.config.rows[0].columns[0].widgets).toEqual([{ widget: 'viz-1' }, { widget: 'viz-2' }])
+
+    const reordered = reducer(added, {
+      type: 'MOVE_VISUALIZATION',
+      payload: { rowIdx: 0, colIdx: 0, entryIdx: 0, widget: { uid: 'viz-2', rowIdx: 0, colIdx: 0 } }
+    } as any)
+    expect(reordered.config.rows[0].columns[0].widgets).toEqual([{ widget: 'viz-2' }, { widget: 'viz-1' }])
+  })
+
+  it.each([{ toggle: true }, { multiVizColumn: 'category' }])(
+    'guards conversion to %o while a stack exists',
+    rowData => {
+      const state = baseState()
+      expect(reducer(state, { type: 'UPDATE_ROW', payload: { rowIndex: 0, rowData } })).toBe(state)
+    }
+  )
 
   it('moves a conditional entry into a new conditional slot without dropping its condition', () => {
     const state = baseState()
     state.config.rows[0].columns.push({
       width: 12,
-      conditionalWidgets: [
+      widgets: [
         {
           widget: 'viz-3',
           dashboardCondition: {
@@ -202,7 +224,7 @@ describe('dashboard reducer conditional columns', () => {
       }
     } as any)
 
-    expect(nextState.config.rows[0].columns[1].conditionalWidgets).toEqual([
+    expect(nextState.config.rows[0].columns[1].widgets).toEqual([
       {
         widget: 'viz-3',
         dashboardCondition: {
@@ -220,7 +242,7 @@ describe('dashboard reducer conditional columns', () => {
         }
       }
     ])
-    expect(nextState.config.rows[0].columns[0].conditionalWidgets).toEqual([
+    expect(nextState.config.rows[0].columns[0].widgets).toEqual([
       {
         widget: 'viz-2',
         dashboardCondition: {
@@ -250,7 +272,7 @@ describe('dashboard reducer conditional columns', () => {
       state.config.rows[0],
       {
         dataKey: 'row-data',
-        columns: [{ width: 12, conditionalWidgets: [{ widget: 'viz-3' }] }],
+        columns: [{ width: 12, widgets: [{ widget: 'viz-3' }] }],
         expandCollapseAllButtons: false
       }
     ] as any
@@ -289,7 +311,7 @@ describe('dashboard reducer conditional columns', () => {
       }
     } as any)
 
-    expect(nextState.config.rows[1].columns[0].conditionalWidgets?.[1].widget).toBe('viz-1')
+    expect(nextState.config.rows[1].columns[0].widgets?.[1].widget).toBe('viz-1')
     expect(nextState.filteredData).toMatchObject({
       '1': [data[1]],
       'condition-1': [data[1]]
@@ -315,7 +337,7 @@ describe('dashboard reducer conditional columns', () => {
           columns: [
             {
               width: 12,
-              conditionalWidgets: [
+              widgets: [
                 {
                   widget: 'viz-1',
                   dashboardCondition: {
@@ -344,6 +366,7 @@ describe('dashboard reducer conditional columns', () => {
 
   it('preserves shared filter widget and unknown targets when a row condition is cleared', () => {
     const state = baseState()
+    state.filteredData = { 'row-condition-1': [{}] }
     state.config.rows[0].dashboardCondition = {
       id: 'row-condition-1',
       datasetKey: 'condition-data',
@@ -369,6 +392,20 @@ describe('dashboard reducer conditional columns', () => {
     } as any)
 
     expect(nextState.config.dashboard.sharedFilters[0].usedBy).toEqual(['legacy-footnote-target', 'viz-1'])
+    expect(nextState.filteredData).not.toHaveProperty('row-condition-1')
+  })
+
+  it('retains cached filtered data when only the row layout controls change', () => {
+    const state = baseState()
+    state.filteredData = { 'condition-1': [{}] }
+
+    const nextState = reducer(state, {
+      type: 'UPDATE_ROW',
+      payload: { rowIndex: 0, rowData: { expandCollapseAllButtons: true } }
+    })
+
+    expect(nextState.config.rows[0].expandCollapseAllButtons).toBe(true)
+    expect(nextState.filteredData).toBe(state.filteredData)
   })
 
   it('removes deleted widget targets while preserving unknown targets', () => {
@@ -394,7 +431,7 @@ describe('dashboard reducer conditional columns', () => {
     'persists component-paste tracking through tab saves (cross-tab: %s)',
     isCrossDashboardPaste => {
       const state = baseState()
-      delete state.config.rows[0].columns[0].conditionalWidgets[0].dashboardCondition
+      delete state.config.rows[0].columns[0].widgets[0].dashboardCondition
       state.config.rows[0].columns.push({ width: 12 })
       state.config.multiDashboards = [
         {
@@ -433,12 +470,14 @@ describe('dashboard reducer conditional columns', () => {
           isCrossDashboardPaste
         }
       })
-      const clonedWidgetKey = nextState.config.rows[0].columns[1].widget
+      const clonedWidgetKey = nextState.config.rows[0].columns[1].widgets?.[0]?.widget
 
       expect(clonedWidgetKey).toBeTruthy()
       expect(clonedWidgetKey).not.toBe('viz-1')
       expect(nextState.config.visualizations[clonedWidgetKey].uid).toBe(clonedWidgetKey)
-      expect(nextState.config.multiDashboards[destinationTab].rows[0].columns[1].widget).toBe(clonedWidgetKey)
+      expect(nextState.config.multiDashboards[destinationTab].rows[0].columns[1].widgets?.[0]?.widget).toBe(
+        clonedWidgetKey
+      )
       expect(nextState.config.multiDashboards[1].label).toBe('Tab B')
       expect(nextState.config.tracking).toEqual({ ...previousTracking, dashboardComponentPasted: true })
       expect(nextState.config.multiDashboards[0]).not.toHaveProperty('tracking')
@@ -447,7 +486,7 @@ describe('dashboard reducer conditional columns', () => {
       const saved = reducer(switched, { type: 'SAVE_CURRENT_CHANGES' })
       const published = JSON.parse(JSON.stringify(stripConfig(saved.config)))
       expect(published.tracking).toEqual({ ...previousTracking, dashboardComponentPasted: true })
-      expect(published.multiDashboards[destinationTab].rows[0].columns[1].widget).toBe(clonedWidgetKey)
+      expect(published.multiDashboards[destinationTab].rows[0].columns[1].widgets?.[0]?.widget).toBe(clonedWidgetKey)
       expect(published.multiDashboards[1]).not.toHaveProperty('tracking')
     }
   )
@@ -459,7 +498,7 @@ describe('dashboard reducer conditional columns', () => {
       { name: 'Bob', value: 2 }
     ]
 
-    delete state.config.rows[0].columns[0].conditionalWidgets[0].dashboardCondition
+    delete state.config.rows[0].columns[0].widgets[0].dashboardCondition
     state.config.rows[0].columns.push({ width: 12 })
     state.config.datasets = {
       data1: { data }
@@ -490,7 +529,7 @@ describe('dashboard reducer conditional columns', () => {
       type: 'CLONE_VISUALIZATION',
       payload: { copiedWidget: copyWidgetFromState(state, 'viz-1'), rowIdx: 0, colIdx: 1 }
     })
-    const clonedWidgetKey = nextState.config.rows[0].columns[1].widget
+    const clonedWidgetKey = nextState.config.rows[0].columns[1].widgets?.[0]?.widget
 
     expect(nextState.config.dashboard.sharedFilters[0].usedBy).toEqual(['viz-1', clonedWidgetKey])
     expect(nextState.filteredData).toMatchObject({
@@ -538,7 +577,7 @@ describe('dashboard reducer conditional columns', () => {
       type: 'CLONE_VISUALIZATION',
       payload: { copiedWidget: copyWidgetFromState(state, 'viz-1'), rowIdx: 1, colIdx: 0 }
     })
-    const clonedEntry = nextState.config.rows[1].columns[0].conditionalWidgets?.[0]
+    const clonedEntry = nextState.config.rows[1].columns[0].widgets?.[0]
     const clonedConditionId = clonedEntry?.dashboardCondition?.id
 
     expect(clonedEntry?.widget).toBeTruthy()
@@ -556,7 +595,7 @@ describe('SET_SHARED_FILTERS', () => {
         datasets: {
           data1: { data: [{ name: 'Alice' }, { name: 'Bob' }] }
         },
-        rows: [{ columns: [{ width: 12, widget: 'vizA' }] }],
+        rows: [{ columns: [{ width: 12, widgets: [{ widget: 'vizA' }] }] }],
         visualizations: {
           vizA: { uid: 'vizA', type: 'data-bite', visualizationType: 'data-bite', dataKey: 'data1' }
         }
