@@ -13,7 +13,8 @@ export const getNonblankResetLabel = (resetLabel: SharedFilter['resetLabel']) =>
   typeof resetLabel === 'string' && resetLabel.trim() ? resetLabel : undefined
 
 export const getSourceOrderDropdownActive = ({ active, defaultValue, resetLabel, values }: SharedFilter) => {
-  if (typeof active === 'string' && active && values.includes(active)) return active
+  const resetPrompt = getNonblankResetLabel(resetLabel)
+  if (typeof active === 'string' && active && (active === resetPrompt || values.includes(active))) return active
   if (defaultValue && values.includes(defaultValue)) return defaultValue
-  return getNonblankResetLabel(resetLabel) ?? values[0]
+  return resetPrompt ?? values[0]
 }

@@ -32,6 +32,12 @@ describe('getUpdateConfig', () => {
     ['shows the reset prompt', {}, '', 'Choose a name'],
     ['falls back to the prompt for an unavailable default', { defaultValue: 'Missing' }, '', 'Choose a name'],
     ['uses a valid default before the reset prompt', { defaultValue: 'Bob' }, '', 'Bob'],
+    [
+      'preserves an explicit reset during a config update',
+      { active: 'Choose a name', defaultValue: 'Bob' },
+      '',
+      'Choose a name'
+    ],
     ['uses a matching URL value before the default', { defaultValue: 'Bob' }, '?name=charlie', 'Charlie'],
     ['ignores an unavailable URL value', {}, '?name=missing', 'Choose a name'],
     ['uses the first value without a reset label', { resetLabel: undefined }, '', 'Alice'],

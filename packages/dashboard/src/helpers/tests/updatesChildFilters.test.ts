@@ -95,6 +95,13 @@ describe('updateChildFilters', () => {
       'Choose a city'
     ],
     ['keeps the prompt when options become available', 'Choose a city', undefined, 'Choose a city', 'Choose a city'],
+    [
+      'keeps an explicit reset over an available default',
+      'Choose a city',
+      'Los Angeles',
+      'Choose a city',
+      'Choose a city'
+    ],
     ['keeps a valid selection', 'San Francisco', 'Los Angeles', 'Choose a city', 'San Francisco'],
     ['selects the first available option with no prompt', 'Missing', undefined, '', 'Los Angeles']
   ])('%s for a source-ordered child dropdown', (_description, active, defaultValue, resetLabel, expected) => {
