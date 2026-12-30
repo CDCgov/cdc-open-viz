@@ -192,6 +192,7 @@ This distinction is central to the feature.
 Typical unresolved cases:
 
 - the condition dataset has not loaded yet
+- loading the condition dataset failed and a successful load has not replaced it
 - an applicable shared filter is still at reset state
 - a required condition setting is missing
 

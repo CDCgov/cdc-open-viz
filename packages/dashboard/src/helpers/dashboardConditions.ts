@@ -138,7 +138,8 @@ export const getDashboardConditionFilteredData = (
   dashboardCondition: DashboardCondition | undefined,
   dashboard: Dashboard,
   data: Record<string, any[]>,
-  filterTarget: SharedFilterTarget = ''
+  filterTarget: SharedFilterTarget = '',
+  failedDatasetKeys: readonly string[] = []
 ): Record<string, any>[] | undefined => {
   if (!dashboardConditionHasRequiredInputs(dashboardCondition)) {
     return undefined
@@ -149,7 +150,7 @@ export const getDashboardConditionFilteredData = (
   }
 
   const rawDataset = data[dashboardCondition.datasetKey]
-  if (!Array.isArray(rawDataset)) {
+  if (failedDatasetKeys.includes(dashboardCondition.datasetKey) || !Array.isArray(rawDataset)) {
     return undefined
   }
   const dataset = rawDataset || []
@@ -223,6 +224,7 @@ const getDataForConditionEvaluation = (
 type ShouldSuppressFetchErrorParams = Pick<DashboardConfig, 'dashboard' | 'datasets' | 'rows' | 'visualizations'> & {
   data: Record<string, any[]>
   datasetKey: string
+  failedDatasetKeys?: readonly string[]
 }
 
 export const shouldSuppressFetchErrorForHiddenDataset = ({
@@ -231,7 +233,8 @@ export const shouldSuppressFetchErrorForHiddenDataset = ({
   rows,
   visualizations,
   data,
-  datasetKey
+  datasetKey,
+  failedDatasetKeys
 }: ShouldSuppressFetchErrorParams): boolean => {
   if (!rows?.length || !visualizations || !datasets?.[datasetKey]) return false
   if (getDashboardConditionDatasetKeys(rows).includes(datasetKey)) return false
@@ -241,7 +244,13 @@ export const shouldSuppressFetchErrorForHiddenDataset = ({
   let foundDatasetConsumer = false
 
   const evaluateCondition = (dashboardCondition: DashboardCondition | undefined, filterTarget: SharedFilterTarget) => {
-    const filteredData = getDashboardConditionFilteredData(dashboardCondition, dashboard, conditionData, filterTarget)
+    const filteredData = getDashboardConditionFilteredData(
+      dashboardCondition,
+      dashboard,
+      conditionData,
+      filterTarget,
+      failedDatasetKeys
+    )
     return evaluateDashboardCondition(dashboardCondition, filteredData)
   }
 

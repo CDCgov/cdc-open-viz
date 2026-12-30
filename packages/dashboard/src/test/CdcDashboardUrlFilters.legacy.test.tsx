@@ -705,6 +705,52 @@ describe('CdcDashboard legacy URL filter behavior', () => {
     await screen.findByText('There was a problem returning data. Please try again.')
   })
 
+  it.each(['hasNoData', 'columnHasNoneOfValues'] as const)(
+    'keeps %s unresolved after a failed fetch until the condition dataset loads',
+    async operator => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const metadataPath = 'condition-metadata-failure.json'
+      const state = createHiddenModuleFetchFailureState(metadataPath)
+      state.config.rows[2].dashboardCondition.operator = operator
+      state.config.datasets.weeklyData.dataUrl = undefined
+      state.config.datasets.weeklyData.data = [{ category: 'A' }, { category: 'B' }]
+      state.config.dashboard.sharedFilters.push({
+        key: 'Category',
+        type: 'datafilter',
+        filterStyle: 'dropdown',
+        columnName: 'category',
+        showDropdown: true,
+        values: ['A', 'B'],
+        active: 'A',
+        usedBy: ['weeklyViz']
+      })
+      Object.assign(state.config.visualizations.filters, { sharedFilterIndexes: [0, 1] })
+
+      let metadataAvailable = false
+      const fetchRoute = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        if (metadataAvailable && new URL(String(input)).pathname === `/${metadataPath}`) {
+          return jsonResponse([]) as Response
+        }
+        return fetchRoute(input, init)
+      })
+
+      render(<CdcDashboardComponent initialState={state} interactionLabel='failed-condition-data' isEditor={false} />)
+
+      await screen.findByText('There was a problem returning data. Please try again.')
+      expect(screen.getByTestId('dataset-metadataData')).toBeInTheDocument()
+      expect(screen.queryByTestId('dataset-weeklyData')).not.toBeInTheDocument()
+
+      fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'B' } })
+      expect(screen.getByLabelText('Category')).toHaveValue('B')
+      expect(screen.queryByTestId('dataset-weeklyData')).not.toBeInTheDocument()
+
+      metadataAvailable = true
+      fireEvent.change(screen.getByLabelText('Disease'), { target: { value: 'cancer' } })
+      expect(await screen.findByTestId('dataset-weeklyData')).toBeInTheDocument()
+    }
+  )
+
   it('reloads scoped legacy Query String and File Name URL-filter datasets with current URL semantics', async () => {
     render(
       <CdcDashboardComponent

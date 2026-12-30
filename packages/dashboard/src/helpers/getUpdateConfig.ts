@@ -114,7 +114,8 @@ export const getUpdateConfig =
           conditionTarget.dashboardCondition,
           newConfig.dashboard,
           conditionDataSource,
-          conditionTarget.filterTarget
+          conditionTarget.filterTarget,
+          state.failedDatasetKeys
         )
 
         if (filteredData !== undefined) {

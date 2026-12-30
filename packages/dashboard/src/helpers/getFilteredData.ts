@@ -51,7 +51,8 @@ export const getFilteredData = (
       conditionTarget.dashboardCondition,
       config.dashboard,
       (dataOverride || state.data) as Record<string, any[]>,
-      conditionTarget.filterTarget
+      conditionTarget.filterTarget,
+      state.failedDatasetKeys
     )
 
     if (filteredData !== undefined) {

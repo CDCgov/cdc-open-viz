@@ -34,7 +34,10 @@ type MOVE_VISUALIZATION = Action<
 >
 type SET_CONFIG = Action<'SET_CONFIG', Partial<Config> & { activeDashboard?: number }>
 type UPDATE_CONFIG = Action<'UPDATE_CONFIG', [MultiDashboardConfig, Object?]>
-type SET_DATA = Action<'SET_DATA', { data: Record<string, any[]>; activeDashboard?: number }>
+type SET_DATA = Action<
+  'SET_DATA',
+  { data: Record<string, any[]>; activeDashboard?: number; failedDatasetKeys?: string[] }
+>
 type SET_LOADING = Action<'SET_LOADING', boolean>
 type SET_PREVIEW = Action<'SET_PREVIEW', boolean>
 type SET_FILTERED_DATA = Action<'SET_FILTERED_DATA', { filteredData: Object; activeDashboard?: number }>

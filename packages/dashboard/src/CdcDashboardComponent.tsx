@@ -178,7 +178,8 @@ export default function CdcDashboard({
     setAPILoading(true)
     const newData = {}
     const newDatasets = { ...config.datasets }
-    const failedDatasetKeys: string[] = []
+    const failedDatasetKeys = new Set(state.failedDatasetKeys)
+    const newlyFailedDatasetKeys: string[] = []
     let dataWasFetched = false
 
     for (let i = 0; i < datasetKeys.length; i++) {
@@ -274,10 +275,12 @@ export default function CdcDashboard({
               }
               newDatasets[datasetKey] = { ...newDatasets[datasetKey], data, dataMetadata, runtimeDataUrl: dataUrlFinal }
               newData[datasetKey] = data
+              failedDatasetKeys.delete(datasetKey)
             })
             .catch(e => {
               console.error(e)
-              failedDatasetKeys.push(datasetKey)
+              newlyFailedDatasetKeys.push(datasetKey)
+              failedDatasetKeys.add(datasetKey)
               newDatasets[datasetKey] = { ...newDatasets[datasetKey], data: [], runtimeDataUrl: dataUrlFinal }
               newData[datasetKey] = []
             })
@@ -285,12 +288,14 @@ export default function CdcDashboard({
       }
     }
 
-    failedDatasetKeys.forEach(datasetKey => {
+    const nextFailedDatasetKeys = [...failedDatasetKeys]
+    newlyFailedDatasetKeys.forEach(datasetKey => {
       const suppressFetchErrorMessage = shouldSuppressFetchErrorForHiddenDataset({
         ...config,
         dashboard: { ...config.dashboard, sharedFilters: filters },
         data: { ...state.data, ...newData },
-        datasetKey
+        datasetKey,
+        failedDatasetKeys: nextFailedDatasetKeys
       })
 
       if (!suppressFetchErrorMessage) {
@@ -311,7 +316,7 @@ export default function CdcDashboard({
       const _newData = { ...newData, ...dataFiles }
       dispatch({
         type: 'SET_DATA',
-        payload: { data: _newData, activeDashboard: config.activeDashboard }
+        payload: { data: _newData, activeDashboard: config.activeDashboard, failedDatasetKeys: nextFailedDatasetKeys }
       })
       const dataFilterIndexes = config.dashboard.sharedFilters.reduce((acc, filter, index) => {
         if (filter.type === 'datafilter') acc.push(index)
@@ -325,7 +330,7 @@ export default function CdcDashboard({
 
       const dashboardConfig = { ...config.dashboard, sharedFilters: filtersWithNewValues }
       const filteredData = getFilteredData(
-        { ...state, config: { ...state.config, dashboard: dashboardConfig } },
+        { ...state, config: { ...state.config, dashboard: dashboardConfig }, failedDatasetKeys: nextFailedDatasetKeys },
         {},
         _newData
       )

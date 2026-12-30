@@ -51,6 +51,7 @@ const createBlankDashboard: () => BlankMultiConfig = () => ({
 export type DashboardState = {
   config: MultiDashboardConfig
   data: Record<string, any[]>
+  failedDatasetKeys?: string[]
   filteredData: Object
   loading: boolean
   preview: boolean
@@ -101,7 +102,11 @@ const reducer = (state: DashboardState, action: DashboardActions): DashboardStat
       ) {
         return state
       }
-      return { ...state, data: action.payload.data }
+      return {
+        ...state,
+        data: action.payload.data,
+        failedDatasetKeys: action.payload.failedDatasetKeys ?? state.failedDatasetKeys
+      }
     }
     case 'SET_FILTERED_DATA': {
       if (
