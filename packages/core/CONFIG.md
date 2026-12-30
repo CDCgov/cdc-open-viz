@@ -211,7 +211,7 @@ Packages that support static or data-driven footnotes use this shared structure.
 | `label` | `string` | No | Visible label for the filter. | User-facing display string. |
 | `note` | `string` | No | Optional helper text shown under the filter label and above the control. | Parsed as trusted inline HTML. |
 | `labels` | `Record<string, string>` | No | Optional display labels per raw value. | Used when raw values need nicer presentation. |
-| `order` | `string` | No | Value ordering strategy. | `asc`, `desc`, `cust`, `column` |
+| `order` | `string` | No | Value ordering strategy. | `asc`, `desc`, `cust`, `column`, `data`. **Source Data Order** (`data`) displays distinct values in first occurrence order for standard filters. The order follows the available rows after upstream filtering, chart ranking, and parent filtering where applicable. The editor displays `asc` when order is omitted. |
 | `orderColumn` | `string` | No | Column used when ordering by another column. | Used when `order` is `column`. |
 | `orderedValues` | `string[]` | No | Explicit custom order. | Used when `order` is `cust`. |
 | `queryParameter` | `string` | No | Query-string parameter updated by URL-backed filter data loads. | `setByQueryParameter` is used for browser URL seeding and sync. |

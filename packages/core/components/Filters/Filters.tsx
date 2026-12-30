@@ -147,7 +147,7 @@ const Filters: React.FC<FilterProps> = ({
     let needsQueryUpdate = false
     const queryParams = getQueryParams()
     newFilters.forEach((filter, i) => {
-      if (!filter.values || filter.values.length === 0) {
+      if (filter.order !== 'data' && !filter.values?.length) {
         filter.values = getUniqueValues(
           Array.isArray(filterValueData) ? filterValueData : visualizationConfig.data,
           filter.columnName
@@ -164,9 +164,9 @@ const Filters: React.FC<FilterProps> = ({
       // If filter has a defaultValue, use that
       else if (filter.defaultValue) {
         resetValue = filter.defaultValue
-      }
-      // Otherwise, use first value in sorted values array
-      else if (filter.values && filter.values.length > 0) {
+      } else if (filter.order === 'data') {
+        resetValue = vizFiltersWithValues[i]?.values[0]
+      } else if (filter.values && filter.values.length > 0) {
         resetValue = handleSorting(filter).values[0]
       }
 

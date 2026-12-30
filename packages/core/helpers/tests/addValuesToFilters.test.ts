@@ -39,6 +39,42 @@ describe('addValuesToFilters', () => {
     expect(newFilters[2].values).toEqual([3, 1, 4])
     expect(newFilters[1].values).toEqual(['b'])
   })
+  it('rebuilds source order within the current or queued parent selection', () => {
+    const rows = [
+      { parentColumn: 'apple', childColumn: 'West', rank: 3 },
+      { parentColumn: 'pear', childColumn: 'East', rank: 2 },
+      { parentColumn: 'apple', childColumn: 'East', rank: 1 },
+      { parentColumn: 'pear', childColumn: 'West', rank: 1 },
+      { parentColumn: 'apple', childColumn: 'West', rank: 3 },
+      { parentColumn: 'pear', childColumn: 'Central', rank: 0 }
+    ]
+    const child: VizFilter = {
+      ...childFilter,
+      parents: [parentFilter.id],
+      order: 'data',
+      orderColumn: 'rank',
+      orderedValues: ['Central', 'East', 'West'],
+      active: 'West'
+    }
+
+    expect(addValuesToFilters([{ ...parentFilter }, child], rows)[1]).toMatchObject({
+      values: ['West', 'East'],
+      active: 'West'
+    })
+    expect(addValuesToFilters([{ ...parentFilter, active: 'pear' }, child], rows)[1]).toMatchObject({
+      values: ['East', 'West', 'Central'],
+      active: 'West'
+    })
+    expect(addValuesToFilters([{ ...parentFilter, queuedActive: 'pear' }, child], rows)[1].values).toEqual([
+      'East',
+      'West',
+      'Central'
+    ])
+    expect(
+      addValuesToFilters([{ ...parentFilter }, { ...child, active: 'Central', defaultValue: 'Central' }], rows)[1]
+    ).toMatchObject({ values: ['West', 'East'], active: 'West' })
+  })
+
   it('works when data is an object', () => {
     const filtersCopy = _.cloneDeep(filters)
     const newFilters = addValuesToFilters(filtersCopy, { '0': data })

@@ -7,6 +7,7 @@ import { generateValuesForFilter } from './generateValuesForFilter'
 import { getFormattedData } from './getFormattedData'
 import { getVizKeys } from './getVizKeys'
 import { getVizRowColumnLocator } from './getVizRowColumnLocator'
+import { getSourceOrderDropdownActive, isSourceOrderDataDropdown } from './sourceOrderDropdown'
 
 import { getQueryStringFilterValue } from '@cdc/core/helpers/queryStringUtils'
 
@@ -42,6 +43,8 @@ export const getUpdateConfig =
             const queryStringFilterValue = getQueryStringFilterValue(_filter)
             if (queryStringFilterValue) {
               _filter.active = queryStringFilterValue
+            } else if (isSourceOrderDataDropdown(_filter)) {
+              _filter.active = getSourceOrderDropdownActive(_filter)
             } else {
               _filter.active = _filter.active || configuredDefault || defaultValues
             }
@@ -60,6 +63,8 @@ export const getUpdateConfig =
           setValuesAndActive(filterValues)
         } else if ((!filter.values || filter.values.length === 0) && filter.showDropdown) {
           setValuesAndActive(filterValues)
+        } else if (isSourceOrderDataDropdown(filter)) {
+          setValuesAndActive(filter.values)
         }
       })
 

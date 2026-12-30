@@ -89,6 +89,61 @@ const renderChart = (config, props = {}) => {
   return { ...result, setTempConfig }
 }
 
+describe('CdcChart source order filters', () => {
+  const config = getConfig({
+    newViz: false,
+    filters: [
+      {
+        id: 1,
+        columnName: 'group',
+        label: 'Group',
+        filterStyle: 'dropdown',
+        showDropdown: true,
+        order: 'data',
+        active: 'West',
+        values: ['East', 'West', 'Excluded']
+      }
+    ]
+  })
+  const upstreamData = [
+    { category: 'A', value: 4, group: 'East' },
+    { category: 'B', value: 2, group: 'West' },
+    { category: 'C', value: 1, group: 'Excluded' },
+    { category: 'D', value: 3, group: 'West' }
+  ]
+  const options = (select: HTMLSelectElement) => Array.from(select.options, option => option.value)
+
+  it('uses the current prefiltered rows and keeps a valid selection after replacement', async () => {
+    const { rerender, findByLabelText, getByLabelText } = renderChart({
+      ...config,
+      data: [upstreamData[1], upstreamData[0], upstreamData[3]]
+    })
+    expect(options(await findByLabelText<HTMLSelectElement>('Filter by Group'))).toEqual(['West', 'East'])
+
+    rerender(
+      <CdcChart
+        config={{ ...config, data: [upstreamData[0], upstreamData[3], upstreamData[0]] }}
+        interactionLabel='chart-filter-test'
+      />
+    )
+    await waitFor(() => {
+      const select = getByLabelText<HTMLSelectElement>('Filter by Group')
+      expect(options(select)).toEqual(['East', 'West'])
+      expect(select).toHaveValue('West')
+    })
+  })
+
+  it('follows Rank by Value when the ranked order differs from the incoming rows', async () => {
+    const { findByLabelText } = renderChart({
+      ...config,
+      data: [upstreamData[1], upstreamData[0], upstreamData[3]],
+      rankByValue: 'desc'
+    })
+
+    expect(options(await findByLabelText<HTMLSelectElement>('Filter by Group'))).toEqual(['East', 'West'])
+  })
+})
+
 describe('CdcChart duplicate row guidance', () => {
   const noteName = { name: 'Duplicate rows' }
   const data = [

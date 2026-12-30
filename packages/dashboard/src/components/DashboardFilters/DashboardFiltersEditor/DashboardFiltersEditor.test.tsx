@@ -5,6 +5,8 @@ import { DashboardContext, DashboardDispatchContext, initialState } from '../../
 import { GlobalContext } from '@cdc/core/components/GlobalContext'
 import DashboardFiltersEditor from './DashboardFiltersEditor'
 import fetchRemoteData from '@cdc/core/helpers/fetchRemoteData'
+import { stripConfig } from '../../../helpers/formatConfigBeforeSave'
+import { getUpdateConfig } from '../../../helpers/getUpdateConfig'
 
 vi.mock('@cdc/core/components/ui/Icon', () => ({
   default: props => <span data-testid='mock-icon' {...props} />
@@ -251,6 +253,53 @@ describe('DashboardFiltersEditor', () => {
           orderedValues: undefined
         }
       ]
+    })
+  })
+
+  it('previews a source-order reset prompt and keeps it on fresh load after export', async () => {
+    const rows = [{ period: 'March' }, { period: 'January' }]
+    const datasets = { periods: { data: rows } }
+    const data = { periods: rows }
+    const sharedFilter = {
+      key: 'Period',
+      type: 'datafilter',
+      filterStyle: 'dropdown',
+      showDropdown: true,
+      columnName: 'period',
+      order: 'data',
+      values: ['March', 'January'],
+      active: 'March'
+    }
+    const { container, dispatch, vizConfig } = renderEditor(
+      { grayBackground: false },
+      [sharedFilter],
+      [0],
+      {},
+      {
+        data,
+        datasets
+      }
+    )
+
+    fireEvent.click(container.querySelector('.editor-field-item__header button') as HTMLButtonElement)
+    const resetLabelInput = screen.getByText('Reset Label:').closest('label')!.querySelector('input')!
+    fireEvent.change(resetLabelInput, { target: { value: 'Choose a time period' } })
+    await waitFor(() => expect(dispatch).toHaveBeenCalled())
+    const [previewFilter] = dispatch.mock.lastCall[0].payload
+    expect(previewFilter.active).toBe('Choose a time period')
+
+    const publishedConfig = stripConfig({
+      type: 'dashboard',
+      dashboard: { sharedFilters: [previewFilter] },
+      datasets,
+      rows: [{ columns: [{ width: 12, widget: 'dashboardFilters1' }] }],
+      visualizations: { dashboardFilters1: vizConfig }
+    })
+    expect(publishedConfig.dashboard.sharedFilters[0]).not.toHaveProperty('active')
+    const [loadedConfig] = getUpdateConfig({ ...initialState, data })(publishedConfig)
+    expect(loadedConfig.dashboard.sharedFilters[0]).toMatchObject({
+      active: previewFilter.active,
+      values: previewFilter.values
     })
   })
 

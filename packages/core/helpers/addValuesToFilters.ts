@@ -31,7 +31,7 @@ const cleanLookup = (lookup: Record<string, { values: string[]; orderedValues?: 
 // Gets filter values from dataset
 const generateValuesForFilter = (filter: VizFilter, data: any[] | MapData) => {
   const columnName = filter.columnName
-  const orderColumn = filter.orderColumn
+  const orderColumn = filter.order === 'column' ? filter.orderColumn : undefined
   const values: string[] = []
   const valuesWithOrders: [string, string][] = []
   const subGroupingColumn = filter.subGrouping?.columnName
@@ -100,7 +100,7 @@ const generateValuesForFilter = (filter: VizFilter, data: any[] | MapData) => {
         return String(a[1]).localeCompare(String(b[1]))
       })
       .map(([value]) => value)
-  } else if (filter.order && filter.order !== 'cust') {
+  } else if (filter.order && filter.order !== 'cust' && filter.order !== 'data') {
     const sort = (a, b) => {
       const asc = filter.order !== 'desc'
       return String(asc ? a : b).localeCompare(String(asc ? b : a), 'en', { numeric: true })
@@ -173,7 +173,11 @@ export const addValuesToFilters = (filters: VizFilter[], data: any[] | MapData):
         const active = Array.isArray(filterCopy.active) ? filterCopy.active : [filterCopy.active]
         filterCopy.active = active.filter(val => includes(defaultValues, val))
       } else {
-        const defaultValue = filterCopy.defaultValue || filterCopy.values[0]
+        const configuredDefault = filterCopy.defaultValue
+        const defaultValue =
+          configuredDefault && (filterCopy.order !== 'data' || includes(filterCopy.values, configuredDefault))
+            ? configuredDefault
+            : filterCopy.values[0]
         const active = Array.isArray(filterCopy.active) ? filterCopy.active[0] : filterCopy.active
         filterCopy.active = includes(filterCopy.values, active) ? active : defaultValue
       }

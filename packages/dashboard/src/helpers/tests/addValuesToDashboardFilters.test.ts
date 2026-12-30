@@ -46,54 +46,100 @@ describe('addValuesToDashboardFilters', () => {
     expect(result.active).toBe('January')
   })
 
-  it('uses the first source-order value when neither active nor default is valid', () => {
+  it.each([
+    [
+      'uses the prompt for an unavailable selection and default',
+      'missing',
+      'Choose a time period',
+      'Choose a time period'
+    ],
+    ['keeps the prompt on rebuild', 'Choose a time period', 'Choose a time period', 'Choose a time period'],
+    ['keeps a still-available selection on rebuild', 'January', 'Choose a time period', 'January'],
+    ['selects the first value without a prompt', 'missing', '', 'March']
+  ])('%s', (_description, active, resetLabel, expected) => {
     const sourceFilter = {
       columnName: 'period',
       id: 45,
       values: [],
-      active: 'missing',
+      active,
       defaultValue: 'also missing',
-      resetLabel: 'All',
+      resetLabel,
       order: 'data',
-      type: 'datafilter'
+      type: 'datafilter',
+      filterStyle: 'dropdown',
+      showDropdown: true
     } as SharedFilter
 
     const [result] = addValuesToDashboardFilters([sourceFilter], {
       first: [{ period: 'March' }, { period: 'January' }]
     })
 
-    expect(result.active).toBe('March')
+    expect(result.active).toBe(expected)
   })
 
-  it('uses a valid default for a source-ordered multi-select with no valid active values', () => {
+  it('keeps an explicit source-order reset during reload even when a valid default exists', () => {
+    const sourceFilter = {
+      columnName: 'period',
+      values: [],
+      defaultValue: 'March',
+      resetLabel: 'Choose a time period',
+      order: 'data',
+      type: 'datafilter',
+      filterStyle: 'dropdown',
+      showDropdown: true
+    } as SharedFilter
+    const sourceData = { first: [{ period: 'January' }, { period: 'March' }] }
+
+    const [initialFilter] = addValuesToDashboardFilters([sourceFilter], sourceData)
+    expect(initialFilter.active).toBe('March')
+
+    const [reloadedFilter] = addValuesToDashboardFilters(
+      [{ ...initialFilter, active: sourceFilter.resetLabel }],
+      sourceData
+    )
+    expect(reloadedFilter.active).toBe('Choose a time period')
+  })
+
+  it.each([
+    ['January', ['January']],
+    ['unavailable', ['March']]
+  ])('uses the existing multi-select fallback with default %s', (defaultValue, expected) => {
     const sourceFilter = {
       columnName: 'period',
       filterStyle: 'multi-select',
       id: 47,
       values: [],
       active: ['missing'],
-      defaultValue: 'January',
+      defaultValue,
+      resetLabel: 'Choose a time period',
       order: 'data',
-      type: 'datafilter'
+      type: 'datafilter',
+      showDropdown: true
     } as SharedFilter
 
     const [result] = addValuesToDashboardFilters([sourceFilter], {
       first: [{ period: 'March' }, { period: 'January' }]
     })
 
-    expect(result.active).toEqual(['January'])
+    expect(result.active).toEqual(expected)
   })
 
-  it('preserves migrated source-order arrays until the editor save transition', () => {
+  it.each([
+    ['keeps an available selection', 'March', 'March'],
+    ['uses the prompt for an unavailable selection', 'April', 'Choose a time period']
+  ])('%s with saved source-order options', (_description, active, expected) => {
     const migratedFilter = {
       columnName: 'period',
       id: 46,
       values: ['January', 'March'],
       orderedValues: ['March', 'January'],
-      active: 'March',
-      defaultValue: 'January',
+      active,
+      defaultValue: 'unavailable',
+      resetLabel: 'Choose a time period',
       order: 'data',
-      type: 'datafilter'
+      type: 'datafilter',
+      filterStyle: 'dropdown',
+      showDropdown: true
     } as SharedFilter
 
     const [result] = addValuesToDashboardFilters([migratedFilter], {
@@ -102,7 +148,7 @@ describe('addValuesToDashboardFilters', () => {
 
     expect(result.values).toEqual(['January', 'March'])
     expect(result.orderedValues).toEqual(['March', 'January'])
-    expect(result.active).toBe('March')
+    expect(result.active).toBe(expected)
   })
   it('converts to multiselect', () => {
     colA.multiSelect = true

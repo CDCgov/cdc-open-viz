@@ -25,6 +25,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 import Button from '@cdc/core/components/elements/Button'
 import type { APIFilterDropdowns } from '../DashboardFiltersWrapper'
 import * as filterResetHelpers from '../../../helpers/filterResetHelpers'
+import { isSourceOrderDataDropdown } from '../../../helpers/sourceOrderDropdown'
 
 type DashboardFitlersEditorProps = {
   apiFilterDropdowns?: APIFilterDropdowns
@@ -151,11 +152,22 @@ const DashboardFiltersEditor: React.FC<DashboardFitlersEditorProps> = ({
       value?.subgroupDescriptionSelector !== sharedFilters[index].subGrouping?.subgroupDescriptionSelector
     const subgroupDescriptionsNeedRefresh =
       prop === 'subGrouping' && newSharedFilters[index].type === 'datafilter' && value?.subgroupDescriptionSelector
+    const resetSourceOrderSelection =
+      isSourceOrderDataDropdown(newSharedFilters[index]) &&
+      (prop === 'order' || prop === 'resetLabel' || prop === 'defaultValue')
+    if (resetSourceOrderSelection) {
+      delete newSharedFilters[index].active
+      delete newSharedFilters[index].queuedActive
+    }
     if (prop === 'order' && value === 'data') {
       newSharedFilters[index].values = []
       delete newSharedFilters[index].orderedValues
       const sharedFiltersWithValues = addValuesToDashboardFilters(newSharedFilters, data)
       dispatch({ type: 'SET_SHARED_FILTERS', payload: sharedFiltersWithValues })
+    } else if (resetSourceOrderSelection) {
+      const [updatedFilter] = addValuesToDashboardFilters([newSharedFilters[index]], data)
+      newSharedFilters[index] = updatedFilter
+      dispatch({ type: 'SET_SHARED_FILTERS', payload: newSharedFilters })
     } else if (
       prop === 'columnName' ||
       (newSharedFilters[index].type === 'datafilter' &&

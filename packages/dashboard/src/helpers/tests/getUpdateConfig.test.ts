@@ -28,38 +28,51 @@ describe('getUpdateConfig', () => {
     return filteredData
   }
 
-  it('uses a valid default value when generating missing data-filter values', () => {
+  it.each([
+    ['shows the reset prompt', {}, '', 'Choose a name'],
+    ['falls back to the prompt for an unavailable default', { defaultValue: 'Missing' }, '', 'Choose a name'],
+    ['uses a valid default before the reset prompt', { defaultValue: 'Bob' }, '', 'Bob'],
+    [
+      'preserves an explicit reset during a config update',
+      { active: 'Choose a name', defaultValue: 'Bob' },
+      '',
+      'Choose a name'
+    ],
+    ['uses a matching URL value before the default', { defaultValue: 'Bob' }, '?name=charlie', 'Charlie'],
+    ['ignores an unavailable URL value', {}, '?name=missing', 'Choose a name'],
+    ['uses the first value without a reset label', { resetLabel: undefined }, '', 'Alice'],
+    ['uses the first value with a blank reset label', { resetLabel: '  ' }, '', 'Alice'],
+    ['keeps the existing fallback for a different order', { order: 'asc' }, '', 'Alice'],
+    ['keeps the existing fallback for a combobox', { filterStyle: 'combobox' }, '', 'Alice'],
+    ['preserves a valid active value during generation', { active: 'Charlie', defaultValue: 'Bob' }, '', 'Charlie'],
+    ['supports previously saved options', { values: ['Charlie', 'Bob'] }, '', 'Choose a name']
+  ])('%s', (_description, overrides, query, expected) => {
     const config = getConfig([
       {
+        ...sharedFilterDefaults,
         columnName: 'name',
-        defaultValue: 'Bob',
+        type: 'datafilter',
+        filterStyle: 'dropdown',
         order: 'data',
-        ...sharedFilterDefaults
+        setByQueryParameter: 'name',
+        resetLabel: 'Choose a name',
+        ...overrides
       } as SharedFilter
     ])
 
-    const [updatedConfig, filteredData] = getUpdateConfig({ data, filteredData: {} } as any)(config)
-
-    expect(updatedConfig.dashboard.sharedFilters[0]).toMatchObject({
-      values: ['Alice', 'Bob', 'Charlie'],
-      active: 'Bob'
-    })
-    expect(filteredData).toEqual({ '0': [data.data1[1]], vizA: [data.data1[1]] })
-  })
-
-  it('uses the first generated value when the configured default is unavailable', () => {
-    const config = getConfig([
-      {
-        columnName: 'name',
-        defaultValue: 'Missing',
-        order: 'data',
-        ...sharedFilterDefaults
-      } as SharedFilter
-    ])
-
-    const [updatedConfig] = getUpdateConfig({ data, filteredData: {} } as any)(config)
-
-    expect(updatedConfig.dashboard.sharedFilters[0].active).toBe('Alice')
+    const originalUrl = window.location.href
+    window.history.replaceState(null, '', `/${query}`)
+    try {
+      const [updatedConfig, filteredData] = getUpdateConfig({ data, filteredData: {} } as any)(config)
+      const expectedRows = data.data1.filter(row => row.name === expected)
+      expect(updatedConfig.dashboard.sharedFilters[0]).toMatchObject({
+        values: overrides.values ?? ['Alice', 'Bob', 'Charlie'],
+        active: expected
+      })
+      expect(filteredData).toEqual({ '0': expectedRows, vizA: expectedRows })
+    } finally {
+      window.history.replaceState(null, '', originalUrl)
+    }
   })
 
   it('should precompute visualization and row data for shared filters with missing usedBy', () => {

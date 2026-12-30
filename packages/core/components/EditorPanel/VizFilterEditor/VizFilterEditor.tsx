@@ -86,6 +86,11 @@ const VizFilterEditor: React.FC<VizFilterProps> = ({ config, updateField, rawDat
     }
     if (style === 'nested-dropdown') {
       currentFilter.showDropdown = true
+      if (currentFilter.order === 'data') {
+        currentFilter.order = 'asc'
+        delete currentFilter.orderedValues
+        delete currentFilter.orderColumn
+      }
     }
     filters[index] = currentFilter
     updateField(null, null, 'filters', filters)
@@ -339,9 +344,13 @@ const VizFilterEditor: React.FC<VizFilterProps> = ({ config, updateField, rawDat
                                 fieldName='order'
                                 label='Filter Order'
                                 updateField={(_section, _subSection, _field, value) => {
-                                  updateFilterProp('order', filterIndex, value)
-                                  if (filter.orderColumn && value !== 'column')
-                                    updateFilterProp('orderColumn', filterIndex, '')
+                                  if (filter.orderColumn && value !== 'column') {
+                                    const filters = [...config.filters]
+                                    filters[filterIndex] = { ...filter, order: value, orderColumn: undefined }
+                                    updateField(null, null, 'filters', filters)
+                                  } else {
+                                    updateFilterProp('order', filterIndex, value)
+                                  }
                                 }}
                                 options={visualizationFilterOrderOptions}
                               />
