@@ -1,7 +1,7 @@
 import { Select, TextField } from '@cdc/core/components/EditorPanel/Inputs'
 import DataTransform from '@cdc/core/helpers/DataTransform'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { getSharedFilterTargetOptions } from '../../../../helpers/dashboardFilterTargets'
+import FilterScope from './FilterScope'
 import { SharedFilter } from '../../../../types/SharedFilter'
 import { APIFilter } from '../../../../types/APIFilter'
 
@@ -86,11 +86,6 @@ const FilterEditor: React.FC<FilterEditorProps> = ({
     }
     return vizName
   }
-
-  const [usedByNameLookup, usedByOptions] = useMemo(() => {
-    const { nameLookup, options } = getSharedFilterTargetOptions(config, filter)
-    return [nameLookup, options]
-  }, [config, filter])
 
   const useParameters = useMemo(() => {
     if (filter.subGrouping) return !!(filter.setByQueryParameter && filter.subGrouping?.setByQueryParameter)
@@ -1077,42 +1072,6 @@ const FilterEditor: React.FC<FilterEditorProps> = ({
                 </label>
               )}
 
-              <label>
-                <span className='edit-label column-heading mt-1'>
-                  Used By: (optional)
-                  <Tooltip style={{ textTransform: 'none' }}>
-                    <Tooltip.Target>
-                      <Icon display='question' style={{ marginLeft: '0.5rem' }} />
-                    </Tooltip.Target>
-                    <Tooltip.Content>
-                      {filter.filterBy === 'File Name' ? (
-                        <p>
-                          Select which visualizations or rows use this filter for shared-filter behavior. If none are
-                          selected, shared-filter behavior is global. Filename URL rewrites are controlled by Dataset
-                          Targets.
-                        </p>
-                      ) : (
-                        <p>
-                          Select if you would like specific visualizations or rows to use this filter. If none are
-                          selected, the filter is treated as global.
-                        </p>
-                      )}
-                    </Tooltip.Content>
-                  </Tooltip>
-                </span>
-                <MultiSelect
-                  options={usedByOptions.map(opt => ({
-                    value: opt,
-                    label: usedByNameLookup[opt]
-                  }))}
-                  fieldName='usedBy'
-                  selected={filter.usedBy}
-                  updateField={(_section, _subsection, _fieldname, newItems) => {
-                    updateFilterProp('usedBy', newItems)
-                  }}
-                />
-              </label>
-
               <TextField
                 label='Reset Label: '
                 value={filter.resetLabel || ''}
@@ -1282,33 +1241,7 @@ const FilterEditor: React.FC<FilterEditorProps> = ({
                 updateField={(_section, _subSection, _key, value) => updateFilterProp('setBy', value)}
                 initial='- Select Option -'
               />
-              <label>
-                <span className='edit-label column-heading mt-1'>
-                  Used By: (optional)
-                  <Tooltip style={{ textTransform: 'none' }}>
-                    <Tooltip.Target>
-                      <Icon display='question' style={{ marginLeft: '0.5rem' }} />
-                    </Tooltip.Target>
-                    <Tooltip.Content>
-                      <p>
-                        Select if you would like specific visualizations or rows to use this filter. If none are
-                        selected, the filter is treated as global.
-                      </p>
-                    </Tooltip.Content>
-                  </Tooltip>
-                </span>
-                <MultiSelect
-                  options={usedByOptions.map(opt => ({
-                    value: opt,
-                    label: usedByNameLookup[opt]
-                  }))}
-                  fieldName='usedBy'
-                  selected={filter.usedBy}
-                  updateField={(_section, _subsection, _fieldname, newItems) => {
-                    updateFilterProp('usedBy', newItems)
-                  }}
-                />
-              </label>
+
               <TextField
                 label='Reset Label: '
                 value={filter.resetLabel || ''}
@@ -1337,6 +1270,14 @@ const FilterEditor: React.FC<FilterEditorProps> = ({
               )}
             </>
           )}
+          <div style={{ paddingTop: '1.5rem' }}>
+            <FilterScope
+              key={filterIndex}
+              config={config}
+              filter={filter}
+              onChange={usedBy => updateFilterProp('usedBy', usedBy)}
+            />
+          </div>
         </>
       )}
     </>
