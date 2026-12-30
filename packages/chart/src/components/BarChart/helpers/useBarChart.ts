@@ -50,10 +50,11 @@ export const useBarChart = (handleTooltipMouseOver, handleTooltipMouseOff, confi
   const hasMultipleSeries = Object.keys(config.runtime.seriesLabels).length > 1
   const isBarAndLegendIsolate =
     config.visualizationType === 'Bar' && config.legend.behavior === 'isolate' && config.legend.axisAlign
+  const barSeriesKeys = config.runtime.barSeriesKeys || config.runtime.seriesKeys
   const barStackedSeriesKeys =
     isBarAndLegendIsolate && seriesHighlight?.length
-      ? seriesHighlight
-      : config.runtime.barSeriesKeys || config.runtime.seriesKeys
+      ? barSeriesKeys.filter(key => seriesHighlight.includes(key))
+      : barSeriesKeys
   const seriesOwnedColumnNames = getSeriesOwnedColumnNames(config.series)
   const dynamicSeries = config.series.find(series => series.dynamicCategory)
   const originalXAxisDataKey = config.runtime.originalXAxis.dataKey
@@ -175,10 +176,9 @@ export const useBarChart = (handleTooltipMouseOver, handleTooltipMouseOff, confi
   }
 
   const getAdditionalColumn = (series, xAxisDataValue) => {
-    if (!xAxisDataValue) return ''
+    if (!xAxisDataValue) return []
     const columns = config.columns
     const columnsWithTooltips = []
-    let additionalTooltipItems = ''
     const closestVal = findSourceDataRow(series, xAxisDataValue) || {}
     Object.keys(columns).forEach(colKeys => {
       const colConfig = config.columns[colKeys]
@@ -194,13 +194,13 @@ export const useBarChart = (handleTooltipMouseOver, handleTooltipMouseOff, confi
         formattingParams
       )
       if (config.columns[colKeys].tooltips) {
-        columnsWithTooltips.push([config.columns[colKeys].label, formattedValue])
+        columnsWithTooltips.push({
+          text: `${colConfig.label} : ${formattedValue}`,
+          tooltipPosition: colConfig.tooltipPosition
+        })
       }
     })
-    columnsWithTooltips.forEach(columnData => {
-      additionalTooltipItems += `${columnData[0]} : ${columnData[1]} <br/>`
-    })
-    return additionalTooltipItems
+    return columnsWithTooltips
   }
 
   const formatTooltipValue = (

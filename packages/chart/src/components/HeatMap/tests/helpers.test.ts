@@ -526,6 +526,23 @@ describe('HeatMap tooltip and label helpers', () => {
     expect(getHeatMapSeriesTooltipEnabled(config, 'North')).toBe(false)
     expect(getHeatMapSeriesTooltipEnabled(config, 'Missing')).toBe(true)
   })
+
+  it('places extra columns first without moving the heatmap heading or reordering cell values', () => {
+    const html = buildTooltipHtml({
+      cell: { ...cell, sourceRows: [{ month: 'Jan', North: 12, notes: 'Provisional' }] },
+      additionalColumns: [
+        { label: 'Notes', name: 'notes', tooltipPosition: 'top', options: { addColPrefix: '', addColSuffix: '' } }
+      ],
+      config: buildConfig(),
+      formatNumber: () => '12',
+      xLabel: 'January',
+      xDataKey: 'month',
+      showSeriesRows: true
+    })
+    expect(html).toBe(
+      '<ul><li class="tooltip-heading">Month: January</li><li class="tooltip-body">Notes: Provisional</li><li class="tooltip-body">Region: Northern Region</li><li class="tooltip-body">Cases: 12</li></ul>'
+    )
+  })
 })
 
 describe('HeatMap x-axis tick values', () => {

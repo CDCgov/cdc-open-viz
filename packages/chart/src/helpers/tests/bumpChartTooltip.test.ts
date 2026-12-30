@@ -48,6 +48,19 @@ const helpers = {
 }
 
 describe('buildBumpChartTooltipHtml', () => {
+  it('places additional columns below the heading and before the series when top is selected', () => {
+    const html = buildBumpChartTooltipHtml({
+      config: buildConfig({
+        columns: { Frequency: { name: 'Frequency', label: 'Frequency', tooltips: true, tooltipPosition: 'top' } }
+      }),
+      dataRow: { Timestamp: '2014-01-01T00:00:00.000Z', Rank: '1', Frequency: '149' },
+      series: { dataKey: 'Rank' },
+      helpers
+    })
+    expect(html.indexOf('Year: tooltip-2014')).toBeLessThan(html.indexOf('Frequency: 149'))
+    expect(html.indexOf('Frequency: 149')).toBeLessThan(html.indexOf('Rank: 1'))
+  })
+
   it('uses the shared x-axis formatter in the tooltip heading', () => {
     const html = buildBumpChartTooltipHtml({
       config: buildConfig(),

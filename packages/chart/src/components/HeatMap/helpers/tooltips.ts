@@ -1,6 +1,6 @@
 import { formatNumber as formatColumnNumber } from '@cdc/core/helpers/cove/number'
 import { type ChartConfig } from '../../../types/ChartConfig'
-import { buildTooltipListHtml } from '../../../helpers/tooltipHelpers'
+import { buildTooltipListHtml, combineTooltipBodyRows } from '../../../helpers/tooltipHelpers'
 import { findColumnConfigByName, getAdditionalColumnFormattingParams } from '../../../helpers/seriesColumnSettings'
 import { DEFAULT_SERIES_LABEL, DEFAULT_VALUE_LABEL, EMPTY_VALUE_LABEL } from '../heatmap.constants'
 import { type FormatCellValueFn, type HeatMapCell, type HeatMapColumn, type TooltipColumn } from '../types'
@@ -43,6 +43,7 @@ export const getTooltipColumns = (
 
     tooltipColumns.push({
       label: value.label || columnName,
+      tooltipPosition: value.tooltipPosition,
       name: columnName,
       options: getAdditionalColumnFormattingParams(value)
     })
@@ -150,21 +151,24 @@ export const buildTooltipHtml = ({
 
   const extraRows = sourceRow
     ? additionalColumns.map(column => ({
-        text: `${column.label}: ${formatAdditionalColumnValue(cell, column, config)}`
+        text: `${column.label}: ${formatAdditionalColumnValue(cell, column, config)}`,
+        tooltipPosition: column.tooltipPosition
       }))
     : []
 
   return buildTooltipListHtml({
     heading: `${xAxisLabel}: ${xLabel}`,
-    bodyRows: [
-      ...(showSeriesRows
-        ? [
-            { text: `${yAxisLabel}: ${cell.rowLabel}` },
-            { text: `${valueLabel}: ${getFormattedValueText(cell, formatNumber)}` }
-          ]
-        : []),
-      ...(cell.sourceRows.length > 1 ? [{ text: `Aggregated Rows: ${String(cell.sourceRows.length)}` }] : []),
-      ...extraRows
-    ]
+    bodyRows: combineTooltipBodyRows(
+      [
+        ...(showSeriesRows
+          ? [
+              { text: `${yAxisLabel}: ${cell.rowLabel}` },
+              { text: `${valueLabel}: ${getFormattedValueText(cell, formatNumber)}` }
+            ]
+          : []),
+        ...(cell.sourceRows.length > 1 ? [{ text: `Aggregated Rows: ${String(cell.sourceRows.length)}` }] : [])
+      ],
+      extraRows
+    )
   })
 }

@@ -225,7 +225,7 @@ const BarChartVertical = () => {
                     heading: xAxisTooltip,
                     seriesKey: bar.key,
                     seriesText: tooltipBody,
-                    extraRows: additionalColTooltip ? [additionalColTooltip] : []
+                    extraRows: additionalColTooltip
                   })
                   const { barHeight, isSuppressed, getBarY, absentDataLabel } = getBarConfig({
                     bar,

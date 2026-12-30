@@ -43,7 +43,7 @@ const ScatterPlot = ({ xScale, yScale, yAxisWidth, getXAxisData }) => {
     })
     .map(([columnKey, value]) => {
       const columnName = value.name || columnKey
-      return [value.label || columnName, columnName, getAdditionalColumnFormattingParams(value)]
+      return [value.label || columnName, columnName, getAdditionalColumnFormattingParams(value), value.tooltipPosition]
     })
   const handleTooltip = (item, s, dataIndex) => `<div>
     ${buildSeriesTooltipListHtml({
@@ -62,10 +62,10 @@ const ScatterPlot = ({ xScale, yScale, yAxisWidth, getXAxisData }) => {
         getSeriesColumnFormattingParams(findColumnConfigByName(config.columns || {}, s)?.columnConfig)
       )}`,
       extraRows: additionalColumns
-        .map(
-          ([label, name, options]) =>
-            `${label} : ${formatColNumber(tableData[dataIndex][name], 'left', false, config, options)}`
-        )
+        .map(([label, name, options, tooltipPosition]) => ({
+          text: `${label} : ${formatColNumber(tableData[dataIndex][name], 'left', false, config, options)}`,
+          tooltipPosition
+        }))
         .filter(Boolean)
     })}
 </div>`

@@ -231,6 +231,15 @@
   width: 48%;
 }
 
+.editor-panel ul.column-edit li.column-tooltip-placement > label {
+  width: 100%;
+}
+
+.editor-panel ul.column-edit li.column-tooltip-placement select,
+.editor-panel ul.column-edit li.column-tooltip-placement option {
+  text-transform: none;
+}
+
 .editor-panel ul.column-edit li label:nth-child(odd) {
   margin-top: 1em;
 }

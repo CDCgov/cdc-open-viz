@@ -261,7 +261,7 @@ const BarChartHorizontal = () => {
                     heading: yAxisTooltip,
                     seriesKey: bar.key,
                     seriesText: tooltipBody,
-                    extraRows: additionalColTooltip ? [additionalColTooltip] : []
+                    extraRows: additionalColTooltip
                   })
 
                   // configure colors

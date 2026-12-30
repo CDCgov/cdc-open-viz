@@ -24,7 +24,9 @@ import {
 } from '../helpers/seriesColumnSettings'
 import {
   buildTooltipRow,
+  combineTooltipBodyRows,
   getTooltipSeriesMarker,
+  orderTooltipRows,
   shouldShowTooltipSeriesRow,
   tooltipHasMarkerColumn,
   type TooltipRow
@@ -202,19 +204,20 @@ export const useTooltip = props => {
       const formattedValue = formatColNumber(closestValue, 'left', false, config, formattingParams)
 
       if (column.tooltips) {
-        columnsWithTooltips.push([column.label, formattedValue])
+        columnsWithTooltips.push({
+          label: column.label,
+          value: formattedValue,
+          tooltipPosition: column.tooltipPosition
+        })
       }
     }
     const additionalTooltipItems: TooltipRow[] = []
 
     columnsWithTooltips.forEach(columnData => {
-      additionalTooltipItems.push(
-        createTooltipRow({
-          key: columnData[0],
-          value: columnData[1],
-          kind: 'extra'
-        })
-      )
+      additionalTooltipItems.push({
+        ...createTooltipRow({ key: columnData.label, value: columnData.value, kind: 'extra' }),
+        tooltipPosition: columnData.tooltipPosition
+      })
     })
 
     if (visualizationType === 'Pie') {
@@ -445,10 +448,24 @@ export const useTooltip = props => {
       return str.replace(/<a [^>]*>(.*?)<\/a>/gi, '$1')
     }
 
-    // Strip link tags from all tooltip values
-    const cleanTooltipItems = [...tooltipItems, ...additionalTooltipItems].map(item => ({
+    const tooltipRows = [
+      ...tooltipItems.filter(item => item.kind === 'heading'),
+      ...combineTooltipBodyRows(
+        tooltipItems.filter(item => item.kind !== 'heading'),
+        additionalTooltipItems
+      )
+    ]
+    const orderedRows = orderTooltipRows(tooltipRows, config)
+    // Keep the original formatting target when additional columns appear above the chart values.
+    const inlineLabelRow = config.yAxis?.inlineLabel
+      ? orderedRows.filter(
+          item => item.tooltipPosition !== 'top' && (visualizationType === 'Pie' || item.value !== undefined)
+        )[1]
+      : undefined
+    const cleanTooltipItems = orderedRows.map(item => ({
       ...item,
-      value: stripLinkTags(item.value)
+      value: stripLinkTags(item.value),
+      ...(config.yAxis?.inlineLabel && { useInlineLabelAffixes: item === inlineLabelRow })
     }))
     const useMarkerColumn = tooltipHasMarkerColumn(cleanTooltipItems)
 
@@ -862,7 +879,7 @@ export const useTooltip = props => {
     let newValue = label || value
     const style = displayGray ? { color: '#8b8b8a' } : {}
 
-    if (index === 1 && config.yAxis?.inlineLabel) {
+    if (config.yAxis?.inlineLabel && (row.useInlineLabelAffixes ?? index === 1)) {
       newValue = `${config.dataFormat.prefix}${newValue}${config.dataFormat.suffix}`
     }
     const displayText = activeLabel ? `${activeLabel}: ${newValue}` : newValue
