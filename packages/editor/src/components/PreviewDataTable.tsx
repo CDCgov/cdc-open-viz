@@ -1,82 +1,10 @@
-import React, { useState, useContext, useMemo, useEffect, useRef, memo } from 'react'
-import {
-  useTable,
-  useBlockLayout,
-  useFlexLayout,
-  useGlobalFilter,
-  useSortBy,
-  useResizeColumns,
-  usePagination
-} from 'react-table'
+import { useState, useContext, useMemo, useEffect, useRef } from 'react'
 import ConfigContext, { EditorDispatchContext } from '@cdc/core/contexts/EditorContext'
-import { useDebounce } from 'use-debounce'
 import fetchRemoteData from '@cdc/core/helpers/fetchRemoteData'
-import { MdNavigateBefore, MdNavigateNext } from 'react-icons/md'
-
-// Core
 import validateFipsCodeLength from '@cdc/core/helpers/validateFipsCodeLength'
-import { prepareSearchQuery } from '@cdc/core/helpers/cove/search'
-import { errorMessages } from '../helpers/errorMessages'
 import { DataSet } from '@cdc/core/types/DataSet'
-import Button from '@cdc/core/components/elements/Button'
-
-const TableFilter = memo(({ globalFilter, setGlobalFilter = () => {}, disabled = false }: any) => {
-  const [filterValue, setFilterValue] = useState(globalFilter ?? '')
-
-  const [debouncedValue] = useDebounce(filterValue, 200)
-
-  useEffect(() => {
-    if ('string' === typeof debouncedValue && typeof setGlobalFilter === 'function') {
-      const nextFilter = debouncedValue.trim() ? debouncedValue : undefined
-      if (nextFilter !== globalFilter) {
-        setGlobalFilter(nextFilter)
-      }
-    }
-  }, [debouncedValue, globalFilter, setGlobalFilter])
-
-  const onChange = e => {
-    setFilterValue(e.target.value)
-  }
-
-  return (
-    <input
-      className='filter'
-      value={filterValue}
-      onChange={onChange}
-      type='search'
-      placeholder='Filter...'
-      disabled={disabled}
-    />
-  )
-})
-
-const Header = memo(({ globalFilter, data, setGlobalFilter }: any) => (
-  <header className='data-table-header'>
-    <h2>Data Preview</h2>
-    <TableFilter globalFilter={globalFilter || ''} setGlobalFilter={setGlobalFilter} disabled={null === data} />
-  </header>
-))
-
-const Footer = memo(({ previousPage, nextPage, canPreviousPage, canNextPage, pageNumber, totalPages }: any) => (
-  <nav className='data-preview-pagination' aria-label='Data preview pagination'>
-    <Button
-      variant='secondary'
-      size='sm'
-      onClick={previousPage}
-      disabled={!canPreviousPage}
-      title='Previous Page'
-      flexCenter
-    >
-      <MdNavigateBefore />
-    </Button>
-    <span aria-live='polite' aria-atomic='true'>
-      Page {pageNumber} of {totalPages}
-    </span>
-    <Button variant='secondary' size='sm' onClick={nextPage} disabled={!canNextPage} title='Next Page' flexCenter>
-      <MdNavigateNext />
-    </Button>
-  </nav>
-))
+import DataPreviewTable, { EmptyDataPreview } from '@cdc/core/components/managers/DataPreviewTable'
+import { errorMessages } from '../helpers/errorMessages'
 
 export type RemotePreview = { url: string; data: object[] }
 
@@ -165,36 +93,6 @@ const PreviewDataTable = ({ onRemotePreview }: { onRemotePreview?: (preview: Rem
     }
   }, [config.data, config.dataUrl, config.datasets, config.type, onRemotePreview, previewData]) // eslint-disable-line
 
-  const tableColumns = useMemo(() => {
-    if (!Array.isArray(tableData)) return []
-    const columns = Object.keys(tableData[0] ?? {})
-
-    return columns.map(columnName => {
-      const columnConfig = {
-        id: `column-${columnName}`,
-        accessor: row => row[columnName],
-        Header: columnName
-      }
-
-      return columnConfig
-    })
-  }, [tableData])
-
-  const filterTypes = useMemo(
-    () => ({
-      coveSearch: (rows, columnIds, filterValue) => {
-        const search = prepareSearchQuery(filterValue)
-        if (!search.hasQuery) return rows
-
-        return rows.filter(row => {
-          const rowValues = columnIds.map(columnId => row.values[columnId])
-          return search.matches(rowValues.join(' '))
-        })
-      }
-    }),
-    []
-  )
-
   useEffect(() => {
     if (!tableData) return
     const columns = Object.keys(tableData[0] ?? {})
@@ -203,135 +101,7 @@ const PreviewDataTable = ({ onRemotePreview }: { onRemotePreview?: (preview: Rem
     }
   }, [dispatch, errors, tableData])
 
-  const {
-    getTableProps,
-    getTableBodyProps,
-    headerGroups,
-    state: { pageIndex, globalFilter },
-    prepareRow,
-    setGlobalFilter,
-    page,
-    canPreviousPage,
-    canNextPage,
-    pageOptions,
-    nextPage,
-    previousPage
-  } = useTable(
-    {
-      columns: tableColumns,
-      data: tableData,
-      initialState: { pageSize: 25 },
-      filterTypes,
-      globalFilter: 'coveSearch'
-    },
-    useFlexLayout,
-    useGlobalFilter,
-    useSortBy,
-    useResizeColumns,
-    usePagination
-  )
-
-  const PlaceholderTable = () => {
-    return (
-      <section className='no-data'>
-        <section className='no-data-message'>
-          <section>
-            <h3>No Data</h3>
-            <p>Import data to preview</p>
-          </section>
-        </section>
-        <div className='table-container mt-2'>
-          <table className='editor data-table' role='table'>
-            <thead>
-              <tr>
-                <th scope='col' colSpan={1} role='columnheader'></th>
-                <th scope='col' colSpan={1} role='columnheader'></th>
-                <th scope='col' colSpan={1} role='columnheader'></th>
-              </tr>
-            </thead>
-            <tbody>
-              <>
-                {[...Array(10)].map((_, i) => (
-                  <tr key={i}>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                  </tr>
-                ))}
-              </>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    )
-  }
-
-  if (!Array.isArray(tableData) || tableData.length === 0)
-    return [<Header key='header' />, <PlaceholderTable key='table' />]
-
-  const footerProps = {
-    previousPage,
-    nextPage,
-    canPreviousPage,
-    canNextPage,
-    pageNumber: pageIndex + 1,
-    totalPages: pageOptions.length
-  }
-
-  const Table = () => (
-    <div className='table-responsive'>
-      <table className='mt-2 w-100 table table-striped data-table table-sm ' aria-hidden='true' {...getTableProps}>
-        <thead>
-          {headerGroups.map(headerGroup => {
-            const { key, ...headerGroupProps } = headerGroup.getHeaderGroupProps()
-            return (
-              <tr key={key} {...headerGroupProps}>
-                {headerGroup.headers.map(column => {
-                  const { key: columnKey, ...headerProps } = column.getHeaderProps(column.getSortByToggleProps())
-                  return (
-                    <th
-                      key={columnKey}
-                      scope='col'
-                      {...headerProps}
-                      className={column.isSorted ? (column.isSortedDesc ? 'sort sort-desc' : 'sort sort-asc') : ''}
-                      title={column.Header}
-                    >
-                      {column.render('Header')}
-                      <div {...column.getResizerProps()} className='resizer' />
-                    </th>
-                  )
-                })}
-              </tr>
-            )
-          })}
-        </thead>
-        <tbody {...getTableBodyProps()}>
-          {page.map(row => {
-            prepareRow(row)
-            const { key, ...rowProps } = row.getRowProps()
-            return (
-              <tr key={key} {...rowProps}>
-                {row.cells.map(cell => {
-                  const { key: cellKey, ...cellProps } = cell.getCellProps()
-                  return (
-                    <td key={cellKey} {...cellProps} title={cell.value}>
-                      {cell.render('Cell')}
-                    </td>
-                  )
-                })}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
-  )
-
-  return [
-    <Header key='header' data={tableData} setGlobalFilter={setGlobalFilter} globalFilter={globalFilter} />,
-    <Table key='table' />,
-    <Footer key='pagination' {...footerProps} />
-  ]
+  return tableData?.length ? <DataPreviewTable data={tableData} /> : <EmptyDataPreview />
 }
 
 export default PreviewDataTable

@@ -8,6 +8,32 @@ describe('DataTransform', () => {
     transformer = new DataTransform()
   })
 
+  describe('updateDataLayout', () => {
+    const source = [
+      { Year: 2023, Measure: 'Cases', Count: 10 },
+      { Year: 2023, Measure: 'Deaths', Count: 2 }
+    ]
+    const description = { horizontal: false, series: true, singleRow: false, xKey: 'Year', valueKey: 'Count' }
+
+    it('preserves legacy fields and formats the original rows using the new series column', () => {
+      const layout = transformer.updateDataLayout(source, description, { seriesKey: 'Measure' })
+
+      expect(layout.dataDescription).toEqual({ ...description, seriesKey: 'Measure' })
+      expect(layout.formattedData).toEqual([{ Year: 2023, Cases: 10, Deaths: 2 }])
+      expect(description).not.toHaveProperty('seriesKey')
+      expect(source[0]).toEqual({ Year: 2023, Measure: 'Cases', Count: 10 })
+    })
+
+    it('clears formatted rows for an incomplete assignment and preserves an explicit false series choice', () => {
+      const layout = transformer.updateDataLayout(source, { ...description, seriesKey: 'Measure' }, { seriesKey: '' })
+      expect(layout.formattedData).toBeUndefined()
+
+      const singleSeries = transformer.updateDataLayout(source, layout.dataDescription, { series: false })
+      expect(singleSeries.dataDescription.series).toBe(false)
+      expect(singleSeries.formattedData).toBe(source)
+    })
+  })
+
   describe('standardizeForVisualization', () => {
     const data = [{ Year: 2023, Measure: 'Cases', Count: 10 }]
     const layout = { horizontal: false, series: true, singleRow: false }

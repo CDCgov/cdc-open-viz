@@ -1,7 +1,8 @@
 import { useGlobalContext } from '@cdc/core/components/GlobalContext'
-import DataComparisonSample from '@cdc/core/components/managers/DataComparisonSample'
 import DataDesigner from '@cdc/core/components/managers/DataDesigner'
-import { useContext, useId, useMemo, useRef, useState } from 'react'
+import DataPreviewTable from '@cdc/core/components/managers/DataPreviewTable'
+import DataPreviewPanel, { type DataPreviewTab } from '@cdc/core/components/managers/DataPreviewPanel'
+import { useContext, useId, useMemo, useState } from 'react'
 import { DashboardContext, DashboardDispatchContext } from '../DashboardContext'
 import Modal from '@cdc/core/components/ui/Modal'
 import Button from '@cdc/core/components/elements/Button'
@@ -11,19 +12,12 @@ import Tooltip from '@cdc/core/components/ui/Tooltip'
 import fetchRemoteData from '@cdc/core/helpers/fetchRemoteData'
 import DataTransform from '@cdc/core/helpers/DataTransform'
 import { ConfigureData } from '@cdc/core/types/ConfigureData'
+import { DEFAULT_DATA_LAYOUT } from '@cdc/core/types/DataDescription'
 import Icon from '@cdc/core/components/ui/Icon'
 import { getColumnWidgetKeys } from '../helpers/dashboardColumnWidgets'
 import { getDatasetDisplayLabel } from '@cdc/core/helpers/dashboardDatasetLabels'
-import { getMissingColumnRoles } from '@cdc/core/helpers/getColumnRoleConfigurationIssue'
 
 import './data-designer-modal.css'
-
-const dataTabs = [
-  { id: 'configure', label: 'Configure Data' },
-  { id: 'original', label: 'Original Data' },
-  { id: 'formatted', label: 'Formatted Data' }
-] as const
-type DataTab = (typeof dataTabs)[number]['id']
 
 type DataDesignerModalProps = {
   rowIndex: number
@@ -34,7 +28,6 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
   const { config, data: loadedDatasets } = useContext(DashboardContext)
   const { overlay } = useGlobalContext()
   const id = useId()
-  const modalRef = useRef<HTMLDivElement>(null)
   const transform = new DataTransform()
   const dispatch = useContext(DashboardDispatchContext)
   const row = config.rows[rowIndex]
@@ -43,7 +36,9 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
   const [multiViz, setMultiViz] = useState(!!row.multiVizColumn)
   const [errorMessage, setErrorMessage] = useState('')
   const [loadingAPIData, setLoadingAPIData] = useState(false)
-  const [activeTab, setActiveTab] = useState<DataTab>('configure')
+  const [activeTab, setActiveTab] = useState<DataPreviewTab>('preview')
+  const [showPreview, setShowPreview] = useState(false)
+  const [defaultsSelected, setDefaultsSelected] = useState(false)
 
   const isUpdatingVisualization = useMemo(() => {
     return !!vizKey && !useRow
@@ -103,32 +98,28 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
   }
 
   const changeDataset = async ({ target: { value } }) => {
+    setDefaultsSelected(false)
     if (!isUpdatingVisualization) removeDatasetsFromVisualizations()
-    const newData = value === '' ? {} : await fetchData(value)
+    const newData = value ? await fetchData(value) : undefined
+    const dataDescription = value ? { ...DEFAULT_DATA_LAYOUT } : undefined
     const newConfigureData = {
-      dataDescription: {
-        horizontal: false
-      },
-      formattedData: undefined,
+      dataDescription,
+      formattedData: newData ? transform.developerStandardize(newData, dataDescription) : undefined,
       dataKey: value,
       data: newData
     } as ConfigureData
     updateConfigureData(newConfigureData)
+    setDefaultsSelected(Boolean(newData?.length))
+    setCanContinue(Boolean(newData?.length))
   }
 
   const updateDescriptionProp = async (key, value) => {
+    setDefaultsSelected(false)
     const datasetKey = configureData.dataKey
     const newData = configureData.data || (await fetchData(datasetKey))
 
-    const dataDescription = { ...configureData.dataDescription, [key]: value }
-
-    const newConfigureData = {
-      data: newData,
-      dataDescription,
-      formattedData: transform.developerStandardize(newData, dataDescription)
-    }
-
-    updateConfigureData(newConfigureData)
+    const layout = transform.updateDataLayout(newData, configureData.dataDescription, { [key]: value })
+    updateConfigureData({ data: newData, ...layout })
     setCanContinue(true)
   }
 
@@ -155,20 +146,15 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
     setCanContinue(true)
   }
 
-  const selectTab = (tab: DataTab) => {
-    setActiveTab(tab)
-    modalRef.current?.querySelector('.cove-modal__content')?.scrollTo(0, 0)
-  }
-
-  const previewSource = configureData.data ?? loadedDatasets?.[configureData.dataKey]
+  const sourceData = configureData.data ?? loadedDatasets?.[configureData.dataKey]
+  const previewSource = Array.isArray(sourceData) ? sourceData : undefined
   const formattedPreview =
-    activeTab === 'formatted' && configureData.dataKey
+    showPreview && activeTab === 'comparison' && configureData.dataKey
       ? configureData.formattedData ??
         (previewSource?.length && configureData.dataDescription
           ? transform.developerStandardize(previewSource, configureData.dataDescription)
           : undefined)
       : undefined
-  const missingRoles = getMissingColumnRoles(configureData.dataDescription)
   const datasetStatus = loadingAPIData
     ? 'Loading dataset…'
     : !configureData.dataKey
@@ -178,188 +164,164 @@ export const DataDesignerModal: React.FC<DataDesignerModalProps> = ({ vizKey, ro
     : 'Data layout settings for this widget are available below.'
 
   return (
-    <div ref={modalRef} className='dashboard-data-designer-modal' role='dialog' aria-labelledby={`${id}-heading`}>
+    <div className='dashboard-data-designer-modal' role='dialog' aria-labelledby={`${id}-heading`}>
       <Modal>
         <Modal.Header>
           <h2 id={`${id}-heading`}>{useRow ? 'Configure row data' : 'Configure widget data'}</h2>
-          <div className='dashboard-data-designer-modal__tabs' role='tablist' aria-label='Dashboard data configuration'>
-            {dataTabs.map(({ id: tab, label }, index) => (
-              <button
-                key={tab}
-                type='button'
-                role='tab'
-                id={`${id}-${tab}-tab`}
-                aria-controls={`${id}-${tab}-panel`}
-                aria-selected={activeTab === tab}
-                tabIndex={activeTab === tab ? 0 : -1}
-                onClick={() => selectTab(tab)}
-                onKeyDown={event => {
-                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-                  event.preventDefault()
-                  const lastTabIndex = dataTabs.length - 1
-                  let nextIndex = index
-                  if (event.key === 'Home') nextIndex = 0
-                  else if (event.key === 'End') nextIndex = lastTabIndex
-                  else if (event.key === 'ArrowLeft') nextIndex = index === 0 ? lastTabIndex : index - 1
-                  else nextIndex = index === lastTabIndex ? 0 : index + 1
-                  const nextTab = dataTabs[nextIndex].id
-                  selectTab(nextTab)
-                  document.getElementById(`${id}-${nextTab}-tab`)?.focus()
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Button
+            id={`${id}-preview-toggle`}
+            variant='light'
+            size='sm'
+            type='button'
+            flexCenter
+            aria-expanded={showPreview}
+            aria-controls={`${id}-preview-pane`}
+            onClick={() => setShowPreview(visible => !visible)}
+          >
+            <span className='dashboard-data-designer-modal__sidebar-icon' aria-hidden='true' />
+            {showPreview ? 'Hide preview' : 'Show preview'}
+          </Button>
         </Modal.Header>
         <Modal.Content>
-          {loadingAPIData && <Loader fullScreen />}
-          <div
-            id={`${id}-configure-panel`}
-            role='tabpanel'
-            aria-labelledby={`${id}-configure-tab`}
-            hidden={activeTab !== 'configure'}
-          >
-            <div className='dataset-selector-container'>
-              <Select
-                id={`${id}-dataset`}
-                fieldName='dataKey'
-                label='Select a dataset'
-                initial='Select a dataset'
-                options={Object.keys(config.datasets ?? {}).map(datasetKey => ({
-                  value: datasetKey,
-                  label: getDatasetDisplayLabel(datasetKey, config.datasets)
-                }))}
-                value={configureData.dataKey || ''}
-                onChange={changeDataset}
-              />
-              <p className='dashboard-data-designer-modal__dataset-status' role='status'>
-                {datasetStatus}
-              </p>
-              {vizKey && (
-                <>
-                  <div className='dashboard-data-designer-modal__checkbox'>
-                    <CheckBox
-                      id={`${id}-apply-to-row`}
-                      fieldName='applyToRow'
-                      label='Apply to row'
-                      aria-describedby={`${id}-apply-to-row-help`}
-                      value={useRow}
-                      updateField={(section, subsection, fieldName, value) => {
-                        setUseRow(value)
-                        changeDataset({ target: { value: configureData.dataKey } })
-                      }}
-                    />
-                  </div>
-                  <p id={`${id}-apply-to-row-help`} className='dashboard-data-designer-modal__field-help'>
-                    Use the same data settings for every widget in this row.
-                  </p>
-                </>
-              )}
-            </div>
-            {errorMessage && <p className='text-danger'>{errorMessage}</p>}
-            {configureData.dataKey && (
-              <DataDesigner
-                {...{
-                  configureData,
-                  visualizationKey: vizKey,
-                  updateDescriptionProp
-                }}
-              />
-            )}
-            {useRow && !!configureData.dataKey && (
-              <>
-                <div className='dashboard-data-designer-modal__checkbox'>
-                  <CheckBox
-                    id={`${id}-configure-multiple-visualizations`}
-                    fieldName='configureMultipleVisualizations'
-                    label='Configure Multiple Visualizations'
-                    value={multiViz}
-                    tooltip={
-                      <Tooltip style={{ textTransform: 'none' }}>
-                        <Tooltip.Target>
-                          <Icon display='question' style={{ marginLeft: '0.5rem' }} />
-                        </Tooltip.Target>
-                        <Tooltip.Content>
-                          <p>
-                            You can select a column where for each unique value in the column the configuration for the
-                            row will be repeated in to the data preview.
-                          </p>
-                        </Tooltip.Content>
-                      </Tooltip>
-                    }
-                    updateField={(section, subsection, fieldName, value) => updateMultiViz(value)}
-                  />
-                </div>
-                {multiViz && (
+          <div className='dashboard-data-designer-modal__workspace' data-preview-open={showPreview}>
+            {loadingAPIData && <Loader fullScreen />}
+            <div className='dashboard-data-designer-modal__settings'>
+              <div className='dataset-selector-container'>
+                <Select
+                  id={`${id}-dataset`}
+                  fieldName='dataKey'
+                  label='Select a dataset'
+                  initial='Select a dataset'
+                  options={Object.keys(config.datasets ?? {}).map(datasetKey => ({
+                    value: datasetKey,
+                    label: getDatasetDisplayLabel(datasetKey, config.datasets)
+                  }))}
+                  value={configureData.dataKey || ''}
+                  onChange={changeDataset}
+                />
+                <p className='dashboard-data-designer-modal__dataset-status' role='status'>
+                  {datasetStatus}
+                </p>
+                {vizKey && (
                   <>
                     <div className='dashboard-data-designer-modal__checkbox'>
                       <CheckBox
-                        id={`${id}-expand-collapse-all`}
-                        fieldName='expandCollapseAllButtons'
-                        label='Add Expand/Collapse All buttons'
-                        value={row.expandCollapseAllButtons ?? false}
-                        updateField={(section, subsection, fieldName, value) => setExpandCollapseAllButtons(value)}
+                        id={`${id}-apply-to-row`}
+                        fieldName='applyToRow'
+                        label='Apply to row'
+                        aria-describedby={`${id}-apply-to-row-help`}
+                        value={useRow}
+                        updateField={(section, subsection, fieldName, value) => {
+                          setUseRow(value)
+                          setDefaultsSelected(false)
+                        }}
                       />
                     </div>
-                    <Select
-                      options={Object.keys(
-                        row.data?.[0] ||
-                          configureData.data?.[0] ||
-                          config.datasets[configureData.dataKey]?.data?.[0] ||
-                          {}
-                      )}
-                      value={row.multiVizColumn || ''}
-                      label='Multi-Visualization Column'
-                      initial='--Select--'
-                      updateField={(section, subsection, fieldName, value) => setMultiVizColumn(value)}
-                      required
-                    />
+                    <p id={`${id}-apply-to-row-help`} className='dashboard-data-designer-modal__field-help'>
+                      Use the same data settings for every widget in this row.
+                    </p>
                   </>
                 )}
-              </>
-            )}
-          </div>
-          <div
-            id={`${id}-original-panel`}
-            role='tabpanel'
-            aria-labelledby={`${id}-original-tab`}
-            hidden={activeTab !== 'original'}
-            tabIndex={0}
-          >
-            {activeTab === 'original' &&
-              (Array.isArray(previewSource) ? (
-                <DataComparisonSample data={previewSource} label='Original rows' />
-              ) : (
-                <p className='data-comparison__incomplete'>
-                  {configureData.dataKey
+              </div>
+              {errorMessage && <p className='text-danger'>{errorMessage}</p>}
+              {configureData.dataKey && (
+                <DataDesigner
+                  defaultsSelected={defaultsSelected}
+                  onDismissDefaults={() => setDefaultsSelected(false)}
+                  {...{
+                    configureData,
+                    visualizationKey: vizKey,
+                    updateDescriptionProp
+                  }}
+                />
+              )}
+              {useRow && !!configureData.dataKey && (
+                <>
+                  <div className='dashboard-data-designer-modal__checkbox'>
+                    <CheckBox
+                      id={`${id}-configure-multiple-visualizations`}
+                      fieldName='configureMultipleVisualizations'
+                      label='Configure Multiple Visualizations'
+                      value={multiViz}
+                      tooltip={
+                        <Tooltip style={{ textTransform: 'none' }}>
+                          <Tooltip.Target>
+                            <Icon display='question' style={{ marginLeft: '0.5rem' }} />
+                          </Tooltip.Target>
+                          <Tooltip.Content>
+                            <p>
+                              You can select a column where for each unique value in the column the configuration for
+                              the row will be repeated in to the data preview.
+                            </p>
+                          </Tooltip.Content>
+                        </Tooltip>
+                      }
+                      updateField={(section, subsection, fieldName, value) => updateMultiViz(value)}
+                    />
+                  </div>
+                  {multiViz && (
+                    <>
+                      <div className='dashboard-data-designer-modal__checkbox'>
+                        <CheckBox
+                          id={`${id}-expand-collapse-all`}
+                          fieldName='expandCollapseAllButtons'
+                          label='Add Expand/Collapse All buttons'
+                          value={row.expandCollapseAllButtons ?? false}
+                          updateField={(section, subsection, fieldName, value) => setExpandCollapseAllButtons(value)}
+                        />
+                      </div>
+                      <Select
+                        options={Object.keys(
+                          row.data?.[0] ||
+                            configureData.data?.[0] ||
+                            config.datasets[configureData.dataKey]?.data?.[0] ||
+                            {}
+                        )}
+                        value={row.multiVizColumn || ''}
+                        label='Multi-Visualization Column'
+                        initial='--Select--'
+                        updateField={(section, subsection, fieldName, value) => setMultiVizColumn(value)}
+                        required
+                      />
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+            <aside
+              id={`${id}-preview-pane`}
+              className='dashboard-data-designer-modal__preview'
+              aria-label='Data preview panel'
+              hidden={!showPreview}
+              onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented) return
+                event.stopPropagation()
+                setShowPreview(false)
+                document.getElementById(`${id}-preview-toggle`)?.focus()
+              }}
+            >
+              <DataPreviewPanel
+                activeTab={activeTab}
+                onTabChange={setActiveTab}
+                data={previewSource}
+                formattedData={formattedPreview}
+                dataDescription={configureData.dataDescription}
+                sampleLabels={{ original: 'Original rows', formatted: 'Formatted rows' }}
+                emptyMessage={
+                  configureData.dataKey
                     ? 'No source rows are available to preview.'
-                    : 'Select a dataset in Configure Data to preview its original rows.'}
-                </p>
-              ))}
-          </div>
-          <div
-            id={`${id}-formatted-panel`}
-            role='tabpanel'
-            aria-labelledby={`${id}-formatted-tab`}
-            hidden={activeTab !== 'formatted'}
-            tabIndex={0}
-          >
-            {activeTab === 'formatted' &&
-              (Array.isArray(formattedPreview) ? (
-                <DataComparisonSample data={formattedPreview} label='Formatted rows' live />
-              ) : (
-                <p className='data-comparison__incomplete'>
-                  {!configureData.dataKey
-                    ? 'Select a dataset in Configure Data to preview its formatted rows.'
-                    : missingRoles.length
-                    ? `Assign the remaining column roles in Configure Data (${missingRoles.join(', ')}).`
-                    : 'The formatted preview appears when the data configuration produces rows.'}
-                </p>
-              ))}
+                    : 'Select a dataset to preview its data.'
+                }
+                formattingHint='The formatted preview appears when the data configuration produces rows.'
+              >
+                {showPreview && previewSource?.length ? (
+                  <DataPreviewTable key={configureData.dataKey} data={previewSource} label='Original rows' />
+                ) : null}
+              </DataPreviewPanel>
+            </aside>
           </div>
         </Modal.Content>
-        {canContinue && !(useRow && configureData.dataKey && multiViz && !row.multiVizColumn) && (
+        {canContinue && configureData.dataKey && !(useRow && multiViz && !row.multiVizColumn) && (
           <Modal.Footer>
             <Button variant='primary' onClick={() => overlay?.actions.toggleOverlay()}>
               Continue

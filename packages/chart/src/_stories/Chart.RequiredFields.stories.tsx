@@ -72,7 +72,7 @@ export const CompletesDataSeries: Story = {
     ])
     expect(canvasElement.querySelector('.cove-visualization__body')).toBeNull()
     expect(canvas.queryByText("I'm Done")).not.toBeInTheDocument()
-    expect(canvasElement.querySelector('.alert-info button[aria-label="Close"]')).toBeNull()
+    expect(canvasElement.querySelector('.alert-info button[aria-label="Dismiss alert"]')).toBeNull()
 
     await assertRequiredFieldNavigation(context, 'Data Series', 'Add Data Series', 'data-series')
     await assertRequiredFieldNavigation(context, 'Date/Category Axis', 'Data Key', 'date-category-axis')

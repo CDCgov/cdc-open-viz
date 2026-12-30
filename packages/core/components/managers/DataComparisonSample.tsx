@@ -1,30 +1,8 @@
 import { useId } from 'react'
+import { formatDataPreviewValue } from '../../helpers/formatDataPreviewValue'
+import './data-preview-table.css'
 
 const SAMPLE_SIZE = 5
-
-const formatSampleValue = (value: unknown): string => {
-  if (value === undefined) return '—'
-  if (typeof value === 'bigint') return `${value}n`
-  if (value === null || typeof value !== 'object') return String(value)
-
-  const ancestors: object[] = []
-
-  try {
-    return (
-      JSON.stringify(value, function (_key, entry) {
-        if (typeof entry === 'bigint') return `${entry}n`
-        if (entry && typeof entry === 'object') {
-          while (ancestors.length && ancestors[ancestors.length - 1] !== this) ancestors.pop()
-          if (ancestors.includes(entry)) return '[Circular]'
-          ancestors.push(entry)
-        }
-        return entry
-      }) ?? '—'
-    )
-  } catch {
-    return 'Unable to display this value.'
-  }
-}
 
 const DataComparisonSample = ({ data, label, live = false }: { data: unknown[]; label: string; live?: boolean }) => {
   const headingId = useId()
@@ -43,12 +21,15 @@ const DataComparisonSample = ({ data, label, live = false }: { data: unknown[]; 
       </div>
       {columns.length > 0 ? (
         <div
-          className='table-responsive data-comparison__table'
+          className='table-responsive data-preview-table__scroll data-comparison__table'
           role='region'
           aria-label={`${label} sample`}
           tabIndex={0}
         >
-          <table className='table table-striped data-table table-sm' aria-labelledby={headingId}>
+          <table
+            className='table table-striped data-table table-sm data-preview-table data-preview-table--sample'
+            aria-labelledby={headingId}
+          >
             <thead>
               <tr>
                 {columns.map(column => (
@@ -63,7 +44,7 @@ const DataComparisonSample = ({ data, label, live = false }: { data: unknown[]; 
                 <tr key={index}>
                   {columns.map(column => {
                     const value = Object.prototype.hasOwnProperty.call(row, column) ? row[column] : undefined
-                    const display = formatSampleValue(value)
+                    const display = formatDataPreviewValue(value)
                     return (
                       <td key={column} title={display}>
                         {display}

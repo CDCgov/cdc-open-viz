@@ -1,6 +1,9 @@
 import { useId, useMemo } from 'react'
 
-import type { DataDescription } from '@cdc/core/types/DataDescription'
+import type { DataDescription } from '../../types/DataDescription'
+
+import './data-description.css'
+import './data-preview-table.css'
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 8 })
 const scientificFormat = new Intl.NumberFormat(undefined, { notation: 'scientific', maximumSignificantDigits: 8 })
@@ -165,12 +168,12 @@ const DataDescriptionPanel = ({ data, sampleSize, dataDescription }: DataDescrip
       ) : (
         <>
           <div
-            className='table-responsive data-description__table'
+            className='table-responsive data-preview-table__scroll data-description__table data-description__column-summary'
             role='region'
             aria-label='Column summary'
             tabIndex={0}
           >
-            <table className='table table-striped data-table table-sm'>
+            <table className='table table-striped data-table table-sm data-preview-table data-preview-table--summary'>
               <caption>Column summary</caption>
               <thead>
                 <tr>
@@ -209,8 +212,13 @@ const DataDescriptionPanel = ({ data, sampleSize, dataDescription }: DataDescrip
             Distinct counts use the original values and are available for columns without arrays or objects.
           </p>
 
-          <div className='table-responsive data-description__table' role='region' aria-label='First rows' tabIndex={0}>
-            <table className='table table-striped data-table table-sm'>
+          <div
+            className='table-responsive data-preview-table__scroll data-description__table'
+            role='region'
+            aria-label='First rows'
+            tabIndex={0}
+          >
+            <table className='table table-striped data-table table-sm data-preview-table data-preview-table--sample'>
               <caption>
                 First {sample.length} {sample.length === 1 ? 'row' : 'rows'}
               </caption>

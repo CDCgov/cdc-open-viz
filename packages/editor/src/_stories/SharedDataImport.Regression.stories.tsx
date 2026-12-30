@@ -60,7 +60,6 @@ const importFlow = ({ canvasElement, step }: PlayContext) => {
   }
 
   const describeLayout = async (orientation: 'Vertical' | 'Horizontal', answer: 'One Series' | 'Multiple Series') => {
-    expect(canvas.queryByRole('button', configureName)).not.toBeInTheDocument()
     const layout = canvas.getByRole('button', { name: new RegExp(`^${orientation}`) })
     await interact(`Choose ${orientation.toLowerCase()} data`, layout, async () => {
       await user.click(layout)
@@ -102,6 +101,10 @@ const importLineCsv = async (context: PlayContext, csv: string, columns: string[
     expect(flow.canvas.getByRole('heading', { name: 'Data Preview' })).toBeVisible()
     assertPreview(table as HTMLElement, columns, rows)
   })
+  expect(flow.canvas.getByRole('button', { name: /^Vertical/, pressed: true })).toBeVisible()
+  expect(flow.canvas.getByRole('button', { name: 'One Series', pressed: true })).toBeVisible()
+  expect(flow.canvas.getByText(/COVE assumes your data is/)).toBeVisible()
+  expect(flow.canvas.getByRole('button', configureName)).toBeEnabled()
   return flow
 }
 
@@ -323,7 +326,8 @@ export const UseSingleSeriesMapSample: Story = {
       ])
     })
 
-    await flow.describeLayout('Vertical', 'One Series')
+    expect(canvas.getByRole('button', { name: /^Vertical/, pressed: true })).toBeVisible()
+    expect(canvas.getByRole('button', { name: 'One Series', pressed: true })).toBeVisible()
     expect(canvas.queryByRole('button', { name: 'Series are in separate columns' })).not.toBeInTheDocument()
     await flow.configure()
 

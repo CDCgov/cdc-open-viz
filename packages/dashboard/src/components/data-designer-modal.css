@@ -1,5 +1,5 @@
 .cove-overlay__container:has(> .dashboard-data-designer-modal) {
-  max-width: 56rem;
+  max-width: 75rem;
   width: calc(100% - 2rem);
 }
 
@@ -18,42 +18,106 @@
 .dashboard-data-designer-modal .cove-modal__header h2 {
   font: inherit;
   margin: 0;
-  padding-right: 2rem;
 }
 
 .dashboard-data-designer-modal .cove-modal__header {
-  padding: 1rem 1rem 0;
+  align-items: center;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.75rem 3rem 0.75rem 1rem;
 }
 
-.dashboard-data-designer-modal__tabs {
+.dashboard-data-designer-modal .cove-modal--close {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.dashboard-data-designer-modal__sidebar-icon {
+  border: 1.5px solid currentColor;
+  border-radius: 0.1875rem;
+  box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-top: 0.75rem;
+  flex: none;
+  height: 0.875rem;
+  justify-content: flex-end;
+  margin-inline-end: 0.5rem;
+  overflow: hidden;
+  width: 1.125rem;
 }
 
-.dashboard-data-designer-modal__tabs button {
-  background: transparent;
-  border: 0;
-  border-bottom: 4px solid transparent;
-  color: var(--mediumGray);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 400;
-  padding: 0.5rem;
+.dashboard-data-designer-modal__sidebar-icon::after {
+  border-inline-start: 1.5px solid currentColor;
+  content: '';
+  width: 35%;
 }
 
-.dashboard-data-designer-modal__tabs button[aria-selected='true'] {
-  border-bottom-color: var(--primary);
-  color: var(--darkGray);
-  font-weight: 700;
+[aria-expanded='true'] > .dashboard-data-designer-modal__sidebar-icon::after {
+  background: currentColor;
 }
 
 .dashboard-data-designer-modal .cove-modal__content {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
+  padding: 0 !important;
+}
+
+.dashboard-data-designer-modal__workspace {
+  --preview-width: 100%;
+
+  display: flex;
+  flex: 1;
+  min-height: min(20rem, 50dvh);
+  overflow: hidden;
+  position: relative;
+}
+
+.dashboard-data-designer-modal__settings,
+.dashboard-data-designer-modal__preview:not([hidden]) {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 1rem;
+}
+
+.dashboard-data-designer-modal__settings,
+.dashboard-data-designer-modal__preview .data-preview-panel__content {
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.dashboard-data-designer-modal__settings {
+  width: 100%;
+}
+
+.dashboard-data-designer-modal__preview {
+  background: var(--gray2);
+  border-inline-start: 1px solid var(--borderGray);
+  display: flex;
+  flex-direction: column;
+  inset: 0 0 0 auto;
+  position: absolute;
+  width: var(--preview-width);
+}
+
+.dashboard-data-designer-modal__preview .data-preview-panel__content {
+  min-height: 0;
+}
+
+@media (width < 900px) {
+  .dashboard-data-designer-modal__workspace[data-preview-open='true'] .dashboard-data-designer-modal__settings {
+    visibility: hidden;
+  }
+}
+
+@media (width >= 900px) {
+  .dashboard-data-designer-modal__workspace {
+    --preview-width: 50%;
+  }
+
+  .dashboard-data-designer-modal__workspace[data-preview-open='true'] .dashboard-data-designer-modal__settings {
+    width: calc(100% - var(--preview-width));
+  }
 }
 
 .dashboard-data-designer-modal .cove-modal__footer {
@@ -117,50 +181,11 @@
   padding: 0;
 }
 
-.dashboard-data-designer-modal .data-comparison__heading {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  justify-content: space-between;
-  margin-bottom: 0.5rem;
-}
-
-.dashboard-data-designer-modal .data-comparison__heading h3 {
-  font-size: 1rem;
-  margin: 0;
-}
-
-.dashboard-data-designer-modal .data-comparison__heading span {
-  color: var(--mediumGray);
-  font-size: 0.8rem;
-}
-
-.dashboard-data-designer-modal .data-comparison__table {
-  overflow-x: auto;
-}
-
-.dashboard-data-designer-modal .data-comparison__table table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.dashboard-data-designer-modal .data-comparison__table th,
-.dashboard-data-designer-modal .data-comparison__table td {
+.dashboard-data-designer-modal__preview .data-preview-table :is(th, td) {
   border: 1px solid var(--cool-gray-10);
-  max-width: 16rem;
-  overflow: hidden;
   padding: 0.5rem 0.65rem;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.dashboard-data-designer-modal .data-comparison__table th {
-  background: var(--primary);
-  color: var(--white);
-}
-
-.dashboard-data-designer-modal .data-comparison__table tbody tr:nth-child(odd) {
+.dashboard-data-designer-modal__preview .data-preview-table tbody tr:nth-child(odd) {
   background: var(--silver);
 }

@@ -1,0 +1,53 @@
+.data-description {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.data-description__shape,
+.data-description__note {
+  margin: 0;
+}
+
+.data-description__note {
+  color: var(--mediumGray);
+  font-size: 0.875rem;
+}
+
+.cove-visualization .data-description > .data-description__selections {
+  background: var(--white);
+  border: 1px solid var(--borderGray);
+  border-radius: 0.25rem;
+  padding: 1rem 1.25rem;
+}
+
+.data-description__selections h3 {
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.data-description__selections dl {
+  display: grid;
+  gap: 0.75rem 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  margin: 0;
+}
+
+.data-description__selections dt {
+  color: var(--mediumGray);
+  font-size: 0.875rem;
+}
+
+.data-description__selections dd {
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.data-description__table caption {
+  caption-side: top;
+  color: inherit;
+  font-weight: 700;
+  padding: 0 0 0.5rem;
+  text-align: left;
+}

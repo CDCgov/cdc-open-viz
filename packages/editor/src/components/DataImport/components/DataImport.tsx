@@ -29,6 +29,7 @@ import Button from '@cdc/core/components/elements/Button'
 import { isSolrCsv, isSolrJson } from '@cdc/core/helpers/isSolr'
 import { addCsvCacheBuster } from '@cdc/core/helpers/csvCacheBuster'
 import { type Visualization } from '@cdc/core/types/Visualization'
+import { DEFAULT_DATA_LAYOUT } from '@cdc/core/types/DataDescription'
 import { type DataSet } from '@cdc/core/types/DataSet'
 
 import './data-import.css'
@@ -88,6 +89,7 @@ const DataImport = () => {
   const [editingStandaloneSource, setEditingStandaloneSource] = useState(false)
   const [previewRequest, setPreviewRequest] = useState(0)
   const [remotePreview, setRemotePreview] = useState<RemotePreview>()
+  const [defaultsSelected, setDefaultsSelected] = useState(false)
   const previewPane = useRef<HTMLDivElement>(null)
   const [pendingReplacement, setPendingReplacement] = useState<PendingDataReplacement>(undefined)
   const datasetName =
@@ -102,6 +104,8 @@ const DataImport = () => {
   ) {
     standaloneRawData.current = config.data
   }
+  const comparisonData = config.data?.length ? standaloneRawData.current ?? config.data : config.data
+
   const setEditingDataset = (datasetKey: string) => {
     _setEditingDataset(datasetKey)
     setNewDatasetName(undefined)
@@ -118,6 +122,7 @@ const DataImport = () => {
   }
 
   const commitReplacement = (pending: PendingDataReplacement) => {
+    setDefaultsSelected(false)
     if (!pending.datasetKey) standaloneRawData.current = pending.newData
     const replacementConfig = buildReplacementConfig(pending, keepURL)
     setConfig(applyAutoDetectedDateParseFormat(replacementConfig, pending.newData as Record<string, unknown>[]))
@@ -311,6 +316,12 @@ const DataImport = () => {
             newData as Record<string, unknown>[]
           )
 
+          const isFirstImport = !currentSource.data?.length && !currentSource.dataFileName && !currentSource.dataUrl
+          const selectDefaults =
+            usesStandaloneDataDesigner && isFirstImport && configWithAutoDetectedDateFormat.dataDescription == null
+          const dataDescription =
+            configWithAutoDetectedDateFormat.dataDescription ??
+            (selectDefaults ? { ...DEFAULT_DATA_LAYOUT } : undefined)
           let newConfig = {
             ...configWithAutoDetectedDateFormat,
             data: newData,
@@ -319,7 +330,8 @@ const DataImport = () => {
             dataFileFormat: mimeType === 'text/csv' ? 'CSV' : 'JSON',
             dataFileName: fileSource, // new file source
             dataFileSourceType: fileSourceType, // new file source type
-            formattedData: transform.developerStandardize(newData, configWithAutoDetectedDateFormat.dataDescription)
+            dataDescription,
+            formattedData: transform.developerStandardize(newData, dataDescription)
           }
           if (setDataURL) {
             newConfig.dataUrl = fileSource
@@ -327,6 +339,7 @@ const DataImport = () => {
             delete newConfig.dataUrl
           }
           setConfig(markFileToUrlConversion(newConfig, config, newConfig))
+          setDefaultsSelected(selectDefaults)
         }
       }
 
@@ -465,22 +478,10 @@ const DataImport = () => {
     })
   }, [config, dispatch, remotePreview, usesStandaloneDataDesigner])
 
-  // todo: code repetition in Widget.jsx?
-  const updateDescriptionProp = (datasetKey, key, value) => {
-    if (config.type === 'dashboard') {
-      let dataDescription = { ...config.datasets[datasetKey].dataDescription, [key]: value }
-      let formattedData = transform.developerStandardize(config.datasets[datasetKey].data, dataDescription)
-
-      let newDatasets = { ...config.datasets }
-      newDatasets[datasetKey] = { ...newDatasets[datasetKey], dataDescription, formattedData }
-
-      setConfig({ ...config, datasets: newDatasets })
-    } else {
-      let dataDescription = { ...config.dataDescription, [key]: value }
-      let formattedData = transform.developerStandardize(config.data, dataDescription)
-
-      setConfig({ ...config, formattedData, dataDescription })
-    }
+  const updateDescriptionProp = (key, value) => {
+    setDefaultsSelected(false)
+    const layout = transform.updateDataLayout(comparisonData, config.dataDescription, { [key]: value })
+    setConfig({ ...config, ...layout })
   }
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop })
@@ -676,6 +677,7 @@ const DataImport = () => {
       setEditingStandaloneSource(false)
       setReplacingFileWithUrl(false)
       setRemotePreview(undefined)
+      setDefaultsSelected(false)
       setExternalURL('')
       setKeepURL(false)
       setErrors([])
@@ -961,7 +963,6 @@ const DataImport = () => {
     </>
   )
 
-  const comparisonData = config.data?.length ? standaloneRawData.current || config.data : config.data
   const showDataComparison = usesStandaloneDataDesigner && Array.isArray(comparisonData) && comparisonData.length > 0
 
   const isDashboard = config.type === 'dashboard'
@@ -1197,9 +1198,11 @@ const DataImport = () => {
 
             {showDataDesigner && (
               <DataDesigner
+                defaultsSelected={defaultsSelected}
+                onDismissDefaults={() => setDefaultsSelected(false)}
                 visualizationKey={null}
                 configureData={configureData}
-                updateDescriptionProp={(key, value) => updateDescriptionProp(configureData.dataFileName, key, value)}
+                updateDescriptionProp={updateDescriptionProp}
                 config={config}
                 setConfig={setConfig}
                 headerAction={
@@ -1208,6 +1211,7 @@ const DataImport = () => {
                       type='button'
                       variant='secondary'
                       onClick={() => {
+                        setDefaultsSelected(false)
                         dispatch({
                           type: 'EDITOR_SAVE',
                           payload: {
