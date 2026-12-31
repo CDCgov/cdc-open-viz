@@ -1,10 +1,12 @@
 import React from 'react'
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import CdcDashboardComponent from '../CdcDashboardComponent'
 import type { InitialState } from '../types/InitialState'
 import Header from '../components/Header'
 import { DashboardContext, DashboardDispatchContext } from '../DashboardContext'
+import { getFilteredData } from '../helpers/getFilteredData'
+import fetchRemoteData from '@cdc/core/helpers/fetchRemoteData'
 
 class ResizeObserverMock {
   observe() {}
@@ -125,6 +127,313 @@ const expectElementBefore = (first: Element | null, second: Element | null) => {
 }
 
 describe('CdcDashboardComponent', () => {
+  it.each([
+    ['File Name', 'Filter Change', true],
+    ['Query String', 'Filter Change', true],
+    ['File Name', 'Apply Button', true],
+    ['Query String', 'Apply Button', true],
+    ['File Name', 'Filter Change', undefined],
+    ['Query String', 'Apply Button', false]
+  ])('recovers scroll for %s, %s, preserve=%s', async (filterBy, filterBehavior, preserveScrollPosition) => {
+    const options = ['first', 'same', 'older', 'replace']
+    const mapData = { data: [{ view: 'map' }], dataMetadata: {} }
+    const summaryData = { data: [{ view: 'summary' }], dataMetadata: {} }
+    const optionsRequest = vi.spyOn(window, 'fetch').mockResolvedValue({
+      json: async () => options.map(location => ({ location }))
+    } as Response)
+    const datasetRequest = vi.mocked(fetchRemoteData).mockResolvedValue(mapData)
+    const initialState = makeDashboardPreviewState({
+      dashboard: {
+        sharedFilters: [
+          {
+            key: 'Select location',
+            type: 'urlfilter',
+            filterBy,
+            active: 'first',
+            showDropdown: true,
+            apiFilter: { apiEndpoint: '/options.json', valueSelector: 'location' },
+            fileNameTargets: filterBy === 'File Name' ? [{ datasetKey: 'datasetA', fileName: '${value}' }] : undefined
+          }
+        ]
+      },
+      visualizations: {
+        filters: {
+          type: 'dashboardFilters',
+          sharedFilterIndexes: [0],
+          stickyFilters: true,
+          preserveScrollPosition,
+          filterBehavior
+        },
+        map: makeMarkupVisualization('Map result'),
+        summary: makeMarkupVisualization('Summary result')
+      },
+      rows: [
+        { columns: [{ width: 12, widget: 'filters' }] },
+        ...['map', 'summary'].map(widget => ({
+          columns: [{ width: 12, widget }],
+          dashboardCondition: {
+            id: widget,
+            datasetKey: 'datasetA',
+            operator: 'columnHasAnyValue',
+            columnName: 'view',
+            values: [widget]
+          }
+        }))
+      ],
+      datasets: { datasetA: { dataUrl: '/first.json', data: mapData.data } }
+    })
+    initialState.data = { datasetA: mapData.data }
+    initialState.filteredData = getFilteredData(initialState)
+
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    let dockedFormTop = 0
+    const geometry = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.matches('.cdc-dashboard-inner-container')) return new DOMRect(0, -400, 400, 1600)
+        if (this.matches('form')) return new DOMRect(0, this.hasAttribute('data-docked') ? dockedFormTop : -30, 400, 90)
+        return new DOMRect(0, -200, 400, 800)
+      })
+
+    try {
+      render(<CdcDashboardComponent initialState={initialState} interactionLabel='dashboard-test' isEditor={false} />)
+      await flushAsyncWork()
+      const filter = screen.getByLabelText('Select location')
+      filter.closest<HTMLElement>('.row')!.style.marginBottom = '27px'
+      expect(filter.closest('form')).toHaveAttribute('data-docked')
+
+      const map = screen.getByText('Map result')
+      const changeLocation = async (value: string) => {
+        const requestCount = datasetRequest.mock.calls.length
+        fireEvent.change(filter, { target: { value } })
+        if (filterBehavior === 'Apply Button') {
+          expect(datasetRequest).toHaveBeenCalledTimes(requestCount)
+          expect(screen.getByText('Map result')).toBe(map)
+          expect(scroll).not.toHaveBeenCalled()
+          fireEvent.click(screen.getByRole('button', { name: 'GO!' }))
+        }
+        await flushAsyncWork()
+      }
+
+      await changeLocation('same')
+      expect(screen.getByText('Map result')).toBe(map)
+      if (preserveScrollPosition) expect(scroll).not.toHaveBeenCalled()
+      else expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: -317, behavior: 'instant' })
+      scroll.mockClear()
+
+      let finishOlder!: (data: typeof mapData) => void
+      let finishLatest!: (data: typeof summaryData) => void
+      datasetRequest.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishOlder = resolve
+          })
+      )
+      datasetRequest.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishLatest = resolve
+          })
+      )
+
+      await changeLocation('older')
+      await changeLocation('replace')
+      const requestUrl = new URL(datasetRequest.mock.lastCall![0])
+      if (filterBy === 'File Name') expect(requestUrl.pathname).toBe('/replace.json')
+      else expect(requestUrl.searchParams.get('location')).toBe('"replace"')
+      expect(screen.getByText('Map result')).toBe(map)
+      expect(scroll).not.toHaveBeenCalled()
+
+      // A shorter dashboard can push the sticky form above the viewport before the response commits.
+      dockedFormTop = -340
+      await act(async () => finishLatest(summaryData))
+      expect(screen.getByText('Summary result')).toBeInTheDocument()
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: -317, behavior: 'instant' })
+
+      await act(async () => finishOlder(mapData))
+      expect(screen.getByText('Summary result')).toBeInTheDocument()
+      expect(filter).toHaveValue('replace')
+      expect(scroll).toHaveBeenCalledTimes(1)
+    } finally {
+      datasetRequest.mockReset()
+      optionsRequest.mockRestore()
+      geometry.mockRestore()
+      scroll.mockRestore()
+    }
+  })
+
+  it.each(['Filter Change', 'Apply Button'])('recovers scroll if %s removes the visible row', async filterBehavior => {
+    const locations = ['National', 'Alabama', 'California']
+    const data = locations.map(location => ({ location }))
+    const initialState = makeDashboardPreviewState({
+      dashboard: {
+        sharedFilters: [
+          {
+            key: 'Select location',
+            type: 'datafilter',
+            columnName: 'location',
+            active: 'National',
+            defaultValue: 'National',
+            values: locations,
+            showDropdown: true
+          }
+        ]
+      },
+      visualizations: {
+        filters: {
+          type: 'dashboardFilters',
+          sharedFilterIndexes: [0],
+          stickyFilters: true,
+          preserveScrollPosition: true,
+          filterBehavior
+        },
+        national: makeMarkupVisualization('National results'),
+        alabamaSummary: makeMarkupVisualization('Alabama summary'),
+        states: makeMarkupVisualization('State results')
+      },
+      rows: [
+        { columns: [{ width: 12, widget: 'filters' }] },
+        ...[
+          { widget: 'national', values: ['National'] },
+          { widget: 'alabamaSummary', values: ['Alabama'] },
+          { widget: 'states', values: ['Alabama', 'California'] }
+        ].map(({ widget, values }) => ({
+          columns: [{ width: 12, widget }],
+          dashboardCondition: {
+            id: widget,
+            datasetKey: 'datasetA',
+            operator: 'columnHasAnyValue',
+            columnName: 'location',
+            values
+          }
+        }))
+      ],
+      datasets: { datasetA: { data } }
+    })
+    initialState.data = { datasetA: data }
+    initialState.filteredData = getFilteredData(initialState)
+
+    render(<CdcDashboardComponent initialState={initialState} interactionLabel='dashboard-test' isEditor={false} />)
+    await flushAsyncWork()
+
+    const filter = screen.getByLabelText('Select location')
+    const filterRow = filter.closest<HTMLElement>('.row')!
+    filterRow.style.marginBottom = '27px'
+    let resultTop = -200
+    let stateRowHeight = 0
+    const geometry = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.matches('.cdc-dashboard-inner-container')) return new DOMRect(0, -400, 400, 1600)
+        if (this.matches('.cdc-header-mobile__title')) return new DOMRect(0, -60, 400, 60)
+        if (this.matches('form')) return new DOMRect(0, this.hasAttribute('data-docked') ? 0 : -30, 400, 90)
+        if (this === filterRow) return new DOMRect(0, -300, 400, 150)
+        if (this.matches('[data-row-index="2"]')) return new DOMRect(0, -100, 400, 150)
+        return new DOMRect(0, resultTop, 400, this.matches('[data-row-index="3"]') ? stateRowHeight : 800)
+      })
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    const changeLocation = async (value: string, currentResult: HTMLElement) => {
+      const scrollCount = scroll.mock.calls.length
+      fireEvent.change(filter, { target: { value } })
+      if (filterBehavior === 'Apply Button') {
+        expect(currentResult).toBeInTheDocument()
+        expect(scroll).toHaveBeenCalledTimes(scrollCount)
+        fireEvent.click(screen.getByRole('button', { name: 'GO!' }))
+        await flushAsyncWork()
+      }
+    }
+
+    try {
+      await act(async () => {
+        fireEvent.scroll(window)
+        await new Promise(resolve => window.requestAnimationFrame(resolve))
+      })
+      expect(filter.closest('form')).toHaveAttribute('data-docked')
+
+      filter.focus()
+      await changeLocation('Alabama', screen.getByText('National results'))
+      expect(screen.getByText('Alabama summary')).toBeInTheDocument()
+      expect(screen.getByText('State results')).toBeInTheDocument()
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: -217, behavior: 'instant' })
+      expect(filter).toHaveFocus()
+
+      stateRowHeight = 800
+      const stateResult = screen.getByText('State results')
+      await changeLocation('California', stateResult)
+      expect(screen.queryByText('Alabama summary')).not.toBeInTheDocument()
+      expect(screen.getByText('State results')).toBe(stateResult)
+      expect(scroll).toHaveBeenCalledTimes(1)
+
+      resultTop = 120
+      await changeLocation('National', stateResult)
+      expect(screen.getByText('National results')).toBeInTheDocument()
+      expect(scroll).toHaveBeenCalledTimes(1)
+
+      if (filterBehavior === 'Apply Button') {
+        render(<div className='cdc-header-mobile__title' style={{ position: 'fixed', visibility: 'visible' }} />)
+        expect(filter.closest('form')).toHaveAttribute('data-docked')
+        fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+
+        expect(screen.queryByText('National results')).not.toBeInTheDocument()
+        expect(screen.getByText('Please complete your selection to continue.')).toBeInTheDocument()
+        expect(scroll).toHaveBeenCalledTimes(2)
+        expect(scroll).toHaveBeenLastCalledWith({ top: -360, behavior: 'instant' })
+      }
+    } finally {
+      geometry.mockRestore()
+      scroll.mockRestore()
+    }
+  })
+
+  it.each([undefined, true])(
+    'groups scrolling content around the filter only when docking is enabled (%s)',
+    async stickyFilters => {
+      const initialState = makeDashboardPreviewState({
+        dashboard: {
+          title: 'Dashboard Title',
+          titleStyle: 'small',
+          sharedFilters: [
+            { key: 'Select location', type: 'datafilter', columnName: 'State', values: ['CA'], showDropdown: true }
+          ]
+        },
+        visualizations: {
+          before: makeMarkupVisualization('Before filters'),
+          filters: { type: 'dashboardFilters', sharedFilterIndexes: [0], stickyFilters },
+          after: makeMarkupVisualization('After filters'),
+          tableWidget: makeTableVisualization()
+        },
+        rows: ['before', 'filters', 'after', 'tableWidget'].map(widget => ({ columns: [{ width: 12, widget }] }))
+      })
+
+      const { container } = render(
+        <CdcDashboardComponent initialState={initialState} interactionLabel='dashboard-test' isEditor={false} />
+      )
+      await flushAsyncWork()
+
+      const dashboard = container.querySelector('.cdc-dashboard-inner-container')
+      const filterRow = dashboard?.querySelector('[data-row-index="1"]')
+      const [before, after] = dashboard?.querySelectorAll('.cdc-dashboard-scroll-content') ?? []
+      expect(filterRow).toContainElement(screen.getByLabelText('Select location'))
+      expect(filterRow?.parentElement).toBe(dashboard)
+
+      if (stickyFilters) {
+        expect(before?.parentElement).toBe(dashboard)
+        expect(after?.parentElement).toBe(dashboard)
+        expect(before).toHaveTextContent('Dashboard Title')
+        expect(before).toContainElement(screen.getByText('Before filters'))
+        expect(after?.querySelector(':scope > [data-row-index="2"]')).toContainElement(
+          screen.getByText('After filters')
+        )
+        expect(after?.querySelector(':scope > [data-row-index="3"]')).toBeInTheDocument()
+        expectElementBefore(before, filterRow)
+        expectElementBefore(filterRow, after)
+      } else {
+        expect(before).toBeUndefined()
+        expect(dashboard?.querySelectorAll(':scope > [data-row-index]')).toHaveLength(4)
+      }
+    }
+  )
+
   it('renders dashboard markup through the shared visualization shell', () => {
     const initialState = {
       config: {

@@ -126,10 +126,11 @@ describe('addVisualization', () => {
     )
   })
 
-  it('creates dashboard filters with grey background disabled by default', () => {
+  it('creates dashboard filters with a white background and omits stickyFilters', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.3456789)
 
-    expect(addVisualization('dashboardFilters', '')).toMatchObject({
+    const visualization = addVisualization('dashboardFilters', '')
+    expect(visualization).toMatchObject({
       uid: 'dashboardFilters-cfzzt7g4',
       type: 'dashboardFilters',
       sharedFilterIndexes: [],
@@ -138,6 +139,7 @@ describe('addVisualization', () => {
         grayBackground: false
       }
     })
+    expect(visualization).not.toHaveProperty('stickyFilters')
   })
 
   it('avoids existing visualization ids when caller provides a uniqueness scope', () => {

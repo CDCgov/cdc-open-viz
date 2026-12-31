@@ -18,6 +18,8 @@ import { updateChildFilters } from '../../helpers/updateChildFilters'
 import { publishAnalyticsEvent } from '@cdc/core/helpers/metrics/helpers'
 import { getVizTitle, getVizSubType } from '@cdc/core/helpers/metrics/utils'
 import { hasVisibleDashboardFiltersForIndexes } from '../../helpers/filterVisibility'
+import { getDatasetKeys } from '../../helpers/reloadURLHelpers'
+import { prepareStickyFilterScroll, type CaptureFilterScroll } from './useDashboardFilterScroll'
 
 type DropdownOption = {
   value: string | number
@@ -45,6 +47,8 @@ type DashboardFiltersProps = {
   setConfig: (config: DashboardFilters) => void
   currentViewport?: ViewPort
   interactionLabel: string
+  enableStickyFilters?: boolean
+  captureFilterScroll?: CaptureFilterScroll
 }
 
 const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
@@ -53,11 +57,15 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
   setConfig: updateConfig,
   currentViewport,
   isEditor = false,
-  interactionLabel = ''
+  interactionLabel = '',
+  enableStickyFilters = false,
+  captureFilterScroll: captureScroll
 }) => {
   const state = useContext(DashboardContext)
   const { config: dashboardConfig, reloadURLData, loadAPIFilters, setAPIFilterDropdowns, setAPILoading } = state
   const dispatch = useContext(DashboardDispatchContext)
+  const captureFilterScroll: CaptureFilterScroll = target =>
+    captureScroll?.(target, visualizationConfig.preserveScrollPosition === true)
 
   // Track filter version to prevent stale async updates from overwriting cleared filters
   const filterVersionRef = useRef(0)
@@ -66,7 +74,8 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
     e.preventDefault() // prevent form submission
 
     // Increment version to invalidate any pending async filter operations from handleOnChange
-    filterVersionRef.current += 1
+    const operationVersion = ++filterVersionRef.current
+    const isStale = () => filterVersionRef.current !== operationVersion
 
     const dashboardConfig = {
       ...state.config.dashboard,
@@ -89,6 +98,13 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
     })
     if (allRequiredFiltersSelected) {
       const hasApplyBehavior = hasDashboardApplyBehavior(state.config.visualizations)
+      const stickyFilterReload =
+        enableStickyFilters &&
+        hasApplyBehavior &&
+        dashboardConfig.sharedFilters.some(filter => filter.type === 'urlfilter' && filter.apiFilter)
+          ? { isStale, beforeResultsCommit: captureFilterScroll?.('deferred-results') }
+          : undefined
+
       if (hasApplyBehavior) {
         const queryParams = getQueryParams()
         let needsQueryUpdate = false
@@ -108,13 +124,18 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
         if (needsQueryUpdate) {
           updateQueryString(queryParams)
         }
+
+        if (
+          enableStickyFilters &&
+          dashboardConfig.sharedFilters.every(filter => filter.type === 'datafilter' && !filter.apiFilter) &&
+          getDatasetKeys(state.config).every(key => !state.config.datasets?.[key]?.dataUrl)
+        ) {
+          // SET_SHARED_FILTERS recomputes local results before the reload path runs.
+          captureFilterScroll?.()
+        }
       }
       setAPILoading(true)
       dispatch({ type: 'SET_SHARED_FILTERS', payload: dashboardConfig.sharedFilters })
-
-      // Capture current version for this operation
-      const operationVersion = filterVersionRef.current
-      const isStale = () => filterVersionRef.current !== operationVersion
 
       const filterPromise = loadAPIFilters(
         dashboardConfig.sharedFilters,
@@ -131,7 +152,12 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
           }
 
           // First try to reload URL data (for filters that actually change the API call)
-          await reloadURLData(newFilters, loadedAPIFilterDropdowns)
+          if (stickyFilterReload) {
+            await reloadURLData(newFilters, loadedAPIFilterDropdowns, stickyFilterReload)
+            if (isStale()) return
+          } else {
+            await reloadURLData(newFilters, loadedAPIFilterDropdowns)
+          }
 
           // Set filters applied AFTER data is loaded to prevent "no data" flash
           if (hasApplyBehavior) {
@@ -150,6 +176,7 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
 
   const handleReset = e => {
     e.preventDefault()
+    captureFilterScroll?.('filters')
 
     // Increment version to invalidate any pending async filter operations
     filterVersionRef.current += 1
@@ -247,10 +274,24 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
       specifics: `key: ${newConfig.dashboard.sharedFilters[index]?.columnName || 'unknown'}, value: ${value}`
     })
 
+    const hasApplyBehavior = hasDashboardApplyBehavior(dashboardConfig.visualizations)
+    const selectedFilter = newSharedFilters[index]
+    const reloadsURLData = !hasApplyBehavior && selectedFilter.type === 'urlfilter' && !!selectedFilter.apiFilter
+    const isImmediateStickyChange = enableStickyFilters && !hasApplyBehavior
+    const operationVersion = isImmediateStickyChange ? ++filterVersionRef.current : filterVersionRef.current
+    const stickyFilterReload = isImmediateStickyChange
+      ? prepareStickyFilterScroll(
+          selectedFilter.type,
+          reloadsURLData,
+          captureFilterScroll,
+          () => filterVersionRef.current !== operationVersion
+        )
+      : undefined
+
     // sets the active filter option that the user just selected.
     dispatch({ type: 'SET_SHARED_FILTERS', payload: newSharedFilters })
 
-    if (hasDashboardApplyBehavior(dashboardConfig.visualizations)) {
+    if (hasApplyBehavior) {
       const isAutoSelectFilter = visualizationConfig.autoLoad
       const missingFilterSelections = newConfig.dashboard.sharedFilters.some(f => !f.active)
       const apiEndpoints = newSharedFilters.filter(f => f.apiFilter).map(f => f.apiFilter.apiEndpoint)
@@ -284,8 +325,9 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
       }
     } else {
       const updatedFilters = updateChildFilters(newSharedFilters, state.data)
-      if (newSharedFilters[index].type === 'urlfilter' && newSharedFilters[index].apiFilter) {
-        reloadURLData(updatedFilters)
+      if (reloadsURLData) {
+        if (stickyFilterReload) reloadURLData(updatedFilters, undefined, stickyFilterReload)
+        else reloadURLData(updatedFilters)
       } else {
         const clonedState = {
           ...state,
@@ -325,6 +367,7 @@ const DashboardFiltersWrapper: React.FC<DashboardFiltersProps> = ({
       showSubmit={visualizationConfig.filterBehavior === FilterBehavior.Apply && !visualizationConfig.autoLoad}
       filterSectionTitle={visualizationConfig.filterSectionTitle}
       filterIntro={visualizationConfig.filterIntro}
+      enableStickyFilters={enableStickyFilters}
       applyFilters={applyFilters}
       applyFiltersButtonText={visualizationConfig.applyFiltersButtonText}
       handleReset={

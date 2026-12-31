@@ -664,6 +664,18 @@
                 >
                 for more details.
               </p>
+              <template id="wide-preview-intro">
+                <div class="dfe-block">
+                  <p>
+                    This preview shows a wide visualization in a CDC page. The introduction stays in the standard
+                    content column alongside the On This Page links.
+                  </p>
+                  <p>
+                    Scroll through the visualization to check how its controls and results fit in the wider space. The
+                    source links below return to the standard column.
+                  </p>
+                </div>
+              </template>
               <div class="dfe-block dfe-block--cdcmodule cdc_page_element dfe-block--width-standard">
                 <div class="dfe-block__inner">
                   <div class="mb-3">
@@ -1492,6 +1504,14 @@
       <div class="cdc-page-to-top__bar"><i class="cdc-fa-solid cdc-fa-arrow-up"></i></div>
     </a>
 
+    <script>
+      if (new URLSearchParams(location.search).get('previewWidth') === 'wide') {
+        const visualizationBlock = document.getElementById('viz-wrapper').closest('.dfe-block')
+        const intro = document.getElementById('wide-preview-intro')
+        visualizationBlock.classList.replace('dfe-block--width-standard', 'dfe-block--width-wide')
+        intro.replaceWith(intro.content)
+      }
+    </script>
     <script src="https://www.cdc.gov/TemplatePackage/contrib/libs/bootstrap/5x/bootstrap.bundle.min.js?_=04929"></script>
     <script src="https://www.cdc.gov/TemplatePackage/contrib/libs/jquery/latest/jquery.js?_=04929"></script>
     <script src="https://www.cdc.gov/TemplatePackage/5.0/js/app.min.js?_=04929"></script>

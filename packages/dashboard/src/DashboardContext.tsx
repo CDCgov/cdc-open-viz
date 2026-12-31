@@ -7,12 +7,21 @@ import { SharedFilter } from './types/SharedFilter'
 import { APIFilterDropdowns } from './components/DashboardFilters'
 import { LoadAPIFiltersResult } from './helpers/loadAPIFilters'
 
+export type StickyFilterReloadOptions = {
+  isStale: () => boolean
+  beforeResultsCommit?: () => void
+}
+
 type ConfigCTX = DashboardState & {
   outerContainerRef: (node: any) => void
   setParentConfig: any
   isDebug: boolean
   isEditor: boolean
-  reloadURLData: (newFilters?: SharedFilter[], apiFilterDropdownsOverride?: APIFilterDropdowns) => void
+  reloadURLData: (
+    newFilters?: SharedFilter[],
+    apiFilterDropdownsOverride?: APIFilterDropdowns,
+    stickyFilterReload?: StickyFilterReloadOptions
+  ) => void
   loadAPIFilters: (
     sharedFilters: SharedFilter[],
     dropdowns: APIFilterDropdowns,

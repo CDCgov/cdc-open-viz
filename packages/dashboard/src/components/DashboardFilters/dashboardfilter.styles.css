@@ -5,6 +5,46 @@
   gap: 1rem 1.5rem;
 }
 
+:is(.dashboard-filters__form[data-docked], .dashboard-filters__placeholder) {
+  box-sizing: border-box;
+  padding-top: 0.25rem;
+}
+
+.dashboard-filters__form[data-docked] {
+  background-color: #fff;
+  left: var(--dashboard-filter-left);
+  padding-bottom: 0.5rem;
+  position: fixed;
+  top: var(--dashboard-filter-top);
+  width: var(--dashboard-filter-width);
+  z-index: 15;
+}
+
+/* Keep widget overlays below the docked form without changing their order within the results. */
+.cdc-dashboard-inner-container:has(> .row .dashboard-filters__form[data-docked]) > .cdc-dashboard-scroll-content {
+  isolation: isolate;
+}
+
+.cdc-callout--dashboard-filters .dashboard-filters__form[data-docked] {
+  background-color: var(--cdc-callout-background, #f4f8fa);
+}
+
+.dashboard-filters__form[data-docked]::before {
+  background-color: inherit;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 12%);
+  content: '';
+  inset: var(--dashboard-filter-backdrop-inset);
+  pointer-events: none;
+  position: absolute;
+  /* Mask the gap if the CDC header moves ahead of the docked form. */
+  top: min(0px, calc(0px - var(--dashboard-filter-top)));
+  z-index: -1;
+}
+
+.dashboard-filters__form[data-docked]:has(> .dashboard-filters__field > .tab-simple-container)::before {
+  box-shadow: none;
+}
+
 .dashboard-filters__field {
   &:has(.nested-dropdown) {
     flex: 0 1 auto;

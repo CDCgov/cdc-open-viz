@@ -18,7 +18,7 @@ import parse from 'html-react-parser'
 import fetchRemoteData from '@cdc/core/helpers/fetchRemoteData'
 import cloneConfig from '@cdc/core/helpers/cloneConfig'
 import { GlobalContextProvider } from '@cdc/core/components/GlobalContext'
-import { DashboardContext, DashboardDispatchContext } from './DashboardContext'
+import { DashboardContext, DashboardDispatchContext, type StickyFilterReloadOptions } from './DashboardContext'
 import { Visualization } from '@cdc/core/types/Visualization'
 import { hasDashboardApplyBehavior } from './helpers/hasDashboardApplyBehavior'
 
@@ -49,6 +49,8 @@ import pick from 'lodash/pick'
 import pickBy from 'lodash/pickBy'
 import EditorContext from '@cdc/core/contexts/EditorContext'
 import { APIFilterDropdowns } from './components/DashboardFilters'
+import { isStickyFilterRow } from './components/DashboardFilters/isStickyFilterRow'
+import { useDashboardFilterScroll } from './components/DashboardFilters/useDashboardFilterScroll'
 import { ViewPort } from '@cdc/core/types/ViewPort'
 import VisualizationRow from './components/VisualizationRow'
 import ErrorBoundary from '@cdc/core/components/ErrorBoundary'
@@ -87,6 +89,7 @@ export default function CdcDashboard({
   interactionLabel = ''
 }: DashboardProps) {
   const [state, dispatch] = useReducer(dashboardReducer, initialState)
+  const { resultsRef, captureFilterScroll } = useDashboardFilterScroll(state.filteredData)
   const [errorMessages, dispatchErrorMessages] = useReducer(errorMessagesReducer, [])
   const editorContext = useContext(EditorContext)
   const [apiFilterDropdowns, setAPIFilterDropdowns] = useState<APIFilterDropdowns>({})
@@ -174,7 +177,11 @@ export default function CdcDashboard({
     autoLoadFilterIndexes
   )
 
-  const reloadURLData = async (newFilters?: SharedFilter[], apiFilterDropdownsOverride?: APIFilterDropdowns) => {
+  const reloadURLData = async (
+    newFilters?: SharedFilter[],
+    apiFilterDropdownsOverride?: APIFilterDropdowns,
+    stickyFilterReload?: StickyFilterReloadOptions
+  ) => {
     const config = cloneConfig(state.config)
     if (!config.datasets) return
     const filters = newFilters || config.dashboard.sharedFilters
@@ -291,6 +298,12 @@ export default function CdcDashboard({
       }
     }
 
+    if (stickyFilterReload?.isStale()) {
+      setAPILoading(false)
+      return
+    }
+
+    let hasVisibleFetchError = false
     failedDatasetKeys.forEach(datasetKey => {
       const suppressFetchErrorMessage = shouldSuppressFetchErrorForHiddenDataset({
         ...config,
@@ -300,6 +313,7 @@ export default function CdcDashboard({
       })
 
       if (!suppressFetchErrorMessage) {
+        hasVisibleFetchError = true
         dispatchErrorMessages({
           type: 'ADD_ERROR_MESSAGE',
           payload: 'There was a problem returning data. Please try again.'
@@ -315,6 +329,7 @@ export default function CdcDashboard({
         return acc
       }, {})
       const _newData = { ...newData, ...dataFiles }
+      if (dataWasFetched && !hasVisibleFetchError) stickyFilterReload?.beforeResultsCommit?.()
       dispatch({
         type: 'SET_DATA',
         payload: { data: _newData, activeDashboard: config.activeDashboard }
@@ -664,6 +679,8 @@ export default function CdcDashboard({
 
     const visualizationRows = filteredRows.slice(0, firstBottomTableRowIndex)
     const tableRows = filteredRows.slice(firstBottomTableRowIndex)
+    const stickyFilterRowIndex = visualizationRows.findIndex(({ row }) => isStickyFilterRow(row, config))
+    const stickyFilterRow = visualizationRows[stickyFilterRowIndex]
     const relocatedDashboardImageTable =
       tableRows.length && !inNoDataState ? getRelocatedDashboardImageTable(tableRows[0].row) : undefined
     const shouldRelocateDashboardImageControl = Boolean(
@@ -710,8 +727,58 @@ export default function CdcDashboard({
           inNoDataState={inNoDataState}
           interactionLabel={interactionLabel}
           tableMediaControl={tableMediaControl}
+          enableStickyFilters={index === stickyFilterRow?.index}
+          captureFilterScroll={index === stickyFilterRow?.index ? captureFilterScroll : undefined}
         />
       </ErrorBoundary>
+    )
+
+    const dashboardHeading = (
+      <>
+        <Title
+          title={title}
+          isDashboard={true}
+          titleStyle={config.dashboard.titleStyle}
+          classes={[`dashboard-title`, `${config.dashboard.theme ?? 'theme-blue'}`]}
+        />
+        {description && <div className='subtext cove-prose mb-4'>{parse(description)}</div>}
+      </>
+    )
+
+    const dashboardContentRows = stickyFilterRow ? visualizationRows.slice(stickyFilterRowIndex + 1) : visualizationRows
+    const dashboardContent = (
+      <>
+        {dashboardContentRows.map(row => renderDashboardRow(row))}
+
+        {inNoDataState && !(hasIncompleteSharedFilters && hasFiltersIncompleteCondition) && (
+          <div className='mt-5'>Please complete your selection to continue.</div>
+        )}
+
+        {hasStandaloneDashboardDownloads && (
+          <section className='download-buttons'>
+            {!shouldRelocateDashboardImageControl && dashboardImageControl}
+            {dashboardDownloads.downloadPdfButton && (
+              <MediaControls.Button
+                title='Download Dashboard as PDF'
+                type='pdf'
+                state={config}
+                text='Download Dashboard PDF'
+                elementToCapture={imageId}
+                interactionLabel={interactionLabel}
+                includeContextInDownload={dashboardDownloads.includeContextInDownload}
+                appearance={dashboardDownloadAppearance}
+              />
+            )}
+          </section>
+        )}
+
+        {tableRows.map((row, tableRowIndex) =>
+          renderDashboardRow(
+            row,
+            tableRowIndex === 0 && shouldRelocateDashboardImageControl ? dashboardImageControl : undefined
+          )
+        )}
+      </>
     )
 
     body = (
@@ -734,47 +801,24 @@ export default function CdcDashboard({
             {...tabPanelProps}
             tabIndex={tabPanelProps ? 0 : undefined}
           >
-            <Title
-              title={title}
-              isDashboard={true}
-              titleStyle={config.dashboard.titleStyle}
-              classes={[`dashboard-title`, `${config.dashboard.theme ?? 'theme-blue'}`]}
-            />
-            {/* Description */}
-            {description && <div className='subtext cove-prose mb-4'>{parse(description)}</div>}
-            {/* Visualizations */}
-            {visualizationRows.map(row => renderDashboardRow(row))}
-
-            {inNoDataState && !(hasIncompleteSharedFilters && hasFiltersIncompleteCondition) ? (
-              <div className='mt-5'>Please complete your selection to continue.</div>
-            ) : (
-              <></>
-            )}
-
-            {/* Image or PDF Inserts */}
-            {hasStandaloneDashboardDownloads && (
-              <section className='download-buttons'>
-                {!shouldRelocateDashboardImageControl && dashboardImageControl}
-                {dashboardDownloads.downloadPdfButton && (
-                  <MediaControls.Button
-                    title='Download Dashboard as PDF'
-                    type='pdf'
-                    state={config}
-                    text='Download Dashboard PDF'
-                    elementToCapture={imageId}
-                    interactionLabel={interactionLabel}
-                    includeContextInDownload={dashboardDownloads.includeContextInDownload}
-                    appearance={dashboardDownloadAppearance}
-                  />
+            {stickyFilterRow ? (
+              <>
+                {(title || description || stickyFilterRowIndex > 0) && (
+                  <div className='cdc-dashboard-scroll-content'>
+                    {dashboardHeading}
+                    {visualizationRows.slice(0, stickyFilterRowIndex).map(row => renderDashboardRow(row))}
+                  </div>
                 )}
-              </section>
-            )}
-
-            {tableRows.map((row, tableRowIndex) =>
-              renderDashboardRow(
-                row,
-                tableRowIndex === 0 && shouldRelocateDashboardImageControl ? dashboardImageControl : undefined
-              )
+                {renderDashboardRow(stickyFilterRow)}
+                <div className='cdc-dashboard-scroll-content' ref={resultsRef}>
+                  {dashboardContent}
+                </div>
+              </>
+            ) : (
+              <>
+                {dashboardHeading}
+                {dashboardContent}
+              </>
             )}
           </div>
         </Responsive>

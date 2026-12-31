@@ -92,10 +92,14 @@ The dashboard package includes a `dashboardFilters` visualization that renders s
 | `visualizations.*.filterBehavior` | `FilterBehavior` | No | `Filter Change` | Controls whether selections apply immediately or wait for confirmation. | `Apply Button`, `Filter Change` |
 | `visualizations.*.filterSectionTitle` | `string` | No | `''` | Heading shown above this dashboard filter widget's intro text and controls. | Supports trusted parsed HTML, renders with the shared small title treatment, and is hidden when blank. |
 | `visualizations.*.filterIntro` | `string` | No | `''` | Helper text shown above this dashboard filter widget's controls. | Supports the same parsed HTML treatment used by visualization filter intro text. |
+| `visualizations.*.stickyFilters` | `boolean` | No | `false` | Keeps the filter form visible while scrolling within the dashboard. | Applies to the first opted-in filter widget in a dedicated, unconditional, full-width row. The form includes labels, notes, and actions. The section title and intro scroll with the page. Omitted values behave as `false`. |
+| `visualizations.*.preserveScrollPosition` | `boolean` | No | `false` | Keeps the reader at the visible result row when it survives a docked filter change. | Only applies with sticky filters. If the visible row disappears, Cove returns to the first result. With `false` or an omitted value, Cove returns to the first result after filtering. |
 | `visualizations.*.applyFiltersButtonText` | `string` | No | `GO!` | Label for the apply button when apply-button behavior is enabled. | Only used when `filterBehavior` is `Apply Button`. |
 | `visualizations.*.autoLoad` | `boolean` | No | `false` | Auto-selects and loads API-backed URL filter values for this dashboard-filter widget. | Mainly used with `Filter Change` widgets after parent-filter updates or query-parameter seeding; it is not limited to apply-button dashboards. |
 | `visualizations.*.showClearButton` | `boolean` | No | `true` | Shows the clear-filters button in apply-button mode. | Only used when `filterBehavior` is `Apply Button`. |
 | `visualizations.*.visual.grayBackground` | `boolean` | No | `false` | Wraps the rendered dashboard filters in the grey callout background treatment. | Uses the shared callout styling with dashboard-filter background color `#f4f8fa`. |
+
+When docked, immediate filter changes and Apply actions follow the configured scroll behavior. File Name and Query String filters check after their latest results load successfully. In Apply Button mode, queuing a selection leaves the scroll position alone. Clear Filters brings the filter section itself back into view when needed.
 
 ## Shared Filters
 

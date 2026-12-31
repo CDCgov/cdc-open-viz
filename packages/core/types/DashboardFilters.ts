@@ -5,6 +5,8 @@ export type DashboardFilters = {
   applyFiltersButtonText: string
   filterSectionTitle?: string
   filterIntro?: string
+  stickyFilters?: boolean
+  preserveScrollPosition?: boolean
   autoLoad?: boolean
   showClearButton?: boolean
   visual?: {
