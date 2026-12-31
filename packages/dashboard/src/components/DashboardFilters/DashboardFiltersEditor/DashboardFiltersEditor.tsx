@@ -302,6 +302,47 @@ const DashboardFiltersEditor: React.FC<DashboardFitlersEditorProps> = ({
               updateConfig({ ...vizConfig, filterIntro: value })
             }}
           />
+          <CheckBox
+            label='Keep filters visible while scrolling'
+            fieldName='stickyFilters'
+            value={vizConfig.stickyFilters === true}
+            updateField={(_section, _subsection, _key, value) => {
+              updateConfig({ ...vizConfig, stickyFilters: value })
+            }}
+            tooltip={
+              <Tooltip>
+                <Tooltip.Target>
+                  <Icon display='question' style={{ marginLeft: '0.5rem' }} />
+                </Tooltip.Target>
+                <Tooltip.Content>
+                  Sticky filters stay at the top of the screen once you scroll past them. They scroll away as you reach
+                  the end of the dashboard.
+                </Tooltip.Content>
+              </Tooltip>
+            }
+          />
+          {vizConfig.stickyFilters === true && (
+            <CheckBox
+              label='Keep scroll position when filtering'
+              fieldName='preserveScrollPosition'
+              className='edit-checkbox ms-4'
+              value={vizConfig.preserveScrollPosition === true}
+              updateField={(_section, _subsection, _key, value) => {
+                updateConfig({ ...vizConfig, preserveScrollPosition: value })
+              }}
+              tooltip={
+                <Tooltip>
+                  <Tooltip.Target>
+                    <Icon display='question' style={{ marginLeft: '0.5rem' }} />
+                  </Tooltip.Target>
+                  <Tooltip.Content>
+                    Stay in place if the content you’re viewing is still available after filtering. Otherwise, the page
+                    scrolls back to the top of the dashboard.
+                  </Tooltip.Content>
+                </Tooltip>
+              }
+            />
+          )}
           {vizConfig.filterBehavior === 'Apply Button' && (
             <TextField
               label='Apply Filter Button Text'

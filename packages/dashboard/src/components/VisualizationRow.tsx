@@ -5,6 +5,7 @@ import cloneDeep from 'lodash/cloneDeep'
 import { ConfigRow } from '../types/ConfigRow'
 import { CdcChart, CdcMap, CdcDataBite, CdcWaffleChart, CdcMarkupInclude } from './DashboardChildRenderers'
 import DashboardSharedFilters, { APIFilterDropdowns } from './DashboardFilters'
+import type { CaptureFilterScroll } from './DashboardFilters/useDashboardFilterScroll'
 import { DashboardContext } from '../DashboardContext'
 import { ViewPort } from '@cdc/core/types/ViewPort'
 import { evaluateDashboardCondition } from '../helpers/dashboardConditions'
@@ -74,6 +75,8 @@ type VizRowProps = {
   setAllExpanded?: (expanded: boolean) => void
   interactionLabel: string
   tableMediaControl?: React.ReactNode
+  enableStickyFilters?: boolean
+  captureFilterScroll?: CaptureFilterScroll
 }
 
 const VisualizationRow: React.FC<VizRowProps> = ({
@@ -91,7 +94,9 @@ const VisualizationRow: React.FC<VizRowProps> = ({
   currentViewport,
   setAllExpanded,
   interactionLabel = '',
-  tableMediaControl
+  tableMediaControl,
+  enableStickyFilters = false,
+  captureFilterScroll
 }) => {
   const { config, filteredData: dashboardFilteredData, data: rawData } = useContext(DashboardContext)
   const [toggledRow, setToggled] = useState<number>(0)
@@ -518,6 +523,8 @@ const VisualizationRow: React.FC<VizRowProps> = ({
                     apiFilterDropdowns={apiFilterDropdowns}
                     currentViewport={currentViewport}
                     interactionLabel={interactionLabel}
+                    enableStickyFilters={enableStickyFilters}
+                    captureFilterScroll={captureFilterScroll}
                   />
                 )}
                 {type === 'table' && (

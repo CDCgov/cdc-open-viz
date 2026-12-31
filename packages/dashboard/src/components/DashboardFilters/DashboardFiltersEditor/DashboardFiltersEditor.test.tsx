@@ -54,7 +54,12 @@ const renderEditor = (
   sharedFilters = [],
   sharedFilterIndexes = [],
   apiFilterDropdowns = {},
-  options: { data?: Record<string, any[]>; datasets?: Record<string, any> } = {}
+  options: {
+    data?: Record<string, any[]>
+    datasets?: Record<string, any>
+    stickyFilters?: boolean
+    preserveScrollPosition?: boolean
+  } = {}
 ) => {
   const updateConfig = vi.fn()
   const dispatch = vi.fn()
@@ -66,6 +71,8 @@ const renderEditor = (
     filterBehavior: 'Filter Change',
     filterSectionTitle: '',
     filterIntro: '',
+    stickyFilters: options.stickyFilters,
+    preserveScrollPosition: options.preserveScrollPosition,
     sharedFilterIndexes,
     visual
   } as any
@@ -122,6 +129,41 @@ const renderEditor = (
 }
 
 describe('DashboardFiltersEditor', () => {
+  it.each([undefined, true])('saves an explicit sticky filter choice when the saved value is %s', stickyFilters => {
+    const { updateConfig, vizConfig } = renderEditor(undefined, [], [], {}, { stickyFilters })
+    fireEvent.click(screen.getByRole('button', { name: 'General' }))
+    const checkbox = screen.getByRole('checkbox', { name: 'Keep filters visible while scrolling' })
+
+    expect(checkbox).toHaveProperty('checked', stickyFilters === true)
+    fireEvent.click(checkbox)
+
+    expect(updateConfig).toHaveBeenCalledWith({ ...vizConfig, stickyFilters: !stickyFilters })
+  })
+
+  it.each([undefined, true])('saves the preserve scroll position choice when it is %s', preserveScrollPosition => {
+    const { updateConfig, vizConfig } = renderEditor(
+      undefined,
+      [],
+      [],
+      {},
+      { stickyFilters: true, preserveScrollPosition }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'General' }))
+    const checkbox = screen.getByRole('checkbox', { name: 'Keep scroll position when filtering' })
+
+    expect(checkbox).toHaveProperty('checked', preserveScrollPosition === true)
+    fireEvent.click(checkbox)
+
+    expect(updateConfig).toHaveBeenCalledWith({ ...vizConfig, preserveScrollPosition: !preserveScrollPosition })
+  })
+
+  it('hides the preserve scroll position choice when sticky filters are off', () => {
+    renderEditor(undefined, [], [], {}, { preserveScrollPosition: true })
+    fireEvent.click(screen.getByRole('button', { name: 'General' }))
+
+    expect(screen.queryByRole('checkbox', { name: 'Keep scroll position when filtering' })).not.toBeInTheDocument()
+  })
+
   it('renders a Visual accordion with a Gray Background option', () => {
     renderEditor()
 

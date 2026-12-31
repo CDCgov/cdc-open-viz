@@ -17,6 +17,7 @@ import Title from '@cdc/core/components/ui/Title'
 import parse from 'html-react-parser'
 import './dashboardfilter.styles.css'
 import { isVisibleDashboardFilter } from '../../helpers/filterVisibility'
+import { useStickyFilterOffset } from './useStickyFilterOffset'
 
 type DashboardFilterProps = {
   show: number[]
@@ -26,6 +27,7 @@ type DashboardFilterProps = {
   showSubmit: boolean
   filterSectionTitle?: string
   filterIntro?: string
+  enableStickyFilters?: boolean
   applyFilters: MouseEventHandler<HTMLButtonElement>
   applyFiltersButtonText?: string
   handleReset?: MouseEventHandler<HTMLButtonElement>
@@ -39,10 +41,12 @@ const DashboardFilters: React.FC<DashboardFilterProps> = ({
   showSubmit,
   filterSectionTitle,
   filterIntro,
+  enableStickyFilters = false,
   applyFilters,
   applyFiltersButtonText,
   handleReset
 }) => {
+  const { formRef, placeholderRef } = useStickyFilterOffset(enableStickyFilters)
   const nullVal = (filter: SharedFilter) => {
     const val = filter.queuedActive || filter.active
     return val === null || val === undefined || val === ''
@@ -86,7 +90,7 @@ const DashboardFilters: React.FC<DashboardFilterProps> = ({
         </div>
       )}
       {filterIntro && <p className='filters-section__intro-text cove-prose mb-3 w-100'>{parse(filterIntro)}</p>}
-      <form className={formClasses.join(' ')}>
+      <form ref={formRef} className={formClasses.join(' ')}>
         {show.map(filterIndex => {
           const filter = sharedFilters[filterIndex]
 
@@ -289,6 +293,9 @@ const DashboardFilters: React.FC<DashboardFilterProps> = ({
           </div>
         )}
       </form>
+      {enableStickyFilters && (
+        <div ref={placeholderRef} className='dashboard-filters__placeholder' hidden aria-hidden='true' />
+      )}
     </div>
   )
 }

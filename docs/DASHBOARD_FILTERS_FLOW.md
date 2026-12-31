@@ -3,6 +3,8 @@
 > **Companion to:** [DASHBOARD_FILTERS.md](./DASHBOARD_FILTERS.md)
 > **Purpose:** Visual flow diagrams, data transformations, and refactoring opportunities
 
+See [Dashboard Sticky Filters](./DASHBOARD_STICKY_FILTERS.md) for docking, overlay layering, and scroll behavior after filter changes.
+
 ## Table of Contents
 
 1. [Complete Filter Flow Diagram](#1-complete-filter-flow-diagram)
